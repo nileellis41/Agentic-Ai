@@ -1,0 +1,71 @@
+# Masking identifiers per symbol (tc.audit.mask.load_mask_meta). Matching ignores case.
+# Hand-curated 2026-11-03 for the interim 2024 test; executives are those in office during 2024.
+# Not verified against every release: masked runs report any identifier that survives.
+# Model numbers are quoted: YAML reads bare numbers as integers.
+# Datelines and investor-relations contacts count as names: they identify the filer.
+# Leave out everyday words ("Prime", "Teams", "Office") unless no release uses them otherwise.
+
+AAPL:
+  names: [Apple Inc., Apple, Cupertino]
+  products: [iPhone, iPad, Mac, MacBook, Apple Watch, AirPods, Vision Pro, App Store, iCloud, Apple Intelligence]
+  executives: [Tim Cook, Luca Maestri, Kevan Parekh]
+
+ABBV:
+  names: [AbbVie Inc., AbbVie, Allergan, ImmunoGen, Cerevel, North Chicago]
+  products: [Humira, Skyrizi, Rinvoq, Botox, Vraylar, Imbruvica, Venclexta, Ubrelvy, Qulipta, Elahere, Epkinly, Juvederm, Linzess, Lupron, Mavyret, Duodopa, Vyalev, Emraclidine]
+  executives: [Richard A. Gonzalez, Richard Gonzalez, Robert A. Michael, Robert Michael, Scott Reents]
+
+ADBE:
+  names: [Adobe Inc., Adobe, San Jose, Ashley Levine, Jonathan Vaas]
+  products: [Creative Cloud, Document Cloud, Experience Cloud, Digital Media, Digital Experience, Firefly, Acrobat, Photoshop, GenStudio, Lightroom]
+  executives: [Shantanu Narayen, Narayen, Dan Durn, David Wadhwani, Anil Chakravarthy]
+
+AMZN:
+  names: [Amazon.com, Amazon, AWS, Amazon Web Services, Whole Foods Market, Whole Foods, Seattle, Rivian Automotive, Rivian]
+  products: [Alexa, Prime Video, Prime Day, Prime, Kindle, Fire TV, Zoox, Project Kuiper, Kuiper, Trainium, Inferentia, Bedrock, Rufus, Graviton]
+  executives: [Andy Jassy, Jassy, Brian Olsavsky, Olsavsky]
+
+BA:
+  names: [The Boeing Company, Boeing, Spirit AeroSystems, Arlington]
+  products: ["737 MAX", "737", "767", "777X", "777", "787", KC-46A, KC-46, Starliner, MQ-25, T-7A, Boeing Global Services, Commercial Airplanes, IAM, Boeing Defense, Space & Security, BCA, BDS, BGS]
+  executives: [Dave Calhoun, David Calhoun, Kelly Ortberg, Robert Ortberg, Ortberg, Brian West, Stephanie Pope]
+
+BAC:
+  names: [Bank of America Corporation, Bank of America, BofA Securities, BofA, Merrill Lynch, Merrill, Charlotte]
+  products: [Erica]
+  executives: [Brian Moynihan, Moynihan, Alastair Borthwick, Borthwick]
+
+C:
+  names: [Citigroup Inc., Citigroup, Citibank, Citi, Banamex]
+  products: []
+  executives: [Jane Fraser, Mark Mason]
+
+CCL:
+  names: [Carnival Corporation & plc, Carnival Corporation, Carnival plc, Carnival Cruise Line, Carnival, Miami, CUK]
+  products: [Princess Cruises, Holland America Line, Seabourn, P&O Cruises, P&O Australia, Cunard, AIDA Cruises, AIDA, Costa Cruises, Costa, Celebration Key, SEA Change, ALBD]
+  executives: [Josh Weinstein, Weinstein, David Bernstein, Micky Arison, Arison]
+
+COST:
+  names: [Costco Wholesale Corporation, Costco Wholesale, Costco, Issaquah]
+  products: [Kirkland Signature, Executive Membership]
+  executives: [Ron Vachris, Craig Jelinek, Gary Millerchip, Richard Galanti, Galanti]
+
+CSCO:
+  names: [Cisco Systems, Cisco, Splunk, San Jose, Robyn Blum, Sami Badri]
+  products: [Webex, Meraki, ThousandEyes, Silicon One]
+  executives: [Chuck Robbins, Charles Robbins, Scott Herren]
+
+CVX:
+  names: [Chevron Corporation, Chevron, Hess Corporation, Hess, PDC Energy, PDC, Noble Energy, San Ramon]
+  products: [Tengizchevroil, TCO, Tengiz, Permian Basin, Gorgon, Wheatstone]
+  executives: [Mike Wirth, Michael Wirth, Wirth, Eimear Bonner, Pierre Breber]
+
+JPM:
+  names: [JPMorgan Chase & Co., JPMorgan Chase, JPMorgan, J.P. Morgan, Chase, First Republic, Madison Avenue]
+  products: [Sapphire, CCB, CIB, AWM, Consumer & Community Banking, Commercial & Investment Bank, Asset & Wealth Management]
+  executives: [Jamie Dimon, Dimon, Jeremy Barnum, Barnum]
+
+MSFT:
+  names: [Microsoft Corporation, Microsoft, LinkedIn, Activision Blizzard, Activision, GitHub, Nuance, Redmond]
+  products: [Azure, Microsoft 365, Office 365, Microsoft Cloud, Dynamics 365, Copilot, Xbox, Windows, Bing, Intelligent Cloud, More Personal Computing, Productivity and Business Processes]
+  executives: [Satya Nadella, Nadella, Amy Hood]

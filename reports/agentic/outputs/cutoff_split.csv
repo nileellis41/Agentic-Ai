@@ -1,0 +1,7 @@
+period,rule,events,scored,note
+"pre-cutoff, open (2015-2024)","decision_ts < 2025-08-01, not holdout",494,0,13 names; scored only in the 2024 pilot below
+"pre-cutoff, 2024 pilot",10 of the 48 usable 2024 events,48,10,reports/agentic_arm_2024.md
+"pre-cutoff, sealed 2025",2025 and decision_ts < 2025-08-01,29,0,"holdout, returns not read"
+"gray zone, sealed 2025",2025-08-01 <= decision_ts < 2026-01-01,19,0,"after reliable cutoff, before training-data cutoff"
+"post-cutoff, historical",decision_ts >= 2026-01-01,0,0,event table ends 2025-12-31
+"live (Nov 4 - Dec 11, 2026)",scored before the decision-time open,50,5,returns not settled yet

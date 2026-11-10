@@ -1,0 +1,16 @@
+item,value,source
+model,claude-sonnet-4-6,config/config.yaml agentic_analyst.model
+model_revision,alias-api-2023-06-01,config/config.yaml
+api_version,2023-06-01,config/config.yaml
+temperature,0,src/tc/llm/backend.py (hard-coded)
+reliable_knowledge_cutoff,Aug 2025,https://platform.claude.com/docs/en/models/sonnet-4-6/overview
+training_data_cutoff,Jan 2026,https://platform.claude.com/docs/en/models/sonnet-4-6/overview
+context_window,1M tokens,https://platform.claude.com/docs/en/models/sonnet-4-6/overview
+max_output_tokens_model,128K tokens,https://platform.claude.com/docs/en/models/sonnet-4-6/overview
+max_output_tokens_pilot,1024,config/config.yaml comment (raised 2026-11-04)
+max_output_tokens_live,2048,config/config.yaml agentic_analyst.max_output_tokens
+max_tool_calls,5,config/config.yaml
+max_steps,7,config/config.yaml
+price_input_usd_per_mtok,3.0,config/config.yaml control
+price_output_usd_per_mtok,15.0,config/config.yaml control
+cost_cap_usd,100,config/config.yaml control

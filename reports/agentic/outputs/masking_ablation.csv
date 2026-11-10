@@ -1,0 +1,2 @@
+n_paired_events,ic_unmasked,ic_masked,ic_gap,ic_gap_ci_lo,ic_gap_ci_hi,ic_gap_boot_undefined,hit_unmasked,hit_masked,mean_abs_score_shift,direction_changes,note
+8,0.8095,0.7066,0.1029,0.0000,0.4838,0,0.5000,0.5000,0.1375,0,"one year, all pre-cutoff: gap mixes memorization with masked information"

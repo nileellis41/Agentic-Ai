@@ -1,0 +1,2 @@
+first_run_start_utc,last_run_start_utc,minutes_first_to_last_start,runs,events,note
+2026-11-03T18:00:00.894621+00:00,2026-11-03T18:11:55.096161+00:00,11.9,50,10,lower bound on wall time: the last run's own duration is not logged

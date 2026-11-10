@@ -1,0 +1,8 @@
+symbol,report_date,eps_estimated,revenue_estimated,source,retrieved_at_et,time,no_of_ests
+BEN,2026-11-06,0.78,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-pre-market,6
+BRK.B,2026-11-06,5.91,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-not-supplied,2
+CHTR,2026-11-06,10.06,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-pre-market,5
+HUM,2026-11-06,-1.03,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-pre-market,10
+MRNA,2026-11-06,-1.1,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-pre-market,7
+PPL,2026-11-06,0.53,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-pre-market,5
+VST,2026-11-06,2.77,,nasdaq earnings calendar https://api.nasdaq.com/api/calendar/earnings?date=2026-11-06 retrieved 2026-11-04 19:09 ET (raw: data/reference/live/nasdaq_earnings_2026-11-06.json),2026-11-04T19:09:54,time-pre-market,3

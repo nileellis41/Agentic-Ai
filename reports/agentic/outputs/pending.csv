@@ -1,0 +1,14 @@
+item,blocked_by
+"Contamination gap, pre minus post, with bootstrap CI",no settled post-cutoff events; live window settles from Nov 5 close
+Recall probes (state the actual EPS beat/miss or move),not run; API credit
+Planted leak (outcome injected into context),not run; API credit
+Shuffled labels,not run; needs scored events beyond 9 to be meaningful
+Look-ahead trap (unmasked dates or post-event text),not run; API credit
+Remaining 38 events of 2024,API credit; user approval
+"Backtest KPIs (hit rate, P/L, Sharpe CI, max drawdown) pre and post",no event_flags dataset or config/cutoffs.yaml; positions all zero
+"Benchmarks: always-majority, random, buy-and-hold P/L",backtest not run
+Live forward scoring returns,first decision open is 2026-11-05; settle afterwards
+LLM latency per call,not logged; only tool latency is logged
+Guardrail block rate for JEV,JEV not integrated; deferred to full rerun
+Cross-temperature stability,dropped: temperature fixed at 0
+Measured effective cutoff (recall ladder),deferred to full rerun; published cutoff used

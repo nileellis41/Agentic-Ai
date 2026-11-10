@@ -1,0 +1,29 @@
+2026-11-05 07:39 ET; 503 members (snapshot 2026-08-18); since 2026-11-01
+  no CIK for PSKY
+  no CIK for WBD
+discovery: 114 earnings 8-Ks since 2026-11-01; to score 24; {'duplicate_share_class': 2, 'member_without_cik': 2, 'decision_outside_window': 40, 'intraday': 2, 'missed_open': 30, 'already_logged': 6, 'no_prerelease_consensus': 12}
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_score.py", line 271, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_score.py", line 239, in main
+    run = run_agentic_analyst(
+          ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\agents\agentic_analyst.py", line 162, in run_agentic_analyst
+    completion = backend.complete(messages)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\llm\backend.py", line 178, in complete
+    completion = self.inner.complete(messages)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\llm\backend.py", line 141, in complete
+    reply = self._post(body).json()
+            ^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\llm\backend.py", line 127, in _post
+    raise httpx.HTTPStatusError(
+httpx.HTTPStatusError: 400 from https://api.anthropic.com/v1/messages: {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."},"request_id":"req_011CgjoDupBTCJEub8Mf8DmP"}
+===== Tue 11/10/2026 12:04:37.79 score 
+2026-11-10 12:04 ET; 503 members (snapshot 2026-08-18); since 2026-11-06
+  no CIK for PSKY
+  no CIK for WBD
+discovery: 16 earnings 8-Ks since 2026-11-06; to score 0; {'member_without_cik': 2, 'missed_open': 16}
+live spend to date $0.26 of $100 cap
+exit 0 

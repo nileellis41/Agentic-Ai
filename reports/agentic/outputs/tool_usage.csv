@@ -1,0 +1,8 @@
+variant,tool,calls,runs_using,runs,calls_per_run_all_tools
+unmasked,list_releases,0,0,10,1.3000
+unmasked,read_release,0,0,10,1.3000
+unmasked,earnings_history,7,7,10,1.3000
+unmasked,return_history,6,6,10,1.3000
+masked,prior_release,4,4,10,2.4000
+masked,past_surprises,10,10,10,2.4000
+masked,recent_returns,10,10,10,2.4000
