@@ -1,0 +1,106 @@
+# Open questions
+
+Questions for Nile. Each register key named here is `pending` or `confirm` in
+`config/decisions.yaml`; code that needs it raises `DecisionPending` until Nile approves it.
+
+## 2026-12-07 register migration
+
+### Keys added as `confirm` (value in use before today, copied as is)
+
+| Key | Value | Where it came from |
+|---|---|---|
+| `graph.rules.highvol_gate` | true | `tc.control.event_graph.Rules` default |
+| `graph.rules.size_only_shrinks` | true | same |
+| `graph.rules.pm_limits` | true | same |
+| `graph.rules.playbook_no_trade` | true | same |
+| `graph.rules.contam_multiplier` | true | same |
+| `books.equity.bull_evidence` | react_norm +1, ret_20d_pre +1 | `tc.agents.books` E_BULL (portfolio prereg section 1) |
+| `books.equity.bear_evidence` | react_norm -1, ret_20d_pre -1 | E_BEAR |
+| `books.options.bull_evidence` | fcst_over_implied +1, vix_chg_5d +1, term_slope +1 | O_BULL (prereg section 2) |
+| `books.options.bear_evidence` | the three negated, implied_hist_ratio +1 | O_BEAR |
+| `books.hy.bull_evidence` | spread_level +1, spread_chg_4w -1, hy_trend +1, vix_chg_4w -1 | H_BULL (prereg section 3) |
+| `books.hy.bear_evidence` | the four negated, vix_level +1, move_level +1 | H_BEAR |
+| `pm.equity.daily_risk` | 0.005 | `tc.agents.pm.PMParams` default |
+| `pm.equity.vol_col` | rv_20 | same |
+| `pm.equity.name_cap` | 0.10 | same |
+| `pm.options.premium_at_risk` | 0.01 | same |
+| `pm.hy.max_change` | 0.5 | same |
+| `pm.hy.weights` | risk_on 1.0, hold 0.5, risk_off 0.0 | literals in `tc.agents.pm._hy` |
+| `cases.scaler_min_obs` | 20 | `tc.agents.cases.fit_scaler` default |
+| `llm_risk.invalid_answer_keep_fraction` | 1.0 | `tc.agents.llm_risk`: invalid answer keeps the PM size |
+| `llm_risk.macro_inputs.fed_doc_max_days` | 60 | `config/agentic_risk.yaml` (copied from v1 overlay) |
+| `llm_risk.macro_inputs.fed_doc_chars` | 6000 | same |
+| `llm_risk.macro_inputs.fed_speech_days` | 7 | same |
+| `llm_risk.macro_inputs.fed_speech_chars` | 3000 | same |
+| `llm_risk.macro_inputs.fed_speech_max` | 5 | same |
+| `llm_risk.macro_inputs.vix_change_weeks` | 4 | `tc.agents.macro_context.vix_line` default |
+| `llm_risk.seed` | 20261207 | `config/agentic_risk.yaml` models (from v1 overlay) |
+| `llm_risk.max_output_tokens` | 600 | same |
+
+Existing `confirm` key now read by code: `evaluation.sealed_year` (macro inputs, LLM nodes,
+IC scorer). Until it is approved, those refuse to run.
+
+### Keys added as `pending` (no value existed)
+
+From the nulls of `config/agentic_risk.yaml`: `graph.gate.signal`, `graph.gate.thresholds`,
+`base_book.bull_evidence`, `base_book.bear_evidence`, `base_book.pm_rule`,
+`auditor.role_for_llm_cuts`, `llm_risk.keep_fractions`. (`book.name` maps to the existing
+`base_book.book`; `book.freed_weight_to` to the approved `risk.freed_weight_destination`.)
+
+Needed by the LLM role v2 nodes: `graph.llm_node_position`,
+`llm_roles.text_features.change_method`, `.max_input_chars`, `.action_map`, `.ic_method`,
+`.ic_grouping`; `llm_roles.alert_explainer.documents`, `.lookback_days`, `.max_input_chars`;
+`llm_roles.event_classifier.answer_enum`, `.max_input_chars`.
+
+### Questions
+
+1. **Book builder scope.** `config/portfolio.yaml` and `tc.portfolio.engine` (costs, windows,
+   gross caps, gate windows, pass tests of books E, O, H) were not moved into the register. I
+   read "agent graph" as the graph nodes, not the book builder. Is the book builder in scope?
+   - move every `portfolio.yaml` value into the register as `confirm`
+   - leave it as a pre-registered config
+   Note: `evaluation.costs_bp` (10 bp, stress 20) differs from `portfolio.yaml` (E 12/22 bp,
+   H 5/20 bp).
+2. **Overlay v1 values** (`config/overlay.yaml`, incl. `gross_levels`) were not moved: the file,
+   `overlay.py` and the v1 prompts are hashed in `reports/portfolio/frozen_C.json`, and moving
+   them would stop v1 from reproducing. Keep them out of the register?
+   - keep out (v1 is legacy)
+   - copy into the register as `confirm` for the record, code unchanged
+3. **`llm_risk.keep_fractions` vs `risk.cut_fractions`.** The LLM Risk Manager uses shares of
+   the PM size *kept*; the register has *cut* fractions. Same decision?
+   - same: `risk.cut_fractions`, code converts keep = 1 - cut
+   - separate keys
+4. **LLM Risk Manager node vs the approved architecture.** `tc.agents.llm_risk` lets the LLM
+   pick `keep_fraction`, i.e. a size; `architecture.llm_sets_size_or_timing` is approved
+   `false`. The node is not used by the v2 nodes and was not changed beyond the register.
+   - retire it as legacy
+   - keep it for an ablation only
+5. **Gate signal.** Are `graph.gate.signal` (the graph's gate) and
+   `llm_roles.alert_explainer.gate_signal` the same signal?
+   - same key
+   - different signals
+6. **`graph.llm_node_position`** (not Nile's choice; written by Claude to wire the nodes).
+   Value maps each node to `pre_cases` or `pre_risk`. Options are in the register.
+7. **Format of `llm_roles.text_features.fields`** (written by Claude): field name ->
+   `{type: number, min, max}` or `{type: enum, values: [...]}`, optional `description`.
+   OK, or another format?
+8. **`llm_roles.text_features.action_map` for numeric fields.** Enum fields map value -> entry;
+   a field the map leaves out has no book action (it is still scored for IC). For a numeric
+   field the code raises until a format is set.
+   - numeric fields feed IC scoring only (no action)
+   - map by bands: [lower, upper) -> entry
+9. **`llm_roles.event_classifier.answer_enum`** did not exist; the classifier needs an answer
+   set. Also, the second `filing_items` option ("add going-concern and dividend-cut text") is
+   text, not 8-K item codes, and needs its own input builder; the code accepts item codes only.
+10. **Prompt texts** `docs/prompts/llm_text_features.md`, `llm_alert_explainer.md`,
+    `llm_event_classifier.md` are Claude's drafts.
+11. **Handling written by Claude, for sign-off:**
+    - text_features does not run when there is no 10-K/10-Q or no same-form filing for the same
+      fiscal quarter one fiscal year earlier (a 10-K counts as fiscal quarter 4); the
+      transcript is the one for the same fiscal period, shown only when there is one
+    - alert_explainer does not run when its signal did not fire or no text is in the window
+    - an invalid answer (not JSON, off-schema, or a quote not found) has no action and is logged
+    - a quote must appear exactly, character for character, in the text shown
+12. **HPC v1 job.** `hpc/overlay_vllm.sbatch` calls `run_overlay.py call` without
+    `--legacy-v1`, so it now runs v1 without the weekly and earnings decisions. Add the flag to
+    reproduce full v1?

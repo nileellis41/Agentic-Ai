@@ -1,0 +1,118 @@
+# Decision register. Only Nile sets status: approved.
+# approved = Nile decided. pending = needs a decision. confirm = in use, written by Claude, needs sign-off.
+
+architecture:
+  llm_runs_in_agent_graph:     {status: approved, value: true, by: nile, date: 2026-12-07}
+  llm_may_only_cut:            {status: approved, value: true, by: nile, date: 2026-12-06}
+  llm_sets_size_or_timing:     {status: approved, value: false, by: nile, date: 2026-12-07}
+  earnings_centered_design:    {status: approved, value: false, by: nile, date: 2026-12-07}
+  reallocation_trigger:        {status: approved, value: signal_alert_only, by: nile, date: 2026-12-07}
+
+base_book:
+  must_beat_spy_return_and_sharpe: {status: approved, value: true, by: nile, date: 2026-12-06}
+  book:            {status: pending, value: null, options: [V1 enhanced index, new stock-selection book]}
+  universe:        {status: pending, value: null, options: [current 95 with caveat, survivorship-free S&P 500 via WRDS]}
+  bull_evidence:   {status: pending, value: null, note: "was config/agentic_risk.yaml book.bull_evidence (null)"}
+  bear_evidence:   {status: pending, value: null, note: "was config/agentic_risk.yaml book.bear_evidence (null)"}
+  pm_rule:           {status: pending, value: null, note: "was config/agentic_risk.yaml book.pm_rule (null)"}
+
+models:
+  primary:         {status: approved, value: [llama-3.1-70b, qwen2.5-72b], by: nile, date: 2026-12-06}
+  additional:      {status: approved, value: [llama-3.1-8b, llama-3.3-70b, gpt-oss-120b, llama-4-scout], by: nile, date: 2026-12-07}
+
+llm_roles:
+  text_features:
+    enabled:       {status: pending, value: null}
+    documents:     {status: pending, value: null, options: [10-K/10-Q year-over-year changes, call transcripts, both]}
+    fields:        {status: pending, value: null}
+    horizon_days:  {status: pending, value: null, options: [20, 60]}
+    change_method: {status: pending, value: null, note: "added 2026-12-07: how the year-over-year filing change is shown", options: ["sentence_diff: sentences added and removed vs the prior-year filing", "side_by_side: current and prior-year text, both shown"]}
+    max_input_chars: {status: pending, value: null, note: "added 2026-12-07: per-document character limit in the prompt"}
+    action_map:    {status: pending, value: null, note: "added 2026-12-07: what the book does with the features (none = IC report only)"}
+    ic_method:     {status: pending, value: null, note: "added 2026-12-07", options: [spearman, pearson]}
+    ic_grouping:   {status: pending, value: null, note: "added 2026-12-07: cross-section the IC is taken over", options: [month, date]}
+  alert_explainer:
+    enabled:       {status: pending, value: null}
+    gate_signal:   {status: pending, value: null}
+    answer_enum:   {status: pending, value: null, options: ["fundamental | one_off | market_wide | unclear"]}
+    documents:     {status: pending, value: null, note: "added 2026-12-07: which text the explainer reads", options: ["8-K and news", "8-K only", "news only"]}
+    lookback_days: {status: pending, value: null, note: "added 2026-12-07: text released this many days before the alert"}
+    max_input_chars: {status: pending, value: null, note: "added 2026-12-07"}
+    action_map:    {status: pending, value: null}
+  event_classifier:
+    enabled:       {status: pending, value: null}
+    filing_items:  {status: pending, value: null, options: ["4.02, 2.06, 4.01, 2.05", "add going-concern and dividend-cut text"]}
+    answer_enum:   {status: pending, value: null, note: "added 2026-12-07: the classifier's answer set (the register had none)"}
+    max_input_chars: {status: pending, value: null, note: "added 2026-12-07"}
+    action_map:    {status: pending, value: null}
+  auditor:         {status: pending, value: null, options: [memorization check only, memorization + point-in-time + rule-compliance check]}
+  prompt_shows_price_data: {status: pending, value: null, options: [false, test with and without]}
+
+risk:
+  cut_fractions:            {status: pending, value: null}
+  freed_weight_destination: {status: approved, value: trending_alternative, by: nile, date: 2026-12-07}
+  trend_asset_set:          {status: pending, value: null, options: ["gold, bitcoin, WTI", "gold, trend-following futures"]}
+  trend_selection_rule:     {status: pending, value: null}
+
+evaluation:
+  sealed_year:      {status: confirm, value: 2025}
+  costs_bp:         {status: confirm, value: 10, stress: 20}
+  placebo_draws:    {status: confirm, value: 1000}
+  pass_rule:        {status: confirm, value: "Sharpe >= base and smaller worst drop, every scored year, at double costs"}
+
+# --- 2026-12-07 register migration (Claude). confirm = value in use before this date, copied as is;
+# pending = no value existed (null in config/agentic_risk.yaml, or a choice the v2 LLM nodes need).
+# See docs/open_questions.md "2026-12-07 register migration".
+
+graph:
+  rules:
+    highvol_gate:       {status: confirm, value: true, note: "tc.control.event_graph.Rules default (agents_v2 section 4: all rules on)"}
+    size_only_shrinks:  {status: confirm, value: true, note: "tc.control.event_graph.Rules default"}
+    pm_limits:          {status: confirm, value: true, note: "tc.control.event_graph.Rules default"}
+    playbook_no_trade:  {status: confirm, value: true, note: "tc.control.event_graph.Rules default"}
+    contam_multiplier:  {status: confirm, value: true, note: "tc.control.event_graph.Rules default"}
+  gate:
+    signal:             {status: pending, value: null, note: "was config/agentic_risk.yaml gate.rule (null)"}
+    thresholds:         {status: pending, value: null, note: "was config/agentic_risk.yaml gate.thresholds (null)"}
+  llm_node_position:    {status: pending, value: null, note: "where the v2 LLM nodes sit in the event graph; value maps node name -> pre_cases | pre_risk", options: ["text_features pre_cases (before Bull/Bear); alert_explainer and event_classifier pre_risk (between PM and Risk Manager)", "all three pre_cases (between gate and Bull/Bear)"]}
+
+books:
+  equity:
+    bull_evidence: {status: confirm, value: [[react_norm, 1], [ret_20d_pre, 1]], note: "tc.agents.books E_BULL, copied from docs/portfolio_prereg.md section 1"}
+    bear_evidence: {status: confirm, value: [[react_norm, -1], [ret_20d_pre, -1]], note: "tc.agents.books E_BEAR (E_BULL negated)"}
+  options:
+    bull_evidence: {status: confirm, value: [[fcst_over_implied, 1], [vix_chg_5d, 1], [term_slope, 1]], note: "tc.agents.books O_BULL, docs/portfolio_prereg.md section 2"}
+    bear_evidence: {status: confirm, value: [[fcst_over_implied, -1], [vix_chg_5d, -1], [term_slope, -1], [implied_hist_ratio, 1]], note: "tc.agents.books O_BEAR"}
+  hy:
+    bull_evidence: {status: confirm, value: [[spread_level, 1], [spread_chg_4w, -1], [hy_trend, 1], [vix_chg_4w, -1]], note: "tc.agents.books H_BULL, docs/portfolio_prereg.md section 3"}
+    bear_evidence: {status: confirm, value: [[spread_level, -1], [spread_chg_4w, 1], [hy_trend, -1], [vix_chg_4w, 1], [vix_level, 1], [move_level, 1]], note: "tc.agents.books H_BEAR"}
+
+pm:
+  equity:
+    daily_risk:      {status: confirm, value: 0.005, note: "tc.agents.pm.PMParams default; same as config/portfolio.yaml books.E.pm"}
+    vol_col:         {status: confirm, value: rv_20, note: "tc.agents.pm.PMParams default"}
+    name_cap:        {status: confirm, value: 0.10, note: "tc.agents.pm.PMParams default (pm_limits: max share of book per name)"}
+  options:
+    premium_at_risk: {status: confirm, value: 0.01, note: "tc.agents.pm.PMParams default"}
+  hy:
+    max_change:      {status: confirm, value: 0.5, note: "tc.agents.pm.PMParams default (pm_limits: max weekly change in HY weight)"}
+    weights:         {status: confirm, value: {risk_on: 1.0, hold: 0.5, risk_off: 0.0}, note: "tc.agents.pm._hy literals, docs/portfolio_prereg.md section 3"}
+
+cases:
+  scaler_min_obs:    {status: confirm, value: 20, note: "tc.agents.cases.fit_scaler default: fewest fit rows per evidence column"}
+
+auditor:
+  role_for_llm_cuts: {status: pending, value: null, note: "was config/agentic_risk.yaml auditor.role_for_llm_cuts (null)"}
+
+llm_risk:
+  keep_fractions:    {status: pending, value: null, note: "was config/agentic_risk.yaml risk_manager.keep_fractions (null); shares of the PM size kept. Same as risk.cut_fractions? see open questions"}
+  invalid_answer_keep_fraction: {status: confirm, value: 1.0, note: "tc.agents.llm_risk: an invalid answer keeps the PM size (agents_v2 section 8)"}
+  macro_inputs:
+    fed_doc_max_days:  {status: confirm, value: 60, note: "config/agentic_risk.yaml, copied from config/overlay.yaml inputs (v1)"}
+    fed_doc_chars:     {status: confirm, value: 6000, note: "config/agentic_risk.yaml, from v1 overlay"}
+    fed_speech_days:   {status: confirm, value: 7, note: "config/agentic_risk.yaml, from v1 overlay"}
+    fed_speech_chars:  {status: confirm, value: 3000, note: "config/agentic_risk.yaml, from v1 overlay"}
+    fed_speech_max:    {status: confirm, value: 5, note: "config/agentic_risk.yaml, from v1 overlay"}
+    vix_change_weeks:  {status: confirm, value: 4, note: "tc.agents.macro_context.vix_line default (VIX and its 4-week change)"}
+  seed:              {status: confirm, value: 20261207, note: "config/agentic_risk.yaml models.*.seed, from v1 overlay"}
+  max_output_tokens: {status: confirm, value: 600, note: "config/agentic_risk.yaml models.*.max_output_tokens, from v1 overlay"}

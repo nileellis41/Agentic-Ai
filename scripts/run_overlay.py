@@ -13,6 +13,12 @@
     uv run python scripts/run_overlay.py agree --model llama --period y2024 --tags openrouter hpc
 
 `call` on a scored period requires the freeze; `dev` never computes a return.
+
+LEGACY (2026-12-07, LLM role v2): this script is overlay v1, kept only so v1 can be reproduced.
+The weekly whole-book call and the pre- and post-earnings triggers are off: `inputs` and `call`
+drop those decisions unless `--legacy-v1` is given. The filing trigger is unchanged. New LLM work
+runs as nodes inside the agents v2 graph (tc.agents.llm_nodes). src/tc/portfolio/overlay.py and
+its prompts are frozen in reports/portfolio/frozen_C.json and are not edited.
 """
 
 from __future__ import annotations
@@ -34,6 +40,13 @@ from tc.data.cache import DiskCache  # noqa: E402
 from tc.llm.backend import CachedBackend, OpenAICompatBackend  # noqa: E402
 from tc.portfolio import enhanced as en  # noqa: E402
 from tc.portfolio import overlay as ov  # noqa: E402
+
+# Overlay v1 triggers switched off by LLM role v2; run only with --legacy-v1 (v1 reproduction).
+LEGACY_V1_KINDS = ("weekly", "pre_earnings", "post_earnings")
+
+
+def drop_legacy(rows: list[dict], legacy_v1: bool) -> list[dict]:
+    return rows if legacy_v1 else [r for r in rows if r["kind"] not in LEGACY_V1_KINDS]
 
 
 def base_setup(ctx: ov.Ctx):  # noqa: ANN201
@@ -86,7 +99,7 @@ def cmd_inputs(ctx: ov.Ctx, a: argparse.Namespace) -> None:
         path = ov.inputs_path(ctx, per)
         if per in ctx.cfg.scored_periods and ov.frozen_path(ctx).exists():
             raise ov.FrozenError(f"{per} inputs are frozen; they are not rebuilt")
-        rows = ov.build_inputs(ctx, per, data, tg, tol)
+        rows = drop_legacy(ov.build_inputs(ctx, per, data, tg, tol), a.legacy_v1)
         ov.write_jsonl(path, rows)
         kinds: dict[str, int] = {}
         for r in rows:
@@ -112,7 +125,7 @@ def backend(ctx: ov.Ctx, a: argparse.Namespace) -> CachedBackend:
 def cmd_call(ctx: ov.Ctx, a: argparse.Namespace) -> None:
     if a.period in ctx.cfg.scored_periods:
         check_frozen_portable(ctx)
-    rows = ov.read_jsonl(ov.inputs_path(ctx, a.period))
+    rows = drop_legacy(ov.read_jsonl(ov.inputs_path(ctx, a.period)), a.legacy_v1)
     if a.limit:
         step = max(1, len(rows) // a.limit)  # spread over the year and the decision kinds
         rows = rows[::step][: a.limit]
@@ -162,7 +175,11 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("inputs")
     p.add_argument("--periods", nargs="+", required=True)
+    p.add_argument("--legacy-v1", action="store_true",
+                   help="keep the weekly and pre/post-earnings decisions (v1 reproduction only)")
     p = sub.add_parser("call")
+    p.add_argument("--legacy-v1", action="store_true",
+                   help="keep the weekly and pre/post-earnings decisions (v1 reproduction only)")
     p.add_argument("--model", required=True)
     p.add_argument("--period", required=True)
     p.add_argument("--tag", default="openrouter")

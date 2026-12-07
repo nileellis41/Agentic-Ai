@@ -6,8 +6,8 @@ decides direction and size, and this node reviews that decision against point-in
 text. It may keep the PM's size or cut it to one of the allowed fractions; the graph already
 enforces that it can never enlarge it (`size_only_shrinks`). It never picks trades.
 
-Decision rules are not set here. The allowed fractions come from config and must be set by the
-user before any run; a missing value refuses to build the node.
+Decision rules are not set here. They live in the decision register (config/decisions.yaml);
+`make_llm_risk_from_register` refuses to build the node while any of them is not approved.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import decisions
 from tc.agents.messages import Case, PMDecision
 from tc.control.event_graph import RISK_BEAR_KEY, RISK_BULL_KEY, Rules
 from tc.llm.backend import Backend, prompt_hash
@@ -104,29 +105,58 @@ def parse(text: str, levels: tuple[float, ...]) -> dict[str, Any] | None:
     return {"keep_fraction": k, "evidence": ev, "reason": obj["reason"]}
 
 
-USER_SECTIONS = ("risk_manager", "gate", "book", "auditor")
+# Register keys a scored run of this node needs (they were the nulls of config/agentic_risk.yaml).
+REQUIRED_KEYS = (
+    "llm_risk.keep_fractions",
+    "llm_risk.invalid_answer_keep_fraction",
+    "graph.gate.signal",
+    "graph.gate.thresholds",
+    "base_book.book",
+    "base_book.bull_evidence",
+    "base_book.bear_evidence",
+    "base_book.pm_rule",
+    "risk.freed_weight_destination",
+    "auditor.role_for_llm_cuts",
+)
 
 
-def unset_decisions(cfg: dict[str, Any]) -> list[str]:
-    """Every decision rule in config/agentic_risk.yaml still null (the user's to set)."""
-    return [f"{sec}.{k}" for sec in USER_SECTIONS for k, v in (cfg.get(sec) or {}).items()
-            if v is None]
+def unset_decisions() -> list[str]:
+    """Every register key this node needs that is not approved yet."""
+    out = []
+    for k in REQUIRED_KEYS:
+        try:
+            decisions.get(k)
+        except decisions.DecisionPending:
+            out.append(k)
+    return out
 
 
-def require_ready(cfg: dict[str, Any]) -> None:
-    """Refuse to build a scored run while any user decision is unset."""
-    missing = unset_decisions(cfg)
-    if missing:
-        raise RiskConfigError("set these in config/agentic_risk.yaml first: " + ", ".join(missing))
+def require_ready() -> None:
+    """Refuse to build a scored run while any key is not approved (raises DecisionPending)."""
+    for k in REQUIRED_KEYS:
+        decisions.get(k)
+
+
+def make_llm_risk_from_register(
+    backend: Backend, template: Template, context: ContextFn, *, asof_col: str, record: Recorder,
+) -> RiskFn:
+    """The node with its levels and its invalid-answer rule read from the register."""
+    require_ready()
+    return make_llm_risk(backend, template, context, decisions.get("llm_risk.keep_fractions"),
+                         asof_col=asof_col, record=record,
+                         invalid_keep=decisions.get("llm_risk.invalid_answer_keep_fraction"))
 
 
 def make_llm_risk(
     backend: Backend, template: Template, context: ContextFn, levels: list[float] | None,
-    *, asof_col: str, record: Recorder,
+    *, asof_col: str, record: Recorder, invalid_keep: float | None = None,
 ) -> RiskFn:
     """Build the LLM Risk Manager node. `context(event)` returns the point-in-time macro fields;
-    `record` receives every call (prompt hash, raw text, parsed answer, tokens) for the audit."""
+    `record` receives every call (prompt hash, raw text, parsed answer, tokens) for the audit.
+    `invalid_keep` not given: read from the register (llm_risk.invalid_answer_keep_fraction)."""
     allowed = check_levels(levels)
+    if invalid_keep is None:
+        invalid_keep = float(decisions.get("llm_risk.invalid_answer_keep_fraction"))
     shown = ", ".join(f"{x:g}" for x in allowed)
 
     def risk(event: dict[str, Any], decision: PMDecision, rules: Rules) -> tuple[float, str | None]:
@@ -144,7 +174,7 @@ def make_llm_risk(
         messages = template.render(fields)
         out = backend.complete(messages)
         parsed = parse(out.text, allowed)
-        keep = parsed["keep_fraction"] if parsed else 1.0  # no valid answer: no action, counted
+        keep = parsed["keep_fraction"] if parsed else invalid_keep  # no valid answer, counted
         record({
             "asof": asof.isoformat(), "model": backend.model, "prompt_hash": prompt_hash(messages),
             "raw": out.text, "parsed": parsed, "finish_reason": out.finish_reason,

@@ -1,5 +1,9 @@
 """Agents v2 event graph (docs/agents_v2.md section 3): gate -> Bull || Bear -> PM -> Risk -> Audit.
 
+LLM role v2: the text nodes of `tc.agents.llm_nodes` are optional graph nodes, placed where the
+register says (graph.llm_node_position): `pre_cases` between the gate and Bull/Bear, `pre_risk`
+between the PM and the Risk Manager. Their results reach the Risk Manager under RISK_LLM_KEY.
+
 The node functions are passed in, so quant agents now and LLM agents later use the same graph.
 The graph, not the nodes, enforces the decision rules, so switching one off (the on/off study,
 section 4) is a config change. Integrity rules (point-in-time, 2025 seal, caching, schema) are
@@ -14,10 +18,16 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+import decisions
 from tc.agents.messages import Case, PMDecision
 from tc.control.graph import require_no_tracing
+
+
+def _rule(name: str) -> Any:  # noqa: ANN401
+    """A rule left out of the constructor is read from the register (graph.rules.<name>)."""
+    return Field(default_factory=lambda: decisions.get(f"graph.rules.{name}"))
 
 
 class Rules(BaseModel):
@@ -25,11 +35,11 @@ class Rules(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    highvol_gate: bool = True
-    size_only_shrinks: bool = True
-    pm_limits: bool = True
-    playbook_no_trade: bool = True
-    contam_multiplier: bool = True
+    highvol_gate: bool = _rule("highvol_gate")
+    size_only_shrinks: bool = _rule("size_only_shrinks")
+    pm_limits: bool = _rule("pm_limits")
+    playbook_no_trade: bool = _rule("playbook_no_trade")
+    contam_multiplier: bool = _rule("contam_multiplier")
 
     def off(self) -> tuple[str, ...]:
         return tuple(k for k, v in self.model_dump().items() if not v)
@@ -49,11 +59,13 @@ class EventState(TypedDict, total=False):
     m_contam: float
     final_size: float
     no_trade: str | None
+    llm_results: Annotated[list[dict[str, Any]], operator.add]
     trace: Annotated[list[str], operator.add]
 
 
 RISK_BULL_KEY = "_bull_case"  # keys under which the risk node receives Bull's and Bear's cases
 RISK_BEAR_KEY = "_bear_case"
+RISK_LLM_KEY = "_llm_results"  # the LLM nodes' results (answer, action), in graph order
 
 GateFn = Callable[[dict[str, Any]], tuple[bool, str]]
 CaseFn = Callable[[dict[str, Any]], Case]
@@ -72,11 +84,33 @@ class EventNodes:
     audit: AuditFn
 
 
+LLMNodeFn = Callable[[dict[str, Any]], dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class LLMNodes:
+    """Built LLM nodes (`tc.agents.llm_nodes.build_*`); None = not in the graph."""
+
+    text_features: LLMNodeFn | None = None
+    alert_explainer: LLMNodeFn | None = None
+    event_classifier: LLMNodeFn | None = None
+
+    def present(self) -> tuple[str, ...]:
+        return tuple(n for n in ("text_features", "alert_explainer", "event_classifier")
+                     if getattr(self, n) is not None)
+
+
 class RuleViolationError(RuntimeError):
     pass
 
 
-def build_event_graph(nodes: EventNodes, rules: Rules):  # noqa: ANN201
+def _llm_node(name: str, fn: LLMNodeFn):  # noqa: ANN202
+    def run(s: EventState) -> EventState:
+        return {"llm_results": [fn(s["event"])], "trace": [name]}
+    return run
+
+
+def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = None):  # noqa: ANN201
     def gate(s: EventState) -> EventState:
         ok, reason = nodes.gate(s["event"])
         return {"gate_passed": ok, "gate_reason": reason, "trace": ["gate"]}
@@ -104,7 +138,8 @@ def build_event_graph(nodes: EventNodes, rules: Rules):  # noqa: ANN201
             return {"risk_size": 0.0, "no_trade": None, "trace": ["risk"]}
         # The Risk Manager sees what the PM saw: the event plus both cases (reserved keys), as
         # in a fund where risk reviews the analysts' cases behind the PM's trade.
-        seen = {**s["event"], RISK_BULL_KEY: s["bull"], RISK_BEAR_KEY: s["bear"]}
+        seen = {**s["event"], RISK_BULL_KEY: s["bull"], RISK_BEAR_KEY: s["bear"],
+                RISK_LLM_KEY: tuple(s.get("llm_results") or ())}
         size, reason = nodes.risk(seen, decision, rules)
         if size < 0:
             raise RuleViolationError("risk size is unsigned; direction comes from the PM")
@@ -121,29 +156,47 @@ def build_event_graph(nodes: EventNodes, rules: Rules):  # noqa: ANN201
     def no_trade(s: EventState) -> EventState:
         return {"final_size": 0.0, "no_trade": f"gate:{s['gate_reason']}", "trace": ["no_trade"]}
 
-    def after_gate(s: EventState) -> list[str] | Literal["no_trade"]:
-        return ["bull", "bear"] if s["gate_passed"] else "no_trade"
-
+    pre_cases: list[str] = []
+    pre_risk: list[str] = []
     g = StateGraph(EventState)
+    if llm is not None and llm.present():
+        from tc.agents.llm_nodes import node_positions  # noqa: PLC0415  (llm_nodes imports us)
+        for name, where in node_positions(llm.present()).items():
+            (pre_cases if where == "pre_cases" else pre_risk).append(name)
+            g.add_node(name, _llm_node(name, getattr(llm, name)))
+    cases_entry: list[str] = pre_cases[:1] or ["bull", "bear"]
+
+    def after_gate(s: EventState) -> list[str] | Literal["no_trade"]:
+        return cases_entry if s["gate_passed"] else "no_trade"
+
     for name, fn in (("bull", bull), ("bear", bear), ("pm", pm), ("risk", risk), ("audit", audit)):
         g.add_node(name, fn)
     if rules.highvol_gate:
         g.add_node("gate", gate)
         g.add_node("no_trade", no_trade)
         g.add_edge(START, "gate")
-        g.add_conditional_edges("gate", after_gate, ["bull", "bear", "no_trade"])
+        g.add_conditional_edges("gate", after_gate, [*cases_entry, "no_trade"])
         g.add_edge("no_trade", END)
     else:
-        g.add_edge(START, "bull")
-        g.add_edge(START, "bear")
+        for n in cases_entry:
+            g.add_edge(START, n)
+    for a, b in zip(pre_cases, pre_cases[1:], strict=False):
+        g.add_edge(a, b)
+    if pre_cases:
+        g.add_edge(pre_cases[-1], "bull")
+        g.add_edge(pre_cases[-1], "bear")
     g.add_edge(["bull", "bear"], "pm")
-    g.add_edge("pm", "risk")
+    for a, b in zip(["pm", *pre_risk], [*pre_risk, "risk"], strict=False):
+        g.add_edge(a, b)
     g.add_edge("risk", "audit")
     g.add_edge("audit", END)
     return g.compile()
 
 
-def run_event(nodes: EventNodes, rules: Rules, event: dict[str, Any]) -> EventState:
+def run_event(
+    nodes: EventNodes, rules: Rules, event: dict[str, Any], llm: LLMNodes | None = None
+) -> EventState:
     """One pass for one event. Signed size = final_size with the PM's direction."""
     require_no_tracing()
-    return build_event_graph(nodes, rules).invoke({"event": event, "trace": []})
+    return build_event_graph(nodes, rules, llm).invoke(
+        {"event": event, "trace": [], "llm_results": []})

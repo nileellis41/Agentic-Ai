@@ -8,14 +8,15 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-import yaml
 
+import decisions
 from tc.agents.llm_risk import (
     NO_VALID_ANSWER,
     RiskConfigError,
     Template,
     check_levels,
     make_llm_risk,
+    make_llm_risk_from_register,
     parse,
     require_ready,
     unset_decisions,
@@ -29,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 T0 = datetime(2024, 8, 2, 16, 0)
 LEVELS = [1.0, 0.5, 0.0]  # test values only; the real ones are the user's (config is null)
 MACRO_CFG = MacroInputsCfg(fed_doc_max_days=60, fed_doc_chars=500, fed_speech_days=7,
-                           fed_speech_chars=200, fed_speech_max=5)
+                           fed_speech_chars=200, fed_speech_max=5, vix_change_weeks=4)
 
 
 class FakeBackend:
@@ -135,12 +136,27 @@ def test_levels_must_be_set_by_user() -> None:
         check_levels([1.0, 1.5])
 
 
-def test_shipped_config_refuses_until_user_sets_rules() -> None:
-    cfg = yaml.safe_load((ROOT / "config/agentic_risk.yaml").read_text(encoding="utf-8"))
-    missing = unset_decisions(cfg)
-    assert "risk_manager.keep_fractions" in missing and "gate.thresholds" in missing
-    with pytest.raises(RiskConfigError):
-        require_ready(cfg)
+def test_register_refuses_until_user_sets_rules() -> None:
+    missing = unset_decisions()
+    assert "llm_risk.keep_fractions" in missing and "graph.gate.thresholds" in missing
+    assert "risk.freed_weight_destination" not in missing  # approved by Nile 2026-12-07
+    with pytest.raises(decisions.DecisionPending):
+        require_ready()
+    with pytest.raises(decisions.DecisionPending):
+        make_llm_risk_from_register(FakeBackend(_reply(1.0)), _template(), _ctx,
+                                    asof_col="asof", record=lambda r: None)
+
+
+def test_invalid_answer_rule_comes_from_register(register) -> None:  # noqa: ANN001
+    register.make_pending("llm_risk.invalid_answer_keep_fraction")
+    with pytest.raises(decisions.DecisionPending):
+        make_llm_risk(FakeBackend("x"), _template(), _ctx, LEVELS, asof_col="asof",
+                      record=lambda r: None)
+
+
+def test_macro_inputs_from_register() -> None:
+    c = MacroInputsCfg.from_register()
+    assert (c.fed_doc_max_days, c.fed_doc_chars, c.vix_change_weeks) == (60, 6000, 4)
 
 
 def test_template_fields_match() -> None:

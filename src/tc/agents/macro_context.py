@@ -22,7 +22,8 @@ from zoneinfo import ZoneInfo
 import polars as pl
 from pydantic import BaseModel, ConfigDict
 
-SEALED_YEAR = 2025
+import decisions
+
 ET = ZoneInfo("America/New_York")
 UTC = ZoneInfo("UTC")
 # Where the substance of FOMC minutes starts (checked on all 31 minutes in the export: the
@@ -32,8 +33,8 @@ NOT_YET = "not available yet (no point-in-time export)"
 
 
 class MacroInputsCfg(BaseModel):
-    """Lengths and windows. Values in config/agentic_risk.yaml are copied from the frozen v1
-    overlay (config/overlay.yaml `inputs`), not chosen anew."""
+    """Lengths and windows. The register values (llm_risk.macro_inputs) are copied from the frozen
+    v1 overlay (config/overlay.yaml `inputs`), not chosen anew."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -42,6 +43,11 @@ class MacroInputsCfg(BaseModel):
     fed_speech_days: int
     fed_speech_chars: int
     fed_speech_max: int
+    vix_change_weeks: int
+
+    @classmethod
+    def from_register(cls) -> MacroInputsCfg:
+        return cls(**{k: decisions.get(f"llm_risk.macro_inputs.{k}") for k in cls.model_fields})
 
 
 @dataclass(frozen=True)
@@ -60,11 +66,12 @@ class MacroSources:
     @classmethod
     def from_frames(cls, fed: pl.DataFrame, regime: pl.DataFrame, vix: pl.DataFrame
                     ) -> MacroSources:
+        sealed = int(decisions.get("evaluation.sealed_year"))
         return cls(
-            fed=fed.filter(pl.col("release_ts_utc").dt.year() != SEALED_YEAR)
+            fed=fed.filter(pl.col("release_ts_utc").dt.year() != sealed)
                    .sort("release_ts_utc", descending=True),
-            regime=regime.filter(pl.col("date").dt.year() != SEALED_YEAR).sort("date"),
-            vix=vix.filter(pl.col("date").dt.year() != SEALED_YEAR).sort("date"),
+            regime=regime.filter(pl.col("date").dt.year() != sealed).sort("date"),
+            vix=vix.filter(pl.col("date").dt.year() != sealed).sort("date"),
         )
 
 
@@ -113,7 +120,7 @@ def regime_line(src: MacroSources, d: date) -> str:
             f"5-year breakeven {r['breakeven']:.2f}%")
 
 
-def vix_line(src: MacroSources, d: date, weeks_back: int = 4) -> str:
+def vix_line(src: MacroSources, d: date, weeks_back: int) -> str:
     def at(day: date) -> float | None:
         rows = src.vix.filter((pl.col("date") <= day) & (pl.col("date") > day - timedelta(days=7)))
         return None if rows.is_empty() else float(rows["vix"][-1])
@@ -129,7 +136,7 @@ def macro_fields(src: MacroSources, decision_et: datetime, c: MacroInputsCfg) ->
     return {
         "fed_documents": fed_text(src, decision_et, c),
         "regime": regime_line(src, d),
-        "vix": vix_line(src, d),
+        "vix": vix_line(src, d, c.vix_change_weeks),
         "rates": NOT_YET,
         "macro_news": NOT_YET,
     }

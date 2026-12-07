@@ -1,8 +1,9 @@
 """Read approved values from config/decisions.yaml. Anything not approved raises."""
 from pathlib import Path
+
 import yaml
 
-REGISTER = Path(__file__).resolve().parent / "config" / "decisions.yaml"
+REGISTER = Path(__file__).resolve().parents[1] / "config" / "decisions.yaml"
 
 
 class DecisionPending(RuntimeError):

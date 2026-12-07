@@ -14,10 +14,16 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import decisions
 from tc.agents.messages import Case, PMDecision
 from tc.control.event_graph import Rules
 
 Book = Literal["equity", "options", "hy"]
+
+
+def _reg(key: str) -> Any:  # noqa: ANN401
+    """A parameter left out of the constructor is read from the register (pm.<book>.<name>)."""
+    return Field(default_factory=lambda: decisions.get(key))
 
 
 class PMParams(BaseModel):
@@ -26,13 +32,13 @@ class PMParams(BaseModel):
     book: Book
     band: float = Field(ge=0)
     # equity
-    daily_risk: float = 0.005       # 0.5% daily risk per position
-    vol_col: str = "rv_20"          # the name's daily vol, decimal
-    name_cap: float = 0.10          # pm_limits: max 10% of book per name
+    daily_risk: float = _reg("pm.equity.daily_risk")      # daily risk per position
+    vol_col: str = _reg("pm.equity.vol_col")              # the name's daily vol, decimal
+    name_cap: float = _reg("pm.equity.name_cap")          # pm_limits: max share of book per name
     # options
-    premium_at_risk: float = 0.01   # 1% of book per trade
+    premium_at_risk: float = _reg("pm.options.premium_at_risk")  # share of book per trade
     # hy
-    max_change: float = 0.5         # pm_limits: max change in HY weight per week
+    max_change: float = _reg("pm.hy.max_change")          # pm_limits: max weekly HY weight change
 
 
 def _flat(net: float, why: str) -> PMDecision:
@@ -65,13 +71,15 @@ def _options(p: PMParams, net: float) -> PMDecision:
     return _flat(net, f"|net| {abs(net):.3f} below band {p.band:.3f}")
 
 
-def _hy(p: PMParams, event: dict[str, Any], net: float, rules: Rules) -> PMDecision:
+def _hy(p: PMParams, event: dict[str, Any], net: float, rules: Rules,
+        weights: dict[str, float]) -> PMDecision:
     if net >= 0:
-        w, d = 1.0, "risk_on"
+        d = "risk_on"
     elif net > -p.band:
-        w, d = 0.5, "hold"
+        d = "hold"
     else:
-        w, d = 0.0, "risk_off"
+        d = "risk_off"
+    w = float(weights[d])
     target = w
     prev = event.get("prev_weight")
     if rules.pm_limits and prev is not None:
@@ -83,6 +91,8 @@ def _hy(p: PMParams, event: dict[str, Any], net: float, rules: Rules) -> PMDecis
 
 
 def make_pm(p: PMParams) -> Callable[[dict[str, Any], Case, Case, Rules], PMDecision]:
+    weights = decisions.get("pm.hy.weights") if p.book == "hy" else {}
+
     def pm(event: dict[str, Any], bull: Case, bear: Case, rules: Rules) -> PMDecision:
         net = bull.score - bear.score
         if not bull.evidence and not bear.evidence:
@@ -95,7 +105,7 @@ def make_pm(p: PMParams) -> Callable[[dict[str, Any], Case, Case, Rules], PMDeci
             return _equity(p, event, net, rules)
         if p.book == "options":
             return _options(p, net)
-        return _hy(p, event, net, rules)
+        return _hy(p, event, net, rules, weights)
 
     return pm
 

@@ -1,43 +1,19 @@
 # LLM Risk Manager inside the agents v2 graph (docs/agents_v2.md section 8; user 2026-12-07).
 # gate -> Bull || Bear -> PM -> Risk Manager (LLM-assisted) -> Auditor.
 #
-# Every null below is a decision rule the USER sets. Building a run refuses while any is null.
-# Nothing here was chosen by Claude: input limits are copied from the frozen v1 overlay
-# (config/overlay.yaml `inputs`); model pins are copied from the same file.
+# Every decision value moved to the decision register, config/decisions.yaml, on 2026-12-07:
+#   risk_manager.keep_fractions -> llm_risk.keep_fractions       gate.rule -> graph.gate.signal
+#   gate.thresholds -> graph.gate.thresholds                     book.name -> base_book.book
+#   book.bull_evidence / bear_evidence / pm_rule -> base_book.*  book.freed_weight_to -> risk.freed_weight_destination
+#   auditor.role_for_llm_cuts -> auditor.role_for_llm_cuts       macro_inputs.* -> llm_risk.macro_inputs.*
+#   models.*.seed / max_output_tokens -> llm_risk.seed / llm_risk.max_output_tokens
+# What stays here are file paths and the provider ids of the approved models (models.primary).
 
 prompt: docs/prompts/risk_manager_llm.md
 macro: data/reference/macro_overlay        # scripts/export_macro_overlay.py
 
-risk_manager:
-  keep_fractions: null      # USER: allowed shares of the PM's size the Risk Manager may keep, e.g. [1.0, ...]
-
-gate:                       # USER: the signal alert that sends a decision through the graph
-  rule: null
-  thresholds: null
-
-book:                       # USER: which book the graph manages, and its Bull/Bear evidence and PM rule
-  name: null
-  bull_evidence: null
-  bear_evidence: null
-  pm_rule: null
-  freed_weight_to: null     # USER: cash, or the trending alternatives (and how they are chosen)
-
-auditor:
-  role_for_llm_cuts: null   # USER: how the contamination check applies to an LLM risk cut
-
-macro_inputs:               # copied from config/overlay.yaml `inputs`
-  fed_doc_max_days: 60
-  fed_doc_chars: 6000
-  fed_speech_days: 7
-  fed_speech_chars: 3000
-  fed_speech_max: 5
-
-models:                     # pins copied from config/overlay.yaml; HPC runs set base_url to the vLLM server
+models:                     # provider ids of register models.primary; HPC runs set base_url to the vLLM server
   llama:
     model: meta-llama/llama-3.1-70b-instruct
-    seed: 20261207
-    max_output_tokens: 600
   qwen:
     model: qwen/qwen-2.5-72b-instruct
-    seed: 20261207
-    max_output_tokens: 600

@@ -7,15 +7,12 @@ import polars as pl
 import pytest
 
 from tc.agents.books import (
-    E_BEAR,
-    E_BULL,
-    H_BEAR,
-    H_BULL,
     RiskBoundsError,
     columns,
     make_highvol_gate,
     make_nodes,
     quant_risk,
+    specs,
 )
 from tc.agents.cases import EvidenceSpec, Scaler, ScalerFitError, build_case, fit_scaler
 from tc.agents.messages import PMDecision
@@ -67,12 +64,14 @@ def test_equity_bull_and_bear_mirror_each_other() -> None:
     scaler = _unit(columns("equity"))
     up = {"react_norm": 1.0, "ret_20d_pre": 1.0}
     down = {k: -v for k, v in up.items()}
+    E_BULL, E_BEAR = specs("equity")
     assert build_case("bull", up, E_BULL, scaler, T).score == pytest.approx(1.0)
     assert build_case("bear", up, E_BEAR, scaler, T).score == 0.0
     assert build_case("bear", down, E_BEAR, scaler, T).score == pytest.approx(1.0)
 
 
 def test_hy_bear_has_extra_items_and_drops_missing_move() -> None:
+    H_BULL, H_BEAR = specs("hy")
     assert {s.column for s in H_BEAR} - {s.column for s in H_BULL} == {"vix_level", "move_level"}
     scaler = _unit(columns("hy"))
     row = {"spread_level": 0.0, "spread_chg_4w": 1.0, "hy_trend": -1.0, "vix_chg_4w": 1.0,

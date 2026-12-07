@@ -1,7 +1,8 @@
 """The three quant books of docs/portfolio_prereg.md as agents v2 graph nodes.
 
-Evidence lists and signs are copied from the pre-registration; change them only through a new
-pre-registration. Column names are the inputs each book's data step must produce.
+Evidence lists and signs live in the decision register (books.<book>.bull_evidence /
+bear_evidence), copied from the pre-registration. Column names are the inputs each book's data
+step must produce.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import math
 from collections.abc import Callable
 from typing import Any
 
+import decisions
 from tc.agents.bear import make_bear
 from tc.agents.bull import make_bull
 from tc.agents.cases import EvidenceSpec, Scaler
@@ -19,41 +21,36 @@ from tc.control.event_graph import EventNodes, Rules
 
 S = EvidenceSpec
 
-# Book E: day-1 continuation. Bull = positive values, Bear = the same items negated.
-# Surprise items dropped by the prereg amendment of 2026-12-06 (not point-in-time / restricted).
-E_ITEMS = (
-    S("react_norm", 1, "reaction-day return / 8-quarter historical move std: continuation"),
-    S("ret_20d_pre", 1, "20-day return before the event"),
-)
-E_BULL = E_ITEMS
-E_BEAR = tuple(S(s.column, -1, s.why) for s in E_ITEMS)
-
-# Book O: options vol. Bull = long vol.
-O_BULL = (
-    S("fcst_over_implied", 1, "step A forecast move / implied move"),
-    S("vix_chg_5d", 1, "VIX 5-day change"),
-    S("term_slope", 1, "back minus front IV: a cheap front month favours long vol"),
-)
-O_BEAR = (*(S(s.column, -1, s.why) for s in O_BULL),
-          S("implied_hist_ratio", 1, "implied / 8-quarter historical move: rich = sell"))
-
-# Book H: high yield. Bull = stay in HY.
-H_BULL = (
-    S("spread_level", 1, "wide spread = more carry"),
-    S("spread_chg_4w", -1, "tightening"),
-    S("hy_trend", 1, "HY total return vs its 40-week average"),
-    S("vix_chg_4w", -1, "VIX falling"),
-)
-H_BEAR = (*(S(s.column, -s.sign, s.why) for s in H_BULL),
-          S("vix_level", 1, "VIX level"), S("move_level", 1, "MOVE level (rates vol)"))
-
-SPECS: dict[Book, tuple[tuple[EvidenceSpec, ...], tuple[EvidenceSpec, ...]]] = {
-    "equity": (E_BULL, E_BEAR), "options": (O_BULL, O_BEAR), "hy": (H_BULL, H_BEAR),
+# What each evidence column measures (description only; columns and signs are in the register).
+# Book E surprise items were dropped by the prereg amendment of 2026-12-06.
+WHY = {
+    "react_norm": "reaction-day return / 8-quarter historical move std: continuation",
+    "ret_20d_pre": "20-day return before the event",
+    "fcst_over_implied": "step A forecast move / implied move",
+    "vix_chg_5d": "VIX 5-day change",
+    "term_slope": "back minus front IV: a cheap front month favours long vol",
+    "implied_hist_ratio": "implied / 8-quarter historical move: rich = sell",
+    "spread_level": "wide spread = more carry",
+    "spread_chg_4w": "tightening",
+    "hy_trend": "HY total return vs its 40-week average",
+    "vix_chg_4w": "VIX falling",
+    "vix_level": "VIX level",
+    "move_level": "MOVE level (rates vol)",
 }
 
 
+def _specs(book: Book, side: str) -> tuple[EvidenceSpec, ...]:
+    items = decisions.get(f"books.{book}.{side}_evidence")
+    return tuple(S(str(col), int(sign), WHY.get(str(col), "")) for col, sign in items)
+
+
+def specs(book: Book) -> tuple[tuple[EvidenceSpec, ...], tuple[EvidenceSpec, ...]]:
+    """(Bull specs, Bear specs) for one book, from the register."""
+    return _specs(book, "bull"), _specs(book, "bear")
+
+
 def columns(book: Book) -> list[str]:
-    bull, bear = SPECS[book]
+    bull, bear = specs(book)
     return sorted({s.column for s in (*bull, *bear)})
 
 
@@ -116,7 +113,7 @@ def make_nodes(
 ) -> EventNodes:
     if params.book != book:
         raise ValueError(f"PM params are for {params.book}, not {book}")
-    bull_specs, bear_specs = SPECS[book]
+    bull_specs, bear_specs = specs(book)
     return EventNodes(
         gate=gate,
         bull=make_bull(bull_specs, scaler, asof_col=asof_col),

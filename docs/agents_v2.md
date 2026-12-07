@@ -172,3 +172,31 @@ flowchart LR
   gate's signal alert and thresholds, the book with its Bull/Bear evidence and PM rule, where
   freed weight goes, and how the Auditor treats an LLM cut.
 - Earnings are not a trigger. The v1 single-call overlay stays reported as the old reference.
+
+## 9. LLM role v2 (user 2026-12-07)
+
+The LLM answers one narrow question about text per call; rules in `config/decisions.yaml` decide
+what the book does. Code: `tc.agents.llm_nodes` (nodes), `tc.control.event_graph` (`LLMNodes`,
+wiring), `tc.analysis.text_ic` (IC scorer, not run), prompts `docs/prompts/llm_*.md`, tests
+`tests/test_llm_nodes.py`. Every node: fixed input builder, fixed prompt, pydantic schema with an
+`evidence` list, a check that every quote appears in the text shown, and a pure action function
+that reads the register's action map. Single-name prompts get documents only: no prices,
+returns, volatility or VIX (`check_text_only`, tested). A node raises `DecisionPending` when built
+while any of its keys is not approved.
+
+| Node | Input (point in time, 2025 refused) | Output | Register keys |
+|---|---|---|---|
+| `text_features` | latest 10-K/10-Q vs the same form a fiscal year earlier, plus the call transcript when there is one | the fields in `fields`, plus evidence; a (date, ticker, features) table for IC scoring | `llm_roles.text_features.{enabled, documents, fields, change_method, max_input_chars, action_map}`; IC: `.horizon_days, .ic_method, .ic_grouping` |
+| `alert_explainer` | runs only if `gate_signal` is in the event's fired signals; 8-K and/or news in the lookback window | one value of `answer_enum`, plus evidence | `llm_roles.alert_explainer.{enabled, gate_signal, answer_enum, documents, lookback_days, max_input_chars, action_map}` |
+| `event_classifier` | runs only on an 8-K carrying one of `filing_items` | one value of `answer_enum`, plus evidence | `llm_roles.event_classifier.{enabled, filing_items, answer_enum, max_input_chars, action_map}` |
+
+All three also need `evaluation.sealed_year`; placing them in the graph needs
+`graph.llm_node_position` (`pre_cases`: between gate and Bull/Bear; `pre_risk`: between PM and
+Risk Manager). The order gate -> Bull/Bear -> PM -> Risk Manager -> Auditor is unchanged; the
+Risk Manager receives the nodes' answers and mapped actions under `RISK_LLM_KEY`. How it applies
+them depends on the action maps and is not built yet.
+
+Off: the v1 overlay's weekly whole-book call and its pre- and post-earnings triggers.
+`scripts/run_overlay.py` drops them unless `--legacy-v1` is given; `overlay.py` and the v1
+prompts are frozen (`frozen_C.json`) and unchanged. Open questions:
+`docs/open_questions.md`, "2026-12-07 register migration".

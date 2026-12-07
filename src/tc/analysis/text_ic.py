@@ -1,0 +1,79 @@
+"""IC scoring for the text_features LLM node (LLM role v2). Written, not run.
+
+`feature_table` turns the node's results into one row per (date, ticker) with one column per
+feature field. `score_ic` correlates each numeric feature with the forward return over
+llm_roles.text_features.horizon_days, per cross-section (llm_roles.text_features.ic_grouping),
+with the method in llm_roles.text_features.ic_method, and reports the mean IC and its t-stat.
+Forward returns are the caller's (column fwd_ret_<h>d, realized after the decision date). A row in
+the sealed year raises.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
+
+import polars as pl
+
+import decisions
+
+
+class SealedYearError(RuntimeError):
+    pass
+
+
+def feature_table(results: Iterable[dict[str, Any]]) -> pl.DataFrame:
+    """Valid text_features results -> date, ticker, <fields>. Invalid and skipped rows are left
+    out here; they stay in the node's record for the audit."""
+    rows = []
+    for r in results:
+        if r.get("node") != "text_features" or not r.get("valid"):
+            continue
+        feats = {k: v for k, v in r["answer"].items() if k != "evidence"}
+        rows.append({"date": datetime.fromisoformat(r["asof"]).date(), "ticker": r["ticker"],
+                     **feats})
+    return pl.DataFrame(rows) if rows else pl.DataFrame(schema={"date": pl.Date,
+                                                                "ticker": pl.Utf8})
+
+
+def outcome_column() -> str:
+    return f"fwd_ret_{int(decisions.get('llm_roles.text_features.horizon_days'))}d"
+
+
+def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
+    """One row per numeric feature: groups with a defined IC, mean IC, std, t-stat."""
+    method = decisions.get("llm_roles.text_features.ic_method")
+    grouping = decisions.get("llm_roles.text_features.ic_grouping")
+    sealed = int(decisions.get("evaluation.sealed_year"))
+    y = outcome_column()
+    if method not in ("spearman", "pearson"):
+        raise ValueError(f"llm_roles.text_features.ic_method: unknown value {method!r}")
+    if grouping not in ("month", "date"):
+        raise ValueError(f"llm_roles.text_features.ic_grouping: unknown value {grouping!r}")
+    for name, df in (("features", features), ("outcomes", outcomes)):
+        if df.height and (df["date"].dt.year() == sealed).any():
+            raise SealedYearError(f"{name} contain rows in the sealed year {sealed}")
+    df = features.join(outcomes.select("date", "ticker", y), on=["date", "ticker"], how="inner")
+    group = pl.col("date").dt.truncate("1mo") if grouping == "month" else pl.col("date")
+    df = df.with_columns(group.alias("_g"))
+    feats = [c for c, t in features.schema.items()
+             if c not in ("date", "ticker") and t.is_numeric()]
+    out = []
+    for f in feats:
+        ics = []
+        for _, g in df.drop_nulls([f, y]).group_by("_g"):
+            a, b = g[f], g[y]
+            if method == "spearman":
+                a, b = a.rank("average"), b.rank("average")
+            ic = pl.DataFrame({"a": a, "b": b}).select(pl.corr("a", "b"))[0, 0]
+            if ic is not None and not math.isnan(ic):
+                ics.append(float(ic))
+        n = len(ics)
+        mean = sum(ics) / n if n else float("nan")
+        sd = (math.sqrt(sum((x - mean) ** 2 for x in ics) / (n - 1)) if n > 1 else float("nan"))
+        t = mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan")
+        out.append({"feature": f, "groups": n, "mean_ic": mean, "std_ic": sd, "t_stat": t,
+                    "method": method, "grouping": grouping, "outcome": y})
+    return pl.DataFrame(out)

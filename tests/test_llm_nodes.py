@@ -1,0 +1,379 @@
+"""LLM role v2: the three LLM nodes in the agents v2 graph. A fake LLM client returns fixed JSON;
+nothing calls a model. Register values set here are test values, not Nile's decisions."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+
+import pytest
+
+import decisions
+from tc.agents.llm_nodes import (
+    PROMPTS,
+    ActionMapError,
+    Doc,
+    MarketDataInPromptError,
+    SealedYearError,
+    alert_action,
+    build_alert_explainer,
+    build_event_classifier,
+    build_text_features,
+    check_text_only,
+    classifier_action,
+    enum_schema,
+    features_schema,
+    filing_items,
+    missing_quotes,
+    parse_answer,
+    point_in_time,
+    sentence_diff,
+    text_features_input,
+)
+from tc.agents.llm_risk import Template
+from tc.agents.messages import Case, Evidence, PMDecision
+from tc.analysis.text_ic import feature_table
+from tc.control.event_graph import RISK_LLM_KEY, EventNodes, LLMNodes, Rules, run_event
+from tc.llm.backend import Completion
+
+ASOF = datetime(2024, 5, 3, 16, 0)
+SENTINELS = {"close": 987.654, "price": 987.654, "ret_20d_pre": 0.123456, "rv_20": 0.654321,
+             "vol20": 0.654321, "vix": 43.21, "implied_move": 0.0777, "react_norm": 3.1415}
+
+CUR_10Q = ("Revenue grew in all segments. We hired a new CFO. "
+           "We identified a material weakness in internal control.")
+PRIOR_10Q = "Revenue grew in all segments. Our CFO will retire next year."
+NEWS = "The company announced a product recall affecting its main line."
+EIGHT_K = ("Item 4.02 Non-Reliance on Previously Issued Financial Statements. "
+           "The audit committee concluded.")
+
+DOCS = (
+    Doc(doc_id="q-2023", kind="10-Q", ticker="ACME", release_ts=datetime(2023, 5, 2, 8),
+        text=PRIOR_10Q, fiscal_year=2023, fiscal_quarter=1),
+    Doc(doc_id="q-2024", kind="10-Q", ticker="ACME", release_ts=datetime(2024, 5, 1, 8),
+        text=CUR_10Q, fiscal_year=2024, fiscal_quarter=1),
+    Doc(doc_id="tr-2024", kind="transcript", ticker="ACME", release_ts=datetime(2024, 4, 30, 17),
+        text="On the call we said demand was soft in Europe.", fiscal_year=2024, fiscal_quarter=1),
+    Doc(doc_id="news-1", kind="news", ticker="ACME", release_ts=datetime(2024, 5, 2, 12),
+        text=NEWS),
+    Doc(doc_id="late", kind="news", ticker="ACME", release_ts=datetime(2024, 5, 6, 9),
+        text="Released after the decision: must not be seen."),
+)
+FILING = Doc(doc_id="8k-1", kind="8-K", ticker="ACME", release_ts=datetime(2024, 5, 2, 17),
+             text=EIGHT_K, items=("4.02",))
+
+TEST_VALUES = {
+    "llm_roles.text_features.enabled": True,
+    "llm_roles.text_features.documents": "both",
+    "llm_roles.text_features.fields": {
+        "tone_change": {"type": "number", "min": -1, "max": 1},
+        "control_issue": {"type": "enum", "values": ["yes", "no"]},
+    },
+    "llm_roles.text_features.change_method": "sentence_diff",
+    "llm_roles.text_features.max_input_chars": 5000,
+    "llm_roles.text_features.action_map": {"control_issue": {"yes": "flag", "no": "none"}},
+    "llm_roles.alert_explainer.enabled": True,
+    "llm_roles.alert_explainer.gate_signal": "test_alert",
+    "llm_roles.alert_explainer.answer_enum": "fundamental | one_off | market_wide | unclear",
+    "llm_roles.alert_explainer.action_map": {"fundamental": "A", "one_off": "B",
+                                             "market_wide": "C", "unclear": "D"},
+    "llm_roles.alert_explainer.documents": "8-K and news",
+    "llm_roles.alert_explainer.lookback_days": 5,
+    "llm_roles.alert_explainer.max_input_chars": 5000,
+    "llm_roles.event_classifier.enabled": True,
+    "llm_roles.event_classifier.filing_items": "4.02, 2.06",
+    "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
+    "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
+    "llm_roles.event_classifier.max_input_chars": 5000,
+    "graph.llm_node_position": {"text_features": "pre_cases", "alert_explainer": "pre_risk",
+                                "event_classifier": "pre_risk"},
+}
+
+REPLIES = {
+    "what changed": {"tone_change": -0.5, "control_issue": "yes",
+                     "evidence": ["We identified a material weakness in internal control."]},
+    "risk alert": {"answer": "one_off", "evidence": ["a product recall"]},
+    "which class": {"answer": "restatement",
+                    "evidence": ["Non-Reliance on Previously Issued Financial Statements"]},
+}
+
+
+class FakeLLM:
+    """Returns fixed JSON chosen by the node's system prompt; records every prompt."""
+
+    model = "fake/model"
+
+    def __init__(self, replies: dict[str, object] | None = None) -> None:
+        self.replies = REPLIES if replies is None else replies
+        self.seen: list[list[dict[str, str]]] = []
+
+    def complete(self, messages):  # noqa: ANN001, ANN201
+        self.seen.append(messages)
+        for marker, reply in self.replies.items():
+            if marker in messages[0]["content"]:
+                text = reply if isinstance(reply, str) else json.dumps(reply)
+                return Completion(text=text, input_tokens=1, output_tokens=1,
+                                  finish_reason="stop")
+        raise AssertionError("no fake reply for this prompt")
+
+
+@pytest.fixture
+def approved(register):  # noqa: ANN001, ANN201
+    register.set(TEST_VALUES)
+    return register
+
+
+def _event(**extra: object) -> dict:
+    return {"ticker": "ACME", "asof": ASOF, "docs": DOCS, "filing": FILING,
+            "signals_fired": ("test_alert",), **SENTINELS, **extra}
+
+
+def _build(llm: FakeLLM, log: list) -> LLMNodes:
+    kw = {"asof_col": "asof", "record": log.append}
+    return LLMNodes(text_features=build_text_features(llm, **kw),
+                    alert_explainer=build_alert_explainer(llm, **kw),
+                    event_classifier=build_event_classifier(llm, **kw))
+
+
+def _case(side: str) -> Case:
+    return Case(side=side, score=0.5,
+                evidence=(Evidence(name="x", value=1.0, z=0.5, weight=1.0, asof=ASOF),))
+
+
+def _quant(seen: dict) -> EventNodes:
+    def pm(e, b, r, rules):  # noqa: ANN001, ANN202
+        return PMDecision(direction="long", net=0.1, requested_size=0.05, reason="test")
+
+    def risk(e, d, rules):  # noqa: ANN001, ANN202
+        seen["llm"] = e[RISK_LLM_KEY]
+        return d.requested_size, None
+    return EventNodes(gate=lambda e: (True, "alert"), bull=lambda e: _case("bull"),
+                      bear=lambda e: _case("bear"), pm=pm, risk=risk, audit=lambda e: 1.0)
+
+
+# --- build time: pending keys raise ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("build", [build_text_features, build_alert_explainer,
+                                   build_event_classifier])
+def test_each_node_raises_while_its_keys_are_pending(build) -> None:  # noqa: ANN001
+    with pytest.raises(decisions.DecisionPending):
+        build(FakeLLM(), asof_col="asof", record=lambda r: None)
+
+
+@pytest.mark.parametrize("key", [k for k in TEST_VALUES if k.startswith("llm_roles.")])
+def test_any_single_pending_key_blocks_its_node(approved, key: str) -> None:  # noqa: ANN001
+    approved.make_pending(key)
+    build = {"text_features": build_text_features, "alert_explainer": build_alert_explainer,
+             "event_classifier": build_event_classifier}[key.split(".")[1]]
+    with pytest.raises(decisions.DecisionPending):
+        build(FakeLLM(), asof_col="asof", record=lambda r: None)
+
+
+def test_node_position_pending_blocks_the_graph(approved) -> None:  # noqa: ANN001
+    approved.make_pending("graph.llm_node_position")
+    with pytest.raises(decisions.DecisionPending):
+        run_event(_quant({}), Rules(), _event(), _build(FakeLLM(), []))
+
+
+def test_disabled_node_is_not_built(approved) -> None:  # noqa: ANN001
+    approved.set({"llm_roles.alert_explainer.enabled": False})
+    assert build_alert_explainer(FakeLLM(), asof_col="asof", record=lambda r: None) is None
+
+
+# --- wiring -------------------------------------------------------------------------------------
+
+
+def test_graph_order_gate_cases_pm_risk_audit(approved) -> None:  # noqa: ANN001
+    seen: dict = {}
+    llm, log = FakeLLM(), []
+    out = run_event(_quant(seen), Rules(), _event(), _build(llm, log))
+    t = out["trace"]
+    assert t[0] == "gate" and t[-2:] == ["risk", "audit"]
+    assert t.index("text_features") < min(t.index("bull"), t.index("bear"))
+    assert max(t.index("bull"), t.index("bear")) < t.index("pm")
+    assert t.index("pm") < t.index("alert_explainer") < t.index("event_classifier")
+    assert t.index("event_classifier") < t.index("risk")
+    assert [r["node"] for r in seen["llm"]] == ["text_features", "alert_explainer",
+                                                "event_classifier"]
+    assert [r["action"] for r in seen["llm"]] == [{"control_issue": "flag"}, "B", "X"]
+    assert out["final_size"] == pytest.approx(0.05) and len(llm.seen) == 3 and len(log) == 3
+
+
+def test_graph_order_all_pre_cases(approved) -> None:  # noqa: ANN001
+    approved.set({"graph.llm_node_position": dict.fromkeys(
+        ("text_features", "alert_explainer", "event_classifier"), "pre_cases")})
+    t = run_event(_quant({}), Rules(), _event(), _build(FakeLLM(), []))["trace"]
+    assert t[:4] == ["gate", "text_features", "alert_explainer", "event_classifier"]
+    assert t[-3:] == ["pm", "risk", "audit"]
+
+
+def test_gate_fail_runs_no_llm_node(approved) -> None:  # noqa: ANN001
+    nodes = _quant({})
+    closed = EventNodes(gate=lambda e: (False, "calm"), bull=nodes.bull, bear=nodes.bear,
+                        pm=nodes.pm, risk=nodes.risk, audit=nodes.audit)
+    llm = FakeLLM()
+    out = run_event(closed, Rules(), _event(), _build(llm, []))
+    assert out["trace"] == ["gate", "no_trade"] and llm.seen == []
+
+
+def test_quant_graph_unchanged_without_llm_nodes() -> None:
+    out = run_event(_quant({}), Rules(), _event())
+    assert out["trace"][0] == "gate" and out["trace"][-3:] == ["pm", "risk", "audit"]
+    assert out["llm_results"] == []
+
+
+# --- skips --------------------------------------------------------------------------------------
+
+
+def test_alert_explainer_runs_only_when_its_signal_fired(approved) -> None:  # noqa: ANN001
+    llm, log = FakeLLM(), []
+    node = build_alert_explainer(llm, asof_col="asof", record=log.append)
+    res = node(_event(signals_fired=("other_signal",)))
+    assert not res["ran"] and res["skip_reason"] == "gate_signal_not_fired" and llm.seen == []
+    assert node(_event())["ran"] and len(llm.seen) == 1
+
+
+def test_event_classifier_runs_only_on_listed_items(approved) -> None:  # noqa: ANN001
+    llm = FakeLLM()
+    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
+    other = FILING.model_copy(update={"items": ("8.01",)})
+    assert node(_event(filing=other))["skip_reason"] == "no_listed_item" and llm.seen == []
+    assert node(_event())["answer"]["answer"] == "restatement"
+
+
+def test_filing_items_accept_codes_only() -> None:
+    assert filing_items("4.02, 2.06, 4.01, 2.05") == {"4.02", "2.06", "4.01", "2.05"}
+    with pytest.raises(ValueError):
+        filing_items("add going-concern and dividend-cut text")
+
+
+# --- no price data in single-name prompts --------------------------------------------------------
+
+
+def test_no_market_data_reaches_any_single_name_prompt(approved) -> None:  # noqa: ANN001
+    llm = FakeLLM()
+    run_event(_quant({}), Rules(), _event(), _build(llm, []))
+    assert len(llm.seen) == 3
+    for messages in llm.seen:
+        text = " ".join(m["content"] for m in messages)
+        for name, value in SENTINELS.items():
+            assert str(value) not in text, f"{name} reached a prompt"
+            assert f"{value:g}" not in text, f"{name} reached a prompt"
+
+
+@pytest.mark.parametrize("field", ["price", "close_price", "ret20", "returns_1d", "vol20",
+                                   "rv_20", "volatility", "vix", "vix_4w", "implied_move"])
+def test_market_data_field_is_refused(field: str) -> None:
+    with pytest.raises(MarketDataInPromptError):
+        check_text_only({"ticker": "ACME", field: "1.0"})
+
+
+@pytest.mark.parametrize("name", ["llm_text_features.md", "llm_alert_explainer.md",
+                                  "llm_event_classifier.md"])
+def test_templates_have_no_market_data_fields(name: str) -> None:
+    tpl = Template.load(PROMPTS / name)
+    import re
+    fields = set(re.findall(r"<<(\w+)>>", tpl.system + tpl.user))
+    check_text_only(dict.fromkeys(fields, "x"))
+    assert "documents" in fields
+
+
+# --- schemas and the evidence validator ----------------------------------------------------------
+
+
+def test_enum_schema() -> None:
+    s = enum_schema("T", ("a", "b"))
+    assert s.model_validate({"answer": "a", "evidence": ["q"]}).answer == "a"
+    for bad in ({"answer": "c", "evidence": ["q"]}, {"answer": "a", "evidence": []},
+                {"answer": "a"}, {"answer": "a", "evidence": ["q"], "size": 0.5}):
+        with pytest.raises(ValueError):
+            s.model_validate(bad)
+
+
+def test_features_schema() -> None:
+    s = features_schema(TEST_VALUES["llm_roles.text_features.fields"])
+    ok = s.model_validate({"tone_change": 0.2, "control_issue": "no", "evidence": ["q"]})
+    assert ok.tone_change == 0.2
+    for bad in ({"tone_change": 2.0, "control_issue": "no", "evidence": ["q"]},
+                {"tone_change": 0.2, "control_issue": "maybe", "evidence": ["q"]}):
+        with pytest.raises(ValueError):
+            s.model_validate(bad)
+    with pytest.raises(ValueError):
+        features_schema({"evidence": {"type": "number"}})
+    with pytest.raises(ValueError):
+        features_schema({"x": {"type": "text"}})
+
+
+def test_evidence_quotes_must_appear_in_input() -> None:
+    s = enum_schema("T", ("a", "b"))
+    src = "The board approved a buyback."
+    assert missing_quotes(["approved a buyback"], src) == []
+    assert missing_quotes(["approved a dividend", " "], src) == ["approved a dividend", " "]
+    ans, why = parse_answer('{"answer": "a", "evidence": ["approved a buyback"]}', s, src)
+    assert ans is not None and why is None
+    ans, why = parse_answer('```json\n{"answer": "a", "evidence": ["made up"]}\n```', s, src)
+    assert ans is None and why.startswith("quote_not_in_input")
+    assert parse_answer("cut it", s, src) == (None, "not_json")
+
+
+def test_invalid_answer_has_no_action_and_is_recorded(approved) -> None:  # noqa: ANN001
+    log: list = []
+    llm = FakeLLM({"risk alert": {"answer": "one_off", "evidence": ["not in the text"]}})
+    res = build_alert_explainer(llm, asof_col="asof", record=log.append)(_event())
+    assert res["ran"] and not res["valid"] and res["action"] is None
+    assert log == [res] and res["prompt_hash"] and res["raw"]
+
+
+# --- actions ------------------------------------------------------------------------------------
+
+
+def test_actions_come_from_the_register(approved) -> None:  # noqa: ANN001
+    a = enum_schema("A", ("fundamental", "one_off", "market_wide", "unclear"))
+    assert alert_action(a(answer="market_wide", evidence=["q"])) == "C"
+    c = enum_schema("C", ("restatement", "other"))
+    assert classifier_action(c(answer="other", evidence=["q"])) == "Y"
+    approved.set({"llm_roles.event_classifier.action_map": {"restatement": "X"}})
+    with pytest.raises(ActionMapError):
+        classifier_action(c(answer="other", evidence=["q"]))
+    approved.make_pending("llm_roles.alert_explainer.action_map")
+    with pytest.raises(decisions.DecisionPending):
+        alert_action(a(answer="unclear", evidence=["q"]))
+
+
+# --- inputs: change vs prior-year filing, point in time, sealed year -----------------------------
+
+
+def test_sentence_diff() -> None:
+    added, removed = sentence_diff(CUR_10Q, PRIOR_10Q)
+    assert "material weakness" in added and "new CFO" in added
+    assert "will retire" in removed and "Revenue grew" not in added + removed
+
+
+def test_text_features_input_point_in_time() -> None:
+    inp = text_features_input(DOCS, "ACME", ASOF, documents="both", change_method="sentence_diff",
+                              max_chars=5000, sealed=2025)
+    labels = [label for label, _ in inp.sections]
+    assert labels[0].endswith("added") and labels[1].endswith("removed")
+    assert labels[2].startswith("Call transcript")
+    early = text_features_input(DOCS, "ACME", datetime(2024, 4, 1), documents="both",
+                                change_method="sentence_diff", max_chars=5000, sealed=2025)
+    assert early is None  # the 2024 10-Q was not public yet; 2023 has no prior-year filing
+    assert "after the decision" not in " ".join(
+        d.text for d in point_in_time(DOCS, "ACME", ASOF, 2025))
+
+
+def test_sealed_year_is_refused() -> None:
+    sealed_doc = DOCS[0].model_copy(update={"release_ts": datetime(2025, 3, 1)})
+    with pytest.raises(SealedYearError):
+        point_in_time([sealed_doc], "ACME", ASOF, 2025)
+    with pytest.raises(SealedYearError):
+        point_in_time(DOCS, "ACME", datetime(2025, 6, 1), 2025)
+
+
+def test_feature_table_for_ic(approved) -> None:  # noqa: ANN001
+    log: list = []
+    build_text_features(FakeLLM(), asof_col="asof", record=log.append)(_event())
+    tbl = feature_table(log)
+    assert tbl.columns == ["date", "ticker", "tone_change", "control_issue"]
+    assert tbl.row(0) == (ASOF.date(), "ACME", -0.5, "yes")

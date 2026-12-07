@@ -18,6 +18,7 @@ from typing import Any, Literal
 import polars as pl
 from pydantic import BaseModel, ConfigDict
 
+import decisions
 from tc.agents.messages import Case, Evidence
 
 
@@ -56,9 +57,12 @@ class ScalerFitError(ValueError):
 
 def fit_scaler(
     rows: pl.DataFrame, columns: list[str], *, ts_col: str, start: datetime, end: datetime,
-    min_obs: int = 20,
+    min_obs: int | None = None,
 ) -> Scaler:
-    """Mean and std of each column over rows with start <= ts <= end. Too few rows raises."""
+    """Mean and std of each column over rows with start <= ts <= end. Too few rows raises.
+    `min_obs` not given: read from the register (cases.scaler_min_obs)."""
+    if min_obs is None:
+        min_obs = int(decisions.get("cases.scaler_min_obs"))
     fit = rows.filter(pl.col(ts_col).is_between(start, end))
     mean, std, n = {}, {}, {}
     for c in columns:
