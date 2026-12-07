@@ -1,0 +1,53 @@
+# text_features filings: coverage
+
+Names: 95 asked, 95 with filings in scope. Years: 2016-2024 and 2026 (2025 sealed, never requested).
+
+## Per year
+
+| year | filings | 10-K | 10-Q | with_prior_year_pair | document_failed | risk_factors_failed | mdna_failed |
+|---|---|---|---|---|---|---|---|
+| 2016 | 376 | 94 | 282 | 371 | 0 | 44 | 13 |
+| 2017 | 376 | 94 | 282 | 375 | 0 | 45 | 12 |
+| 2018 | 376 | 94 | 282 | 376 | 0 | 41 | 12 |
+| 2019 | 376 | 94 | 282 | 376 | 2 | 39 | 12 |
+| 2020 | 376 | 94 | 282 | 376 | 0 | 16 | 10 |
+| 2021 | 379 | 94 | 285 | 376 | 0 | 39 | 10 |
+| 2022 | 380 | 95 | 285 | 379 | 0 | 39 | 11 |
+| 2023 | 380 | 95 | 285 | 380 | 0 | 40 | 11 |
+| 2024 | 380 | 95 | 285 | 380 | 0 | 40 | 11 |
+| 2026 | 365 | 91 | 274 | 0 | 0 | 37 | 11 |
+
+## Pair status
+
+| pair_status | len |
+|---|---|
+| irregular_fiscal_sequence | 5 |
+| no_prior_filing | 5 |
+| paired | 3389 |
+| prior_year_sealed | 365 |
+
+## Section status by form
+
+| form | variable | value | len |
+|---|---|---|---|
+| 10-K | mdna_status | no_heading | 14 |
+| 10-K | mdna_status | ok | 926 |
+| 10-K | risk_factors_status | no_heading | 34 |
+| 10-K | risk_factors_status | ok | 906 |
+| 10-Q | mdna_status | no_document | 2 |
+| 10-Q | mdna_status | no_heading | 97 |
+| 10-Q | mdna_status | ok | 2725 |
+| 10-Q | risk_factors_status | no_document | 2 |
+| 10-Q | risk_factors_status | no_heading | 344 |
+| 10-Q | risk_factors_status | ok | 2478 |
+
+## Extracted section lengths
+
+Descriptive only: a very short section is often a table-of-contents line or an 'incorporated by reference' note. Nothing is dropped or filled on this basis.
+
+| form | variable | extracted | chars_p10 | chars_median | under_1000_chars |
+|---|---|---|---|---|---|
+| 10-K | mdna | 926 | 361.0 | 77294.0 | 135 |
+| 10-K | risk_factors | 906 | 23564.0 | 55251.0 | 32 |
+| 10-Q | mdna | 2725 | 25734.0 | 55016.0 | 93 |
+| 10-Q | risk_factors | 2478 | 160.0 | 547.5 | 1612 |
