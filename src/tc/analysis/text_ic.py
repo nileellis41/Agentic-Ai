@@ -39,13 +39,31 @@ def feature_table(results: Iterable[dict[str, Any]]) -> pl.DataFrame:
                                                                 "ticker": pl.Utf8})
 
 
+def feature_signs(feats: list[str]) -> dict[str, int]:
+    """Signs declared before scoring (Nile 2026-12-07): evaluation.text_features_ic_sign for the
+    LLM features, evaluation.control_ic_sign for the similarity control (sim_change_*). The
+    pass rule uses signed IC. A feature without a declared sign raises."""
+    declared = dict(decisions.get("evaluation.text_features_ic_sign"))
+    out = {}
+    for f in feats:
+        if f.startswith("sim_change_"):
+            out[f] = int(decisions.get("evaluation.control_ic_sign"))
+        elif f in declared:
+            out[f] = int(declared[f])
+        else:
+            raise KeyError(f"{f}: no declared sign in evaluation.text_features_ic_sign")
+        if out[f] not in (-1, 1):
+            raise ValueError(f"{f}: sign must be -1 or 1")
+    return out
+
+
 def outcome_column() -> str:
     return f"fwd_ret_{int(decisions.get('llm_roles.text_features.horizon_days'))}d"
 
 
 def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
     """One row per numeric feature: groups with a defined IC, mean IC, std, t-stat, hit rate
-    (share of groups with IC > 0)."""
+    (share of groups with IC > 0). Each feature is multiplied by its declared sign first."""
     method = decisions.get("llm_roles.text_features.ic_method")
     grouping = decisions.get("llm_roles.text_features.ic_grouping")
     sealed = int(decisions.get("evaluation.sealed_year"))
@@ -64,6 +82,8 @@ def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
              if c not in ("date", "ticker") and (t.is_numeric() or t == pl.Boolean)]
     df = df.with_columns([pl.col(c).cast(pl.Int8) for c in feats
                           if features.schema[c] == pl.Boolean])  # true/false fields as 1/0
+    signs = feature_signs(feats)
+    df = df.with_columns([(pl.col(c).cast(pl.Float64) * signs[c]).alias(c) for c in feats])
     out = []
     for f in feats:
         ics = []
@@ -88,10 +108,12 @@ def incremental_ic(df: pl.DataFrame, feature: str, controls: list[str], outcome:
                    ) -> dict[str, float]:
     """IC of `feature` after the controls (the similarity control, the V1 factors): per calendar
     month, the feature's ranks are regressed on the controls' ranks (OLS with an intercept) and
-    the residual is rank-correlated with the outcome. Months with too few rows for the
-    regression give no IC. Mean, t-stat and hit rate over months."""
+    the residual is rank-correlated with the outcome. The feature carries its declared sign.
+    Months with too few rows for the regression give no IC. Mean, t-stat and hit rate over
+    months."""
     import numpy as np
 
+    sign = feature_signs([feature])[feature]  # signed IC, as the pass rule asks
     d = (df.drop_nulls([feature, *controls, outcome])
          .with_columns(pl.col("date").dt.truncate("1mo").alias("_g")))
     ics = []
@@ -100,7 +122,7 @@ def incremental_ic(df: pl.DataFrame, feature: str, controls: list[str], outcome:
             continue
         x = np.column_stack([np.ones(g.height)] + [g[c].rank("average").to_numpy()
                                                    for c in controls])
-        f = g[feature].rank("average").to_numpy()
+        f = (g[feature].cast(pl.Float64) * sign).rank("average").to_numpy()
         resid = f - x @ np.linalg.lstsq(x, f, rcond=None)[0]
         r = pl.DataFrame({"a": resid, "b": g[outcome]}).select(
             pl.corr("a", "b", method="spearman"))[0, 0]

@@ -1,7 +1,9 @@
 """Agents v2 event graph (docs/agents_v2.md section 3): gate -> Bull || Bear -> PM -> Risk -> Audit.
 
 LLM role v2: the text nodes of `tc.agents.llm_nodes` are optional graph nodes, placed where the
-register says (graph.llm_node_position): `pre_cases` between the gate and Bull/Bear, `pre_risk`
+register says (graph.llm_node_position): `log_only` on its own branch from the start (logged,
+outside the book path; never seen by the Risk Manager), `pre_cases` between the gate and
+Bull/Bear, `pre_risk`
 between the PM and the Risk Manager. Their results reach the Risk Manager under RISK_LLM_KEY.
 
 The node functions are passed in, so quant agents now and LLM agents later use the same graph.
@@ -139,7 +141,8 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
         # The Risk Manager sees what the PM saw: the event plus both cases (reserved keys), as
         # in a fund where risk reviews the analysts' cases behind the PM's trade.
         seen = {**s["event"], RISK_BULL_KEY: s["bull"], RISK_BEAR_KEY: s["bear"],
-                RISK_LLM_KEY: tuple(s.get("llm_results") or ())}
+                RISK_LLM_KEY: tuple(r for r in (s.get("llm_results") or ())
+                                    if r.get("node") not in log_only)}
         size, reason = nodes.risk(seen, decision, rules)
         if size < 0:
             raise RuleViolationError("risk size is unsigned; direction comes from the PM")
@@ -158,11 +161,12 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
 
     pre_cases: list[str] = []
     pre_risk: list[str] = []
+    log_only: list[str] = []
     g = StateGraph(EventState)
     if llm is not None and llm.present():
         from tc.agents.llm_nodes import node_positions  # noqa: PLC0415  (llm_nodes imports us)
         for name, where in node_positions(llm.present()).items():
-            (pre_cases if where == "pre_cases" else pre_risk).append(name)
+            {"pre_cases": pre_cases, "pre_risk": pre_risk, "log_only": log_only}[where].append(name)
             g.add_node(name, _llm_node(name, getattr(llm, name)))
     cases_entry: list[str] = pre_cases[:1] or ["bull", "bear"]
 
@@ -190,6 +194,9 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
         g.add_edge(a, b)
     g.add_edge("risk", "audit")
     g.add_edge("audit", END)
+    for n in log_only:  # its own branch: runs whatever the gate says, feeds nothing downstream
+        g.add_edge(START, n)
+        g.add_edge(n, END)
     return g.compile()
 
 

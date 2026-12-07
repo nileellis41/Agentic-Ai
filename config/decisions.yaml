@@ -37,10 +37,12 @@ llm_roles:
     ic_grouping:    {status: approved, value: month, by: nile, date: 2026-12-07, note: "cross-section per calendar month; report mean IC, t-stat, hit rate"}
     prior_pair_rule: {status: approved, value: prior_year_else_2024, by: nile, date: 2026-12-07, note: "normal = prior-year comparable; if that falls in 2025, use the comparable filed in 2024 and flag pair_gap=2y"}
     control:        {status: approved, value: tfidf_cosine_change, by: nile, date: 2026-12-07, note: "non-LLM similarity change between current and prior section (cosine on TF-IDF), scored the same way"}
-    control_tfidf_fit: {status: pending, value: null, note: "added 2026-12-07: what the TF-IDF weights are fit on (sklearn defaults otherwise)", options: ["each pair alone (the two sections)", "all filings released before the current one"]}
-    horizon_unit:   {status: pending, value: null, note: "added 2026-12-07: unit of horizon_days = 60", options: [trading days, calendar days]}
-    decision_time:  {status: pending, value: null, note: "added 2026-12-07: when a filing's event is decided (the forward return starts here; the graph needs a time after the filing's release)", options: ["first market close after acceptance", "next market open after acceptance"]}
-    gate_bypass:    {status: pending, value: null, note: "added 2026-12-07: the graph's gate (graph.rules.highvol_gate, approved on) runs before text_features, so a closed gate skips the filing; IC scoring wants every filing", options: ["text_features runs on every filing in score_only mode (gate applies to the book only)", "gate first, as wired"]}
+    control_tfidf_fit: {status: approved, value: "2016-2019 filings only, one vocabulary per section, frozen", by: nile, date: 2026-12-07}
+    horizon_unit:   {status: approved, value: trading days, by: nile, date: 2026-12-07}
+    outcome_exit:   {status: pending, value: null, note: "added 2026-12-07: where the 60-trading-day window ends, given entry at the next open", options: ["open of the 60th trading day after entry", "close of the 60th trading day after entry"]}
+    outcome_prices: {status: pending, value: null, note: "added 2026-12-07: open prices exist for 14 of the 95 names (data/parquet/prices); core_bars has all names but closes only. The next-open entry needs opens", options: ["fetch open prices for all 95 names (split-adjusted) before scoring", "score the 14 names with opens only"]}
+    decision_time:  {status: approved, value: "next market open after acceptance", by: nile, date: 2026-12-07, note: "next open after EDGAR acceptance"}
+    gate_bypass:    {status: approved, value: true, by: nile, date: 2026-12-07, note: "score_only covers every filing"}
   alert_explainer:
     enabled:       {status: pending, value: null}
     answer_enum:   {status: pending, value: null, options: ["fundamental | one_off | market_wide | unclear"]}
@@ -51,13 +53,12 @@ llm_roles:
   event_classifier:
     enabled:        {status: approved, value: true, by: nile, date: 2026-12-07, note: "case study only: run it, log the decisions, no scoring"}
     role:           {status: approved, value: case_study, by: nile, date: 2026-12-07, note: "run it, log the decisions, no scoring"}
-    position:       {status: pending, value: null, note: "added 2026-12-07: graph.llm_node_position has no entry for event_classifier", options: [pre_cases, pre_risk]}
-    decision_time:  {status: pending, value: null, note: "added 2026-12-07: when an 8-K event is decided (the graph needs a time after the filing release)", options: ["first market close after acceptance", "next market open after acceptance"]}
+    decision_time:  {status: approved, value: "next market open after acceptance", by: nile, date: 2026-12-07}
     filing_items:  {status: approved, value: ["4.02", "2.06", "4.01", "2.05", going-concern language], by: nile, date: 2026-12-07, note: "going-concern language = phrase match in 10-K/10-Q (Nile 2026-12-07)"}
-    going_concern_phrases: {status: pending, value: null, note: "added 2026-12-07: the phrase list that marks going-concern language in a 10-K/10-Q"}
+    going_concern_phrases: {status: approved, value: {same_sentence: ["substantial doubt", "going concern"]}, by: nile, date: 2026-12-07, note: "both phrases in the same sentence"}
     going_concern_excerpt: {status: pending, value: null, note: "added 2026-12-07: what text of the 10-K/10-Q the classifier is shown", options: ["paragraphs containing a phrase", "the filing from the start, clipped at max_input_chars"]}
     answer_enum:   {status: approved, value: "severe | moderate | benign", by: nile, date: 2026-12-07}
-    max_input_chars: {status: pending, value: null, note: "added 2026-12-07"}
+    max_input_chars: {status: approved, value: 60000, by: nile, date: 2026-12-07}
     action_map:    {status: approved, value: {severe: 0.0, moderate: 0.5, benign: hold}, by: nile, date: 2026-12-07, note: "share of the position kept; hold = unchanged"}
   auditor:         {status: pending, value: null, options: [memorization check only, memorization + point-in-time + rule-compliance check]}
   prompt_shows_price_data: {status: approved, value: false, by: nile, date: 2026-12-07}
@@ -75,7 +76,8 @@ evaluation:
   placebo_draws:    {status: approved, value: 1000, by: nile, date: 2026-12-07}
   pass_rule:        {status: confirm, value: "Sharpe >= base and smaller worst drop, every scored year, at double costs", note: "applies to the Risk Manager only (Nile 2026-12-07)"}
   text_features_pass_rule: {status: approved, value: "mean IC > 0 with t > 2 in each post-cutoff year scored, and positive incremental IC over the similarity control and the V1 factors", by: nile, date: 2026-12-07}
-  text_features_ic_sign: {status: pending, value: null, note: "added 2026-12-07: the pass rule asks IC > 0, but some features point down by nature (going_concern, new_risk_factor); how is the sign set before scoring", options: ["each feature as defined (a risk feature can only pass with a positive IC)", "a sign per feature fixed before scoring, so the expected IC is positive"]}
+  text_features_ic_sign: {status: approved, value: {going_concern: -1, new_risk_factor: -1, impairment_or_restructuring: -1, customer_concentration_change: -1, guidance_change: 1, tone_change: 1}, by: nile, date: 2026-12-07, note: "declared per feature before scoring; the pass rule uses signed IC"}
+  control_ic_sign: {status: pending, value: null, note: "added 2026-12-07: the similarity control is scored the same way, so it needs a declared sign too", options: ["-1 (more change, lower return)", "+1"]}
   sealed_year_basis: {status: approved, value: filing_date, by: nile, date: 2026-12-07, note: "a 2026-filed 10-K for fiscal 2025 is 2026 information; any filing dated in 2025 is never read"}
 
 # --- 2026-12-07 register migration (Claude). confirm = value in use before this date, copied as is;
@@ -92,7 +94,8 @@ graph:
   gate:
     signal:             {status: pending, value: null, note: "was config/agentic_risk.yaml gate.rule (null); also the alert_explainer's trigger: one gate (Nile 2026-12-07)"}
     thresholds:         {status: pending, value: null, note: "was config/agentic_risk.yaml gate.thresholds (null)"}
-  llm_node_position: {status: approved, value: {text_features: pre_cases}, by: nile, date: 2026-12-07, note: "text_features output goes to Bull/Bear as evidence items; in score_only mode it is logged only. No position given for alert_explainer or event_classifier"}
+  llm_node_position: {status: approved, value: {text_features: pre_cases, event_classifier: log_only}, by: nile, date: 2026-12-07, note: "text_features output goes to Bull/Bear as evidence items; in score_only mode it is logged only. event_classifier: logged only, outside the book path"}
+  score_only_path: {status: approved, value: "gate bypass -> text_features -> log; Bull/Bear/PM pass through", by: nile, date: 2026-12-07, note: "base_book bull_evidence, bear_evidence, pm_rule stay pending"}
 
 books:
   equity:

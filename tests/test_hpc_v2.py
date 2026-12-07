@@ -119,10 +119,12 @@ def test_runner_stops_on_pending_base_book() -> None:
         m.base_book_nodes()
 
 
-def test_runner_check_refuses_while_text_features_keys_pending() -> None:
+def test_runner_score_only_path() -> None:
+    """text_features in score_only: gate bypassed, Bull/Bear/PM pass through (approved)."""
     m = _load("run_v2_nodes")
-    with pytest.raises(decisions.DecisionPending):
-        m.rules_for(["text_features"])  # gate_bypass is pending
+    assert m.rules_for(["text_features"]).highvol_gate is False
+    nodes = m.quant_nodes(["text_features"])
+    assert nodes.pm({}, nodes.bull({}), nodes.bear({}), m.Rules()).requested_size == 0.0
 
 
 def test_bundle_skips_period_labels_only(tmp_path: Path) -> None:

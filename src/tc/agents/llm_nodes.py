@@ -36,7 +36,7 @@ from tc.llm.backend import Backend, prompt_hash
 
 PROMPTS = Path(__file__).resolve().parents[3] / "docs" / "prompts"
 NODE_NAMES = ("text_features", "alert_explainer", "event_classifier")
-POSITIONS = ("pre_cases", "pre_risk")
+POSITIONS = ("pre_cases", "pre_risk", "log_only")
 
 # Event keys the LLM nodes read. Nothing else from the event reaches a prompt.
 DOCS_KEY = "docs"              # tuple[Doc, ...]: point-in-time text supplied by the data layer
@@ -258,16 +258,24 @@ EXCERPTS = ("paragraphs containing a phrase",
             "the filing from the start, clipped at max_input_chars")
 
 
-def phrase_paragraphs(text: str, phrases: Sequence[str]) -> list[str]:
-    """Paragraphs (blank-line separated) containing any phrase, case-insensitive, in order."""
-    low = [p.lower() for p in phrases]
+def gc_match(sentence: str, rule: dict[str, Any]) -> bool:
+    """llm_roles.event_classifier.going_concern_phrases: {same_sentence: [phrases]} = every
+    phrase in one sentence (case-insensitive)."""
+    if set(rule) != {"same_sentence"}:
+        raise ValueError(f"going_concern_phrases: unknown rule {rule!r}")
+    low = sentence.lower()
+    return all(p.lower() in low for p in rule["same_sentence"])
+
+
+def phrase_paragraphs(text: str, rule: dict[str, Any]) -> list[str]:
+    """Paragraphs (blank-line separated) with a sentence that matches the rule, in order."""
     return [para.strip() for para in re.split(r"\n\s*\n", text)
-            if any(p in para.lower() for p in low)]
+            if any(gc_match(x, rule) for x in sentences(para))]
 
 
 def classifier_input(
     filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str],
-    going_concern: bool, phrases: Sequence[str], excerpt: str | None, max_chars: int,
+    going_concern: bool, phrases: dict[str, Any] | None, excerpt: str | None, max_chars: int,
     sealed: int,
 ) -> NodeInput | None:
     """The event's filing, if public before `asof` and either an 8-K carrying one of the items,
@@ -529,13 +537,12 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
     if not _enabled("event_classifier"):
         return None
     items, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
-    phrases: list[str] = []
+    phrases: dict[str, Any] | None = None
     excerpt = None
     if going_concern:
-        phrases = list(decisions.get("llm_roles.event_classifier.going_concern_phrases"))
+        phrases = decisions.get("llm_roles.event_classifier.going_concern_phrases")
+        gc_match("", phrases)  # format check at build time
         excerpt = decisions.get("llm_roles.event_classifier.going_concern_excerpt")
-        if not phrases:
-            raise ValueError("llm_roles.event_classifier.going_concern_phrases is empty")
     values = enum_values(decisions.get("llm_roles.event_classifier.answer_enum"))
     max_chars = int(decisions.get("llm_roles.event_classifier.max_input_chars"))
     decisions.get("llm_roles.event_classifier.action_map")

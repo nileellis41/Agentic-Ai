@@ -1,0 +1,19 @@
+{
+ "frozen_at": "2026-12-07T16:49:32",
+ "fit_years": [
+  2016,
+  2019
+ ],
+ "documents": {
+  "risk_factors": 368,
+  "mdna": 1471
+ },
+ "vocabulary_size": {
+  "risk_factors": 12494,
+  "mdna": 21157
+ },
+ "sha256": {
+  "risk_factors": "06cceda958c4d547db86bdcaaac0a3c4e429c3b43de11a12240b71f1118bce64",
+  "mdna": "f9b02e48462cc76ea5b7d09aaaa5a55f53267b6c5dcc78ee66f21d969be25996"
+ }
+}

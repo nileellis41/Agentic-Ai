@@ -83,7 +83,8 @@ TEST_VALUES = {
     "llm_roles.alert_explainer.max_input_chars": 5000,
     "llm_roles.event_classifier.enabled": True,
     "llm_roles.event_classifier.filing_items": ["4.02", "2.06", "going-concern language"],
-    "llm_roles.event_classifier.going_concern_phrases": ["substantial doubt"],
+    "llm_roles.event_classifier.going_concern_phrases": {
+        "same_sentence": ["substantial doubt", "going concern"]},
     "llm_roles.event_classifier.going_concern_excerpt": "paragraphs containing a phrase",
     "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
     "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
@@ -276,13 +277,18 @@ def test_event_classifier_going_concern_phrase_in_10q(approved) -> None:  # noqa
     llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
     node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
     q = DOCS[1].model_copy(update={"text": "Sales rose.\n\nThere is substantial doubt about "
-                                           "our ability to continue.\n\nOther text."})
+                                           "our ability to continue as a going concern."
+                                           "\n\nOther text."})
     res = node(_event(filing=q))
     assert res["ran"] and res["action"] == "Y"
     shown = llm.seen[0][1]["content"]
     assert "substantial doubt" in shown and "Sales rose" not in shown  # phrase paragraphs only
     plain = DOCS[1]  # no phrase: not run
     assert node(_event(filing=plain))["skip_reason"] == "no_listed_item"
+    apart = DOCS[1].model_copy(
+        update={"text": "There is substantial doubt. It is a going concern."})
+    # the two phrases in different sentences: not run
+    assert node(_event(filing=apart))["skip_reason"] == "no_listed_item"
 
 
 # --- no price data in single-name prompts --------------------------------------------------------
@@ -458,3 +464,33 @@ def test_register_fields_format_bool_and_int_enum(register) -> None:  # noqa: AN
     for bad in ({"guidance_change": 2}, {"new_risk_factor": "yes"}, {"tone_change": "1"}):
         with pytest.raises(ValueError):
             s.model_validate({**ok.model_dump(), **bad})
+
+
+def test_log_only_node_runs_outside_the_book_path(approved) -> None:  # noqa: ANN001
+    """event_classifier at log_only: it runs even when the gate is closed and the Risk Manager
+    never sees its answer (Nile 2026-12-07)."""
+    approved.set({"graph.llm_node_position": {"text_features": "pre_cases",
+                                               "alert_explainer": "pre_risk",
+                                               "event_classifier": "log_only"}})
+    seen: dict = {}
+    llm = FakeLLM()
+    out = run_event(_quant(seen), Rules(), _event(), _build(llm, []))
+    assert "event_classifier" in out["trace"]
+    assert [r["node"] for r in seen["llm"]] == ["text_features", "alert_explainer"]
+    nodes = _quant({})
+    closed = EventNodes(gate=lambda e: (False, "calm"), bull=nodes.bull, bear=nodes.bear,
+                        pm=nodes.pm, risk=nodes.risk, audit=nodes.audit)
+    out = run_event(closed, Rules(), _event(), _build(FakeLLM(), []))
+    assert "event_classifier" in out["trace"] and "no_trade" in out["trace"]
+
+
+def test_score_only_path_logs_and_passes_through(approved) -> None:  # noqa: ANN001
+    from tc.agents.score_only import score_only_nodes
+    approved.set({"llm_roles.text_features.action_map": "score_only",
+                  "graph.llm_node_position": {"text_features": "pre_cases"}})
+    log: list = []
+    llm = LLMNodes(text_features=build_text_features(FakeLLM(), asof_col="asof",
+                                                     record=log.append))
+    out = run_event(score_only_nodes(), Rules(highvol_gate=False), _event(), llm)
+    assert out["trace"][0] == "text_features" and out["final_size"] == 0.0
+    assert log[0]["valid"] and log[0]["action"] is None

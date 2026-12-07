@@ -242,3 +242,12 @@ action. Control: TF-IDF cosine change per section (`tc.analysis.text_similarity`
 Spearman IC vs the SPY-relative forward return, monthly cross-sections, mean IC, t-stat, hit rate,
 and incremental IC (`tc.analysis.text_ic`). Events: `tc.agents.text_events`. event_classifier is a
 case study (decisions logged, not scored). APA maps to Apache Corp (CIK 6769) before 2021-03-01.
+
+**Score-only run path (Nile 2026-12-07):** gate bypassed (`gate_bypass = true`) ->
+text_features -> logged; Bull/Bear/PM pass through (`tc.agents.score_only`), so no book decision.
+Events are decided at the next open after EDGAR acceptance. event_classifier runs on its own
+`log_only` branch, outside the book path. Control: TF-IDF fit on 2016-2019 filings, one
+vocabulary per section, frozen (`scripts/fit_text_control.py`,
+`reports/text_features/control_freeze.json`). IC uses declared signs
+(`evaluation.text_features_ic_sign`). Outcome builder: `tc.analysis.text_outcomes` (SPY-relative,
+60 trading days; not run on any result).

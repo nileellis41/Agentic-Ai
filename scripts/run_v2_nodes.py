@@ -33,6 +33,7 @@ from tc.agents.llm_nodes import (
     build_event_classifier,
     build_text_features,
 )
+from tc.agents.score_only import score_only_nodes
 from tc.agents.text_events import DECISION_TIMES, decision_ts, text_events
 from tc.control.event_graph import EventNodes, LLMNodes, Rules, run_event
 from tc.control.graph import require_no_tracing
@@ -44,10 +45,6 @@ ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "data" / "parquet"
 BUILDERS = {"text_features": build_text_features, "alert_explainer": build_alert_explainer,
             "event_classifier": build_event_classifier}
-GATE_ALL_FILINGS = (
-    "text_features runs on every filing in score_only mode (gate applies to the book only)")
-
-
 def base_book_nodes() -> EventNodes:
     """The quant nodes of the base book (base_book.book = V1 enhanced index). Its Bull/Bear
     evidence and PM rule are pending: this raises DecisionPending until Nile sets them."""
@@ -57,13 +54,23 @@ def base_book_nodes() -> EventNodes:
     raise NotImplementedError(f"base book {book!r}: its graph nodes are not built yet")
 
 
+def score_only(nodes: list[str]) -> bool:
+    return ("text_features" in nodes
+            and decisions.get("llm_roles.text_features.action_map") == "score_only")
+
+
 def rules_for(nodes: list[str]) -> Rules:
-    """Graph rules from the register; a text_features score-only run follows gate_bypass."""
-    if "text_features" in nodes:
-        bypass = decisions.get("llm_roles.text_features.gate_bypass")
-        if bypass == GATE_ALL_FILINGS:
+    """Graph rules from the register; a score-only text_features run bypasses the gate
+    (llm_roles.text_features.gate_bypass = true: every filing is scored)."""
+    if score_only(nodes):
+        if decisions.get("llm_roles.text_features.gate_bypass") is True:
             return Rules(highvol_gate=False)
     return Rules()
+
+
+def quant_nodes(nodes: list[str]) -> EventNodes:
+    """Score-only: pass-through Bull/Bear/PM (graph.score_only_path). Otherwise the base book."""
+    return score_only_nodes() if score_only(nodes) else base_book_nodes()
 
 
 def trading_days() -> list:
@@ -126,7 +133,7 @@ def main() -> None:
         kw = {"asof_col": "decision_ts", "record": record}
         llm = LLMNodes(**{n: BUILDERS[n](backend, **kw) for n in a.nodes})
         rules = rules_for(a.nodes)
-        nodes = base_book_nodes()
+        nodes = quant_nodes(a.nodes)
         events = events_for(a.nodes)
         if a.check:
             print(f"check passed: nodes {a.nodes}, {len(events)} events")

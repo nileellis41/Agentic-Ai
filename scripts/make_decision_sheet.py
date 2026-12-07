@@ -104,6 +104,19 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                                              "acceptance", "next market open "
                                                              "after acceptance"],
                                                  "event_classifier case-study run", 5),
+    "llm_roles.text_features.outcome_exit": ("text_features", "where the 60-trading-day "
+                                             "window ends (entry: next open)",
+                                             ["open of the 60th trading day",
+                                              "close of the 60th trading day"],
+                                             "outcome builder; IC scoring", 4),
+    "llm_roles.text_features.outcome_prices": ("text_features", "open prices for the next-open "
+                                               "entry (14 of 95 names have them today)",
+                                               ["fetch split-adjusted opens for all 95 names",
+                                                "score the 14 names with opens only"],
+                                               "outcome builder; IC scoring", 4),
+    "evaluation.control_ic_sign": ("evaluation", "declared sign of the similarity control",
+                                   ["-1 (more change, lower return)", "+1"],
+                                   "control IC; text_features verdict", 3),
     "llm_roles.event_classifier.enabled": ("event_classifier", "turns the node on",
                                            ["true", "false"], "event_classifier node", 5),
     "llm_roles.event_classifier.max_input_chars": ("event_classifier",
