@@ -1,0 +1,80 @@
+# Version C: LLM risk overlay on the enhanced index V1. docs/overlay_prereg.md.
+# Values copied from the pre-registration; change only through a new, dated one.
+out_dir: reports/portfolio/overlay
+prereg: docs/overlay_prereg.md
+base_config: config/enhanced.yaml          # V1 as frozen (frozen_F2.json is checked first)
+filings: data/parquet/overlay_filings/filings.parquet
+news: data/parquet/news_stories
+macro: data/reference/macro_overlay       # scripts/export_macro_overlay.py
+prompts:
+  filing: docs/prompts/overlay_filing.md
+  pre_earnings: docs/prompts/overlay_pre_earnings.md
+  post_earnings: docs/prompts/overlay_post_earnings.md
+  weekly: docs/prompts/overlay_weekly.md
+
+periods:
+  dev: [2023-01-01, 2023-12-31]      # prompt format checks only; never scored
+  y2024: [2024-01-01, 2024-12-31]
+  y2026: [2026-01-01, 2026-12-31]    # data end 2026-11-10
+scored_periods: [y2024, y2026]
+
+inputs:
+  filing_chars: 12000
+  release_chars: 8000
+  prior_release_max_days: 120       # an older (or 2025) prior release is not shown
+  news_days_trigger: 5
+  news_days_earnings: 10
+  news_max_items: 20
+  news_max_symbols: 3               # stories tagged with more names are market wraps: skipped
+  fed_speech_days: 7
+  fed_speech_chars: 3000
+  fed_speech_max: 5
+  fed_doc_max_days: 60              # statements and minutes older than this are not shown
+  fed_doc_chars: 6000
+
+actions:
+  trim_multiple: 0.5
+  cut_days: 20
+  gross_levels: [1.0, 0.85, 0.7, 0.5]
+
+controls:
+  c0_vix_quantile: 0.8
+  c0_vix_window: [2017-01-01, 2019-12-31]
+  c0_gross: 0.7
+  c0_veto_items: ["4.02", "4.01"]
+  c0_trim_items: ["2.06", "2.05"]
+  placebo_draws: 1000
+  placebo_seed: 20261207
+  bootstrap_reps: 2000
+  bootstrap_block: 21
+  bootstrap_seed: 20261207
+
+models:
+  llama:
+    label: "Llama 3.1 70B Instruct"
+    base_url: https://openrouter.ai/api/v1
+    model: meta-llama/llama-3.1-70b-instruct
+    revision: openrouter-2026-12-07
+    seed: 20261207
+    max_output_tokens: 600
+    timeout_s: 180
+    api_key_env: OPENROUTER_API_KEY
+    route_provider: amazon-bedrock   # the only OpenRouter host left (checked 2026-12-07)
+    route_quantization: null         # Bedrock does not publish it
+    require_parameters: false        # Bedrock ignores the seed
+    primary: hpc                     # official result: HPC vLLM, bf16, pinned HF commit
+    clean_periods: [y2024, y2026]    # cutoff December 2023
+  qwen:
+    label: "Qwen2.5 72B Instruct"
+    base_url: https://openrouter.ai/api/v1
+    model: qwen/qwen-2.5-72b-instruct
+    revision: openrouter-2026-12-07
+    seed: 20261207
+    max_output_tokens: 600
+    timeout_s: 180
+    api_key_env: OPENROUTER_API_KEY
+    route_provider: deepinfra/fp8
+    route_quantization: fp8
+    require_parameters: true
+    primary: openrouter              # official result; the HPC run reproduces it
+    clean_periods: [y2026]           # 2024 possibly in its training data: flagged

@@ -57,23 +57,57 @@ class OpenAICompatBackend:
     revision: str
     seed: int
     max_output_tokens: int
+    api_key: str | None = None  # Bearer token (OpenRouter); a local vLLM needs none
+    # OpenRouter routing: one provider at one quantization, no fallback (rule 6: no fallback
+    # model or host). Part of the pin: another host's weights are another model.
+    route_provider: str | None = None
+    route_quantization: str | None = None
+    # False only for a host that ignores some sent parameter (Amazon Bedrock has no seed); the
+    # pin then says so, so such outputs never share a cache entry with seeded ones.
+    require_parameters: bool = True
+    max_retries: int = 4
+    sleep: Callable[[float], None] = time.sleep
 
     @property
     def pin(self) -> str:
         """Everything that changes the output, so a change can never replay an old cache entry."""
-        return f"{self.model}@{self.revision}|seed={self.seed}|max={self.max_output_tokens}"
+        route = (f"|route={self.route_provider}/{self.route_quantization}"
+                 if self.route_provider else "")
+        if not self.require_parameters:
+            route += "|params-not-required"
+        return (f"{self.model}@{self.revision}|seed={self.seed}|max={self.max_output_tokens}"
+                f"{route}")
+
+    def _body(self, messages: list[Message]) -> dict:
+        body: dict = {
+            "model": self.model, "messages": messages, "temperature": 0,
+            "seed": self.seed, "max_tokens": self.max_output_tokens,
+        }
+        if self.route_provider:
+            body["provider"] = {
+                "order": [self.route_provider], "allow_fallbacks": False,
+                "require_parameters": self.require_parameters,
+                **({"quantizations": [self.route_quantization]}
+                   if self.route_quantization else {}),
+            }
+        return body
 
     def complete(self, messages: list[Message]) -> Completion:
-        resp = self.client.post(
-            f"{self.base_url.rstrip('/')}/chat/completions",
-            json={
-                "model": self.model, "messages": messages, "temperature": 0,
-                "seed": self.seed, "max_tokens": self.max_output_tokens,
-            },
-            timeout=self.timeout_s,
-        )
-        resp.raise_for_status()
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        for attempt in range(self.max_retries + 1):
+            resp = self.client.post(url, json=self._body(messages), headers=headers,
+                                    timeout=self.timeout_s)
+            if resp.status_code not in RETRYABLE_STATUSES or attempt == self.max_retries:
+                break
+            self.sleep(float(resp.headers.get("retry-after", 2**attempt)))
+        if resp.is_error:
+            raise httpx.HTTPStatusError(f"{resp.status_code} from {url}: {resp.text[:500]}",
+                                        request=resp.request, response=resp)
         body = resp.json()
+        if "error" in body:  # OpenRouter can return 200 with an error object
+            raise httpx.HTTPStatusError(f"error from {url}: {str(body['error'])[:500]}",
+                                        request=resp.request, response=resp)
         if body["model"] != self.model:
             raise ModelMismatchError(f"pinned {self.model}, endpoint served {body['model']}")
         choice = body["choices"][0]

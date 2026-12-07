@@ -1,0 +1,33 @@
+{
+  "calibration_scale": 1.2,
+  "fitted_policy": {
+    "min_score": 0.2,
+    "vix_min": 0.0,
+    "rich_min": 0.0,
+    "exit": "open15",
+    "allow_naked": false
+  },
+  "default_policy": {
+    "min_score": 0.0,
+    "vix_min": 0.0,
+    "rich_min": 0.0,
+    "exit": "close",
+    "allow_naked": false
+  },
+  "n_policies_tried": 256,
+  "train_2024_kpis": {
+    "trades": 39,
+    "share_traded": 0.1553784860557769,
+    "long": 34,
+    "short": 5,
+    "mean_ret": -0.013517543479683702,
+    "hit_rate": 0.38461538461538464,
+    "avg_win": 0.7523065797349273,
+    "avg_loss": -0.49215762048881556,
+    "sharpe": -0.0184334331251662,
+    "sortino": -0.031152374197172962,
+    "total_pnl": -527.1841957076648,
+    "max_drawdown": -4309.800470942337,
+    "worst": -0.9319070373588187
+  }
+}

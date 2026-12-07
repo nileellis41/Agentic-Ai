@@ -1,0 +1,50 @@
+{
+  "close/hist_rule": {
+    "params": {
+      "k": 0.8,
+      "m": 99.0
+    },
+    "train_total_ret": 5.56464319907164,
+    "train_trades": 22
+  },
+  "close/logistic": {
+    "params": {
+      "upper": 0.6,
+      "lower": -0.01
+    },
+    "train_total_ret": 1.287392846883716,
+    "train_trades": 37
+  },
+  "close/lgbm": {
+    "params": {
+      "upper": 1.01,
+      "lower": 0.3
+    },
+    "train_total_ret": -3.872611044914523,
+    "train_trades": 47
+  },
+  "open15/hist_rule": {
+    "params": {
+      "k": 0.8,
+      "m": 99.0
+    },
+    "train_total_ret": -0.30664662454771285,
+    "train_trades": 22
+  },
+  "open15/logistic": {
+    "params": {
+      "upper": 0.6,
+      "lower": -0.01
+    },
+    "train_total_ret": -2.570688682180403,
+    "train_trades": 37
+  },
+  "open15/lgbm": {
+    "params": {
+      "upper": 0.7,
+      "lower": -0.01
+    },
+    "train_total_ret": 0.5442211954130044,
+    "train_trades": 32
+  }
+}

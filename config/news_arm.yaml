@@ -1,0 +1,110 @@
+# News arm (added 2026-11-15, user's request: an alt-data / news arm modelled on an
+# AI-research-analyst job: news sentiment, screening, sell-side digests, synthesized reports).
+# Stage 1 = daily news sentiment; stage 2 = analyst-action digest; stage 3 = weekly screen and
+# report. Every field is required (rule 6). All values were set 2026-11-15, before any results.
+# Shared settings (paths, universe, holdout, calibration window, Alpaca, EDGAR) come from
+# the main config.
+
+main_config: config/config.yaml
+
+news:
+  # Verified 2026-11-15 against docs.alpaca.markets/reference/news-3 (page updated 2026-05-27)
+  # and a live probe: 200, AAPL items from 2016-03. `sort` orders by UPDATED time, so windows
+  # are fetched back to back, deduplicated on id, and filtered locally on created_at.
+  base_url: https://data.alpaca.markets/v1beta1
+  api_version: v1beta1
+  page_limit: 50              # documented maximum
+  include_content: false      # headline + summary only; full bodies are not needed for stage 1
+  fetch_start: 2015-12-01     # one month of lookback before the first panel day
+  window_months: 1
+  timeout_s: 30
+  max_retries: 3
+  max_rps: 3                  # same budget as the Alpaca bars client
+  # Other tickers Alpaca tags the same company with (probed 2026-11-15: pre-2022 Meta stories
+  # are tagged FB only; GOOG and NWS stories are often not tagged GOOGL / NWSA). Fetched in a
+  # second pass and mapped to the config ticker in the panel.
+  symbol_aliases: {META: [FB], GOOGL: [GOOG], NWSA: [NWS]}
+  # Names missing from EDGAR's current company_tickers.json (EA went private in 2026);
+  # CIK checked 2026-11-15 against data.sec.gov submissions (ELECTRONIC ARTS INC.).
+  cik_overrides: {EA: 712515}
+
+bars:
+  # Daily bars for the 96 config names + SPY. Split-adjusted so the gap and close-to-close
+  # returns survive splits; open-to-close is the same either way. 2025 is never fetched.
+  timeframe: 1Day
+  adjustment: split
+  fetch_start: 2015-11-01
+
+panel:
+  start: 2016-01-01
+  decision_time_et: "09:00"   # scores are fixed before the 09:30 open
+  # A story belongs to the first trading day whose decision time is strictly after its
+  # created_at, i.e. the window runs from the previous trading day's decision time.
+  # Stories edited at or after the decision time are dropped and counted (rule 1: Alpaca
+  # serves the latest version, so the text we hold is timestamped updated_at).
+  # Roundups tagged to many tickers ("The Market In 5 Minutes") are not about one firm.
+  max_symbols_per_story: 3
+  # Earnings days are the earnings arms' territory: drop trading days r-1..r+1 around each
+  # 8-K item 2.02, where r is the first session that opens after the filing's acceptance.
+  earnings_exclusion: [-1, 1]
+  # A gap in the trading calendar longer than this (the sealed 2025) breaks every return
+  # that would span it.
+  max_calendar_gap_days: 7
+  # Primary return: open -> close on the decision day, minus SPY's (tradable after scoring).
+  # Diagnostics: gap (prior close -> open, NOT tradable) and next day (close d -> close d+1).
+  primary_return: ret_oc_xs
+  # Decided 2026-11-16 (user) after the data checks, before any scores:
+  # fiscal.ai appears only in 2026 (43% of that year's stories), so the primary panel keeps
+  # one source across years (Benzinga; blank-source stories before 2022 are Benzinga under an
+  # older label). A second panel adds fiscal.ai, used for a 2026 sensitivity only.
+  sources: [benzinga, ""]
+  sensitivity_sources: [benzinga, "", fiscal.ai]
+  # XOM (2 item 2.02 filings in 11 years) and APA (28) mostly announce earnings outside item
+  # 2.02, so their earnings days cannot be excluded: dropped from the panel.
+  drop_symbols: [XOM, APA]
+
+llm:
+  # Pins, routing and token prices come from this per-model config (agentic_analyst and
+  # control sections), so the news arm and the earnings arms run the same pinned endpoint.
+  # DeepSeek V3-0324 chosen 2026-11-16 (user) after the pilot: Qwen3 is held to 18 req/min.
+  model_config: config/deepseek-v3-0324.yaml
+  cost_cap_usd: 12            # raised from 10 on 2026-11-16 (user): full run about $9.30
+  max_headlines_per_call: 15  # most recent first; the rest are counted, not sent
+  max_chars_per_story: 400    # headline + summary, truncated
+  include_dates: false        # prompts carry relative times only, never calendar dates
+
+eval:
+  # Fixed 2026-11-15 before any scores. Nothing here is fit; any threshold added later is
+  # fit on the main config's calibration_window only (rule 9).
+  min_names_per_day: 5        # a day's cross-sectional IC needs at least this many names
+  # Sign book: each day, long names with sentiment > 0 and short names with < 0, equal
+  # weight, open -> close excess return. Cost per side = main costs_bp.large_cap.
+  periods:                    # pre-cutoff periods, then the post-cutoff test
+    calibration: [2016, 2019]
+    pre_cutoff_test: [2020, 2024]
+    post_cutoff: [2026, 2026]
+
+portfolio:
+  # Set 2026-11-16 (user: "$100k, active management, sizing"), before any 2026 score was read.
+  # Daily, intraday only: positions open at the 09:30 open and close at the 16:00 close, so
+  # nothing is held overnight. Fit on calibration_window (2016-2019) only (rule 9); frozen
+  # (file hashes) before the post-cutoff run, which is run once.
+  start_equity_usd: 100000
+  # Sizing: raw weight = signal / ewma_vol (conviction over risk). Vol = EWMA (main config
+  # lambda) of close-to-close returns through the previous close.
+  vol_min_obs: 20              # fewer prior returns -> the name is not traded that day (counted)
+  max_name_weight: 0.10        # |weight| per name, fraction of equity
+  max_gross: 1.0               # sum |stock weights|; no leverage
+  # Risk: scale the book so ex-ante daily vol (names treated as independent) hits the target,
+  # never above max_gross. Net stock exposure is hedged with SPY (beta 1 assumed).
+  target_annual_vol: 0.10
+  # Drawdown brake: below this drawdown from the equity peak, size is multiplied by the factor
+  # until equity makes a new peak.
+  drawdown_brake: 0.10
+  brake_factor: 0.5
+  min_names_per_day: 3         # fewer tradable names -> stay in cash that day
+  cost_bp_side_stock: 5        # main costs_bp.large_cap
+  cost_bp_side_hedge: 1
+  # Fit on calibration (the only searched choices; best calibration net Sharpe wins):
+  fit_signals: [sentiment, sent_x_mat]
+  fit_thresholds: [0.0, 0.25, 0.5]   # trade only if |signal| > threshold

@@ -1,0 +1,48 @@
+# Decision register. Only Nile sets status: approved.
+# approved = Nile decided. pending = needs a decision. confirm = in use, written by Claude, needs sign-off.
+
+architecture:
+  llm_runs_in_agent_graph:     {status: approved, value: true, by: nile, date: 2026-12-07}
+  llm_may_only_cut:            {status: approved, value: true, by: nile, date: 2026-12-06}
+  llm_sets_size_or_timing:     {status: approved, value: false, by: nile, date: 2026-12-07}
+  earnings_centered_design:    {status: approved, value: false, by: nile, date: 2026-12-07}
+  reallocation_trigger:        {status: approved, value: signal_alert_only, by: nile, date: 2026-12-07}
+
+base_book:
+  must_beat_spy_return_and_sharpe: {status: approved, value: true, by: nile, date: 2026-12-06}
+  book:            {status: pending, value: null, options: [V1 enhanced index, new stock-selection book]}
+  universe:        {status: pending, value: null, options: [current 95 with caveat, survivorship-free S&P 500 via WRDS]}
+
+models:
+  primary:         {status: approved, value: [llama-3.1-70b, qwen2.5-72b], by: nile, date: 2026-12-06}
+  additional:      {status: approved, value: [llama-3.1-8b, llama-3.3-70b, gpt-oss-120b, llama-4-scout], by: nile, date: 2026-12-07}
+
+llm_roles:
+  text_features:
+    enabled:       {status: pending, value: null}
+    documents:     {status: pending, value: null, options: [10-K/10-Q year-over-year changes, call transcripts, both]}
+    fields:        {status: pending, value: null}
+    horizon_days:  {status: pending, value: null, options: [20, 60]}
+  alert_explainer:
+    enabled:       {status: pending, value: null}
+    gate_signal:   {status: pending, value: null}
+    answer_enum:   {status: pending, value: null, options: ["fundamental | one_off | market_wide | unclear"]}
+    action_map:    {status: pending, value: null}
+  event_classifier:
+    enabled:       {status: pending, value: null}
+    filing_items:  {status: pending, value: null, options: ["4.02, 2.06, 4.01, 2.05", "add going-concern and dividend-cut text"]}
+    action_map:    {status: pending, value: null}
+  auditor:         {status: pending, value: null, options: [memorization check only, memorization + point-in-time + rule-compliance check]}
+  prompt_shows_price_data: {status: pending, value: null, options: [false, test with and without]}
+
+risk:
+  cut_fractions:            {status: pending, value: null}
+  freed_weight_destination: {status: approved, value: trending_alternative, by: nile, date: 2026-12-07}
+  trend_asset_set:          {status: pending, value: null, options: ["gold, bitcoin, WTI", "gold, trend-following futures"]}
+  trend_selection_rule:     {status: pending, value: null}
+
+evaluation:
+  sealed_year:      {status: confirm, value: 2025}
+  costs_bp:         {status: confirm, value: 10, stress: 20}
+  placebo_draws:    {status: confirm, value: 1000}
+  pass_rule:        {status: confirm, value: "Sharpe >= base and smaller worst drop, every scored year, at double costs"}

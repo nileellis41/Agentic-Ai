@@ -1,0 +1,90 @@
+6595 symbol-days to score (0 already in scores_deepseek-v3-0324_2026.jsonl)
+  100/6595 ok 100 fail 0 $0.014 2.9/s
+  200/6595 ok 200 fail 0 $0.028 3.4/s
+  300/6595 ok 300 fail 0 $0.042 3.4/s
+  400/6595 ok 400 fail 0 $0.056 3.4/s
+  500/6595 ok 500 fail 0 $0.070 3.3/s
+  600/6595 ok 600 fail 0 $0.084 3.3/s
+  700/6595 ok 700 fail 0 $0.098 3.3/s
+  800/6595 ok 800 fail 0 $0.113 3.4/s
+  900/6595 ok 900 fail 0 $0.127 3.4/s
+  1000/6595 ok 1000 fail 0 $0.141 3.4/s
+  1100/6595 ok 1100 fail 0 $0.156 3.3/s
+  1200/6595 ok 1200 fail 0 $0.171 3.3/s
+  1300/6595 ok 1300 fail 0 $0.186 3.2/s
+  1400/6595 ok 1400 fail 0 $0.200 3.3/s
+  1500/6595 ok 1500 fail 0 $0.215 3.3/s
+  1600/6595 ok 1600 fail 0 $0.229 3.3/s
+  1700/6595 ok 1700 fail 0 $0.244 3.3/s
+  1800/6595 ok 1800 fail 0 $0.258 3.3/s
+  1900/6595 ok 1900 fail 0 $0.273 3.3/s
+  2000/6595 ok 2000 fail 0 $0.287 3.3/s
+  2100/6595 ok 2100 fail 0 $0.302 3.3/s
+done: ok 2196, failed 0, fresh calls 2188, cache hits 10, fresh tokens in/out 660,226/109,135, cost $0.3157, 694s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+4399 symbol-days to score (2196 already in scores_deepseek-v3-0324_2026.jsonl)
+  100/4399 ok 100 fail 0 $0.015 1.8/s
+  200/4399 ok 200 fail 0 $0.030 1.8/s
+  300/4399 ok 300 fail 0 $0.043 1.8/s
+  400/4399 ok 400 fail 0 $0.058 1.8/s
+  500/4399 ok 500 fail 0 $0.072 1.8/s
+  600/4399 ok 600 fail 0 $0.087 1.8/s
+  700/4399 ok 700 fail 0 $0.101 1.8/s
+  800/4399 ok 800 fail 0 $0.116 1.8/s
+  900/4399 ok 900 fail 0 $0.131 1.9/s
+  1000/4399 ok 1000 fail 0 $0.145 1.9/s
+  1100/4399 ok 1100 fail 0 $0.160 1.9/s
+  1200/4399 ok 1200 fail 0 $0.176 1.9/s
+  1300/4399 ok 1300 fail 0 $0.191 1.8/s
+  1400/4399 ok 1400 fail 0 $0.205 1.8/s
+  1500/4399 ok 1500 fail 0 $0.220 1.8/s
+  1600/4399 ok 1600 fail 0 $0.235 1.8/s
+  1700/4399 ok 1700 fail 0 $0.250 1.8/s
+  1800/4399 ok 1800 fail 0 $0.264 1.8/s
+  1900/4399 ok 1900 fail 0 $0.278 1.8/s
+  2000/4399 ok 2000 fail 0 $0.293 1.8/s
+  2100/4399 ok 2100 fail 0 $0.308 1.8/s
+  2200/4399 ok 2200 fail 0 $0.323 1.8/s
+  2300/4399 ok 2300 fail 0 $0.338 1.8/s
+  2400/4399 ok 2400 fail 0 $0.353 1.8/s
+  2500/4399 ok 2500 fail 0 $0.369 1.8/s
+  2600/4399 ok 2600 fail 0 $0.384 1.8/s
+  2700/4399 ok 2700 fail 0 $0.399 1.8/s
+  2800/4399 ok 2800 fail 0 $0.413 1.7/s
+  2900/4399 ok 2900 fail 0 $0.429 1.7/s
+  3000/4399 ok 3000 fail 0 $0.445 1.8/s
+  3100/4399 ok 3100 fail 0 $0.460 1.8/s
+  3200/4399 ok 3200 fail 0 $0.476 1.7/s
+  3300/4399 ok 3300 fail 0 $0.491 1.7/s
+  3400/4399 ok 3400 fail 0 $0.507 1.8/s
+  3500/4399 ok 3500 fail 0 $0.523 1.7/s
+  3600/4399 ok 3600 fail 0 $0.537 1.7/s
+  3700/4399 ok 3700 fail 0 $0.552 1.8/s
+  3800/4399 ok 3800 fail 0 $0.567 1.8/s
+  3900/4399 ok 3900 fail 0 $0.583 1.7/s
+  4000/4399 ok 4000 fail 0 $0.598 1.7/s
+  4100/4399 ok 4100 fail 0 $0.614 1.7/s
+  4200/4399 ok 4200 fail 0 $0.629 1.7/s
+  4300/4399 ok 4300 fail 0 $0.643 1.7/s
+done: ok 4338, failed 0, fresh calls 4311, cache hits 27, fresh tokens in/out 1,382,888/217,451, cost $0.6489, 2542s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+61 symbol-days to score (6534 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 6, failed 0, fresh calls 6, cache hits 0, fresh tokens in/out 1,613/291, cost $0.0008, 50s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+55 symbol-days to score (6540 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 10, failed 0, fresh calls 10, cache hits 0, fresh tokens in/out 3,131/505, cost $0.0015, 63s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+45 symbol-days to score (6550 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 9, failed 0, fresh calls 9, cache hits 0, fresh tokens in/out 3,951/455, cost $0.0017, 51s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+36 symbol-days to score (6559 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 12, failed 0, fresh calls 12, cache hits 0, fresh tokens in/out 4,077/615, cost $0.0019, 59s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+24 symbol-days to score (6571 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 13, failed 0, fresh calls 13, cache hits 0, fresh tokens in/out 3,900/639, cost $0.0019, 55s
+STOPPED: HTTPStatusError: 429 from https://openrouter.ai/api/v1/chat/completions: {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"deepseek/deepseek-chat-v3-0324 is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok","provider_name":"GMICloud","is_byok":false,"provider_error_code":"upstream_rate_limited","limit_source":"upstream_provider_shared_pool","remedy_hint":"Retry shortly, add your own provider key to use your own limits (https://openroute
+11 symbol-days to score (6584 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 11, failed 0, fresh calls 11, cache hits 0, fresh tokens in/out 4,065/571, cost $0.0018, 15s
+0 symbol-days to score (6595 already in scores_deepseek-v3-0324_2026.jsonl)
+done: ok 0, failed 0, fresh calls 0, cache hits 0, fresh tokens in/out 0/0, cost $0.0000, 0s
+finished reports/news_arm/score_2026_stdout.txt

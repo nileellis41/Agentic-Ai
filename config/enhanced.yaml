@@ -1,0 +1,33 @@
+# Stock-picking v2 (enhanced index, "F2"): docs/portfolio_prereg.md section 11.
+# Values copied from the pre-registration; change only through a new, dated one.
+out_dir: reports/portfolio
+prereg: docs/portfolio_prereg.md
+prereg_sections: ["## 0.", "## 11."]
+macro_dir: ../../Q2/macro engine/macro_dashboard/data
+bars_adjusted: data/parquet/core_bars        # dividends + splits: returns, momentum, SPY
+bars_split_only: data/parquet/news_bars      # splits only: rolls market cap forward
+bars_raw: data/parquet/core_bars_raw         # raw closes: market cap at the share-count date
+facts: data/parquet/b2_facts
+sectors: data/parquet/event_vol/moves.parquet
+ff_dir: data/reference/ff                    # Ken French daily factors (scripts/fetch_ff_factors.py)
+
+periods:
+  calibration: [2017-01-01, 2019-12-31]
+  test: [2020-01-01, 2024-12-31]
+  final: [2026-01-01, 2026-12-31]
+
+signals:
+  mom_lookback: 252
+  mom_skip: 21
+  min_sector_names: 3
+  sue_quarters: 8
+  sue_min_quarters: 4
+
+tilt: {strength: 0.5, max_multiple: 3.0}
+concentrated: {total_names: 40, exit_multiple: 1.5}
+
+tolerance_active: 0.10     # V1-V3: trade when drift > 10% of the target's active share
+tolerance_baseline: 0.10   # A, A2: section-10 rule (10% one way)
+cost_bp: 10
+stress_cost_bp: 20
+pass_variant: V1

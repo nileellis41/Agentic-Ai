@@ -1,0 +1,179 @@
+# Earnings event-vol arm (started 2026-12-01). Strict: every field required, no defaults (rule 6).
+# Shared settings (universe, holdout_year, paths) come from main_config.
+main_config: config/config.yaml
+
+sample:
+  # Alpaca option bars begin 2024-01-18 (probed 2026-12-01 on AAPL).
+  options_data_start: 2024-01-18
+  start: 2024-01-22
+  end: 2026-11-27
+  # User decision 2026-12-01: train on 2024, test on 2026, split pre/post each model's cutoff.
+  # 2025 stays sealed (rule 2). This arm's fit window replaces calibration_window because no
+  # option data exists before 2024 (rule 9 deviation, user-approved).
+  train_years: [2024]
+  test_years: [2026]
+  # User 2026-12-01: every main-config name that passes the liquidity filter, plus SPY options
+  # (market-vol feature and hedge leg; SPY has no earnings events).
+  market_underlying: SPY
+
+alpaca:
+  data_base_url: https://data.alpaca.markets
+  trading_base_url: https://paper-api.alpaca.markets
+  api_version: v1beta1
+  bar_timeframe: 15Min
+  stock_feed: sip
+  timeout_s: 60
+  max_retries: 3
+  max_rps: 3
+
+fred:
+  base_url: https://api.stlouisfed.org/fred
+  start: 2023-10-01
+  vix: VIXCLS
+  rate_1m: DGS1MO
+  rate_3m: DGS3MO
+  timeout_s: 60
+  max_retries: 3
+  max_rps: 2
+
+timing:
+  # Release sessions from EDGAR item 2.02 acceptance times (news_earnings_hist).
+  # Refilings within amend_days are dropped (first kept). Within cluster_days the LATER filing is
+  # kept: pre-release items (deliveries, bank pre-announcements, Jan operating updates) precede
+  # earnings, and real releases are >= ~60 days apart. Fixed 2026-12-02
+  # after TSLA delivery reports replaced its earnings releases.
+  amend_days: 1
+  cluster_days: 50
+  # Gap check: the session whose |gap| is larger wins when it beats the other by this ratio.
+  gap_ratio_min: 2.0
+  # ...and that gap must be at least this large (log units); BMO filings are never overridden.
+  min_abs_gap: 0.025
+
+entry:
+  # Last 15-min bar inside [window_start, window_end) with trades on both ATM legs.
+  window_start: "15:00"
+  window_end: "16:00"
+
+exit:
+  open_bar: "09:30"   # close of the 09:30-09:45 bar = next open + 15 min
+  close_bar: "15:45"  # close of the last regular bar = next close (stock)
+  # Option legs at the close: last print in [close_window_start, 16:00), or intrinsic when T2
+  # expires on the reaction day.
+  close_window_start: "15:00"
+  max_wait_bars: 2    # if a leg has no bar at the exit time, wait at most this many bars
+
+strikes:
+  band_pct: 0.15        # strikes within +/-15% of spot are pulled for skew
+  max_expiry_days: 75   # T3 must expire within this many calendar days of entry
+  min_t3_gap_sessions: 2
+
+liquidity:
+  min_leg_volume: 20    # contracts traded in the entry window, each ATM leg
+  min_leg_trades: 3
+
+diffusive:
+  rv_window_sessions: 60
+  exclude_event_sessions: 1   # drop +/- this many sessions around earlier releases
+  min_obs: 40
+
+history:
+  quarters_short: 8
+  quarters_long: 12
+  min_quarters: 4
+
+# NYSE full-day closures used to count sessions to expiry (expiries run past the last bar).
+# Checked against SPY daily bars wherever bars exist (calendar check in the data-quality report).
+nyse_holidays: [
+  2024-01-01, 2024-01-15, 2024-02-19, 2024-03-29, 2024-05-27, 2024-06-19, 2024-07-04,
+  2024-09-02, 2024-11-28, 2024-12-25,
+  2025-01-01, 2025-01-09, 2025-01-20, 2025-02-17, 2025-04-18, 2025-05-26, 2025-06-19,
+  2025-07-04, 2025-09-01, 2025-11-27, 2025-12-25,
+  2026-01-01, 2026-01-19, 2026-02-16, 2026-04-03, 2026-05-25, 2026-06-19, 2026-07-03,
+  2026-09-07, 2026-11-26, 2026-12-25,
+  2027-01-01, 2027-01-18, 2027-02-15, 2027-03-26,
+]
+
+# The config.yaml 11-sector GICS grid (the interim six assigned by GICS).
+sectors:
+  Information Technology: [MSFT, AAPL, NVDA, ORCL, ADBE, TXN, AKAM, FFIV, NTAP, CSCO]
+  Communication Services: [GOOGL, META, NFLX, CMCSA, VZ, EA, OMC, NWSA]
+  Consumer Discretionary: [AMZN, TSLA, HD, MCD, NKE, BBY, HAS, GPC, CCL]
+  Consumer Staples: [WMT, PG, KO, PEP, CL, CLX, HRL, CPB, COST]
+  Health Care: [LLY, JNJ, UNH, ABT, AMGN, BMY, HSIC, DVA, MTD, ABBV]
+  Financials: [JPM, BAC, WFC, GS, AXP, CB, IVZ, BEN, CINF, C]
+  Industrials: [GE, CAT, HON, UNP, LMT, DE, SNA, MAS, BA]
+  Energy: [XOM, CVX, COP, EOG, SLB, HAL, DVN, APA]
+  Materials: [SHW, APD, ECL, NEM, NUE, VMC, MOS, AVY]
+  Utilities: [NEE, DUK, SO, AEP, EXC, PNW, AES, NI]
+  Real Estate: [PLD, AMT, EQIX, SPG, PSA, FRT, KIM]
+
+# Phase 2/4 trading rules. Set 2026-12-01 before any 2026 P&L was computed.
+trading:
+  primary_exit: close            # next close; open15 reported as the secondary exit
+  exits: [close, open15]
+  cost_grid: [0.0, 0.025, 0.05, 0.10]   # half-spread haircut per leg, share of premium
+  base_cost: 0.05                # used when fitting thresholds on 2024
+  min_half_spread: 0.01          # dollars per share
+  commission_per_contract: 0.65
+  premium_per_trade: 1000.0      # fixed-premium sizing (fractional contracts, research scaling)
+  fit_min_trades: 20             # a threshold pair needs this many 2024 trades to be eligible
+
+baselines:
+  hist_rule:
+    hist_column: hist_mean_8
+    k_grid: [0.0, 0.6, 0.7, 0.8, 0.9, 1.0]          # long if implied < k * hist (0 = never long)
+    m_grid: [1.0, 1.1, 1.2, 1.3, 1.4, 1.6, 99.0]    # short if implied > m * hist (99 = never)
+  model:
+    target: exceed_close
+    numeric_features: [implied_move, iv_t2, hist_mean_8, hist_median_8, hist_mean_12,
+                       implied_hist_ratio, rr25, term_slope, vix, vix_chg_5d, log_market_cap,
+                       days_since_last, is_bmo, n2]
+    # Logistic uses complete cases on these (no imputation, rule 6); dropped rows are counted.
+    logistic_features: [implied_hist_ratio, implied_move, rr25, vix, vix_chg_5d, is_bmo]
+    upper_grid: [0.50, 0.55, 0.60, 0.65, 0.70, 1.01]   # long if p > upper (1.01 = never)
+    lower_grid: [-0.01, 0.30, 0.35, 0.40, 0.45, 0.50]  # short if p < lower (-0.01 = never)
+    logistic_c: 1.0
+    lgbm:
+      n_estimators: 200
+      learning_rate: 0.03
+      num_leaves: 7
+      min_child_samples: 20
+      subsample: 0.8
+      subsample_freq: 1
+      colsample_bytree: 0.8
+      seed: 20261201
+
+# Step B: structure choice. Set 2026-12-02 before any 2026 structure P&L was computed.
+structures:
+  max_entry_stale_min: 60      # a leg's last entry print may be at most this far from the ATM bar
+  min_entry_trades: 1
+  ifly_wings: [1.0, 1.5]       # iron-fly wing distance, in implied moves from the ATM strike
+  condor_short: 1.0            # condor short strikes, implied moves from spot
+  condor_long: 2.0             # condor wings
+  strangle: 0.5                # long strangle strikes
+  risk_budget: 1000.0          # dollars of risk (CVaR95 / max loss / debit) per trade
+  calibration_scale_grid: [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]
+  fit_min_trades: 25
+  policy_grid:
+    min_score: [0.0, 0.05, 0.1, 0.2]
+    vix_min: [0.0, 15.0, 17.0, 19.0]
+    rich_min: [0.0, 1.1, 1.25, 1.4]    # short-vol trades need implied/forecast >= this
+    exit: [close, open15]
+    allow_naked: [true, false]         # naked short straddle allowed or defined risk only
+  # Pre-registered, unfitted policy reported beside the fitted one.
+  default_policy: {min_score: 0.0, vix_min: 0.0, rich_min: 0.0, exit: close, allow_naked: false}
+
+# Step C: pre-earnings implied-vol run-up. Pre-registered 2026-12-02 before any run-up data or
+# P&L (docs/event_vol_runup_prereg.md). Long ATM straddle on the event expiry, bought N sessions
+# before the last pre-release close and sold at that close (never held through the release).
+runup:
+  entry_sessions: [5, 10, 15]    # N, sessions before the exit session
+  hedges: [none, daily]          # plain straddle, or delta-hedged with stock at each close
+  default_policy: {entry_sessions: 10, hedge: daily}
+  atm_band_pct: 0.06             # strikes within +/-6% of any entry spot are pulled for ATM pick
+  max_exit_stale_min: 60         # non-synchronous exit: each leg's last print at most this stale
+  max_split_jump: 0.25           # |log| close-to-close raw move above this = split in window, drop
+  hedge_cost_bp: 2.0             # stock hedge cost per side, bp of traded notional
+  premium_per_trade: 1000.0
+  fit_min_trades: 25
+  date_check_sessions: 3         # last-year + 364d within this many sessions = predictable date

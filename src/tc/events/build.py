@@ -111,13 +111,16 @@ def event_returns(
     }
 
 
-def prior_closes(i: int, cal: TradingCalendar, bars: dict[date, Bar], n: int) -> list[float]:
-    """Up to n closes strictly before the decision day, oldest first, stopping at the first gap."""
+def prior_closes(
+    i: int, cal: TradingCalendar, bars: dict[date, Bar], n: int, sealed_year: int | None = None
+) -> list[float]:
+    """Up to n closes strictly before the decision day, oldest first, stopping at the first gap
+    or at the sealed holdout year (rule 2: a later event's lookback never reads it)."""
     out: list[float] = []
     for j in range(i - 1, max(i - 1 - n, -1), -1):
         day = cal.day(j)
         bar = bars.get(day) if day is not None else None
-        if bar is None or bar.close is None:
+        if bar is None or bar.close is None or (day is not None and day.year == sealed_year):
             break
         out.append(bar.close)
     return out[::-1]
@@ -231,11 +234,22 @@ def build_symbol(
         assert d0 is not None
         holdout = d0.year == cfg.holdout_year
         visible = not holdout or unseal_holdout
-        closes = prior_closes(i, cal, bars, cfg.ewma.window_days + 1) if visible else []
+        sealed = None if unseal_holdout else cfg.holdout_year
+        closes = (prior_closes(i, cal, bars, cfg.ewma.window_days + 1, sealed)
+                  if visible else [])
         rets = event_returns(i, cal, bars, spy) if visible else dict.fromkeys(("ret_reaction",
                                                                               "ret_tradable",
                                                                               "ret_drift"))
-        prior = prior_closes(i, cal, bars, PRIOR_RET_DAYS + 1) if visible else []
+        if visible and sealed is not None:
+            # A window that touches the sealed year stays null (rule 2), counted not imputed.
+            windows = {"ret_reaction": (cal.day(i - 1), cal.day(i)),
+                       "ret_tradable": (cal.day(i), cal.day(i)),
+                       "ret_drift": (cal.day(i), cal.day(i + DRIFT_DAYS))}
+            for name, days in windows.items():
+                if any(d is not None and d.year == sealed for d in days) and rets[name] is not None:
+                    rets[name] = None
+                    stats.counts[f"{name}_touches_holdout"] += 1
+        prior = prior_closes(i, cal, bars, PRIOR_RET_DAYS + 1, sealed) if visible else []
         history = [
             s for r in earnings
             if r["date"] < match["date"]

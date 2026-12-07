@@ -109,6 +109,11 @@ class AgenticAnalystConfig(_Strict):
     # Anthropic prompt caching: each step re-reads the earlier turns at the cache-read price.
     # It does not change outputs, so it is not part of the cache pin.
     prompt_cache: bool
+    # OpenAI-style hosted endpoints (OpenRouter, added 2026-11-11): the env var holding the key,
+    # and one provider at one quantization with fallbacks off. Unused for Anthropic.
+    api_key_env: str | None = None
+    route_provider: str | None = None
+    route_quantization: str | None = None
 
     @model_validator(mode="after")
     def _final_reply_fits(self) -> AgenticAnalystConfig:
@@ -324,6 +329,37 @@ class PortfolioConfig(_Strict):
     hold_days: list[int] = Field(min_length=1)
 
 
+class TradeOptConfig(_Strict):
+    """Trade optimization rules, set before results (2026-11-11). Each runs once."""
+
+    baseline_hold_days: int = Field(ge=0)
+    long_hold_days: int = Field(ge=1)
+    underreaction_max_z: float
+    ah_latency_minutes: int = Field(ge=0)
+    ah_latency_schedule: list[int] = Field(min_length=1)
+    ah_extra_cost_bp: float = Field(ge=0)
+    delayed_entry_minutes: int = Field(ge=0)
+    stop_sigma: float = Field(gt=0)
+    target_sigma: float = Field(gt=0)
+    trail_sigma: float = Field(gt=0)
+    hedge_cost_bp: float = Field(ge=0)
+    size_target_daily_vol: float = Field(gt=0)
+    size_ref_conviction: float = Field(gt=0)
+    bootstrap_reps: int = Field(ge=100)
+    bootstrap_seed: int
+
+
+class AlpacaConfig(_Strict):
+    base_url: str
+    api_version: str
+    feed: str
+    timeframe: str
+    adjustment: str
+    timeout_s: float
+    max_retries: int
+    max_rps: float
+
+
 class UnsetConfigError(RuntimeError):
     pass
 
@@ -361,6 +397,8 @@ class Config(_Strict):
     analyst_grades: AnalystGradesConfig
     quant_v4: QuantV4Config
     portfolio: PortfolioConfig
+    trade_opt: TradeOptConfig
+    alpaca: AlpacaConfig
 
     @model_validator(mode="after")
     def _lookback_first(self) -> Config:

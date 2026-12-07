@@ -2,7 +2,9 @@
 
 date_range:
   start: 2015-01-01
-  end: 2025-12-31
+  # Extended 2026-11-11 (user approved the post-cutoff test): 2026 events through the live
+  # window start. 2025 stays sealed; 2026 lookbacks never read it (events/build.py).
+  end: 2026-11-10
 # Ingest history from here so trailing 8-quarter baselines and 60-day EWMA exist by 2015.
 lookback_start: 2013-01-01
 holdout_year: 2025
@@ -333,3 +335,38 @@ portfolio:
   quant_tail_quantile: 0.20  # long top 20%, short bottom 20% of calibration predictions
   primary_hold_days: 1  # open of day 0 to close of day 1
   hold_days: [0, 1, 5, 20]
+
+# Trade optimization arm (user, 2026-11-11: the last required arm, reported). Every value below
+# is set before any result and run once; no value is searched. Each rule is tested on its own
+# against the baseline: the agent's confident calls (portfolio thresholds above), entry at the
+# day-0 open, exit at the day-1 close. Vol = the event's annualized ewma_vol / sqrt(252).
+trade_opt:
+  baseline_hold_days: 1
+  long_hold_days: 20           # X1 long hold; maximum hold for the stop and fade exits
+  underreaction_max_z: 1.0     # E2: trade only if side * gap_xs / daily vol < this
+  ah_latency_minutes: 10       # E3 primary: first bar starting >= EDGAR acceptance + latency
+  ah_latency_schedule: [1, 5, 10, 30, 60]  # E3 decay curve: how fast the market absorbs it
+  ah_extra_cost_bp: 10         # E3: extra one-way cost for the extended-hours entry (spreads)
+  delayed_entry_minutes: 30    # E4: first bar starting >= 9:30 + this on day 0
+  stop_sigma: 2.0              # X2 stop-loss, in daily vols from the entry price
+  target_sigma: 3.0            # X2 take-profit; if stop and target touch the same day, stop wins
+  trail_sigma: 2.0             # X3 trailing stop below the best close since entry
+  hedge_cost_bp: 1             # X1 SPY leg, each way
+  size_target_daily_vol: 0.015 # S1 notional = min(1, target / vol * conviction / ref)
+  size_ref_conviction: 0.30    # S1 conviction = |score| * confidence; 0.30 = the confident floor
+  # Consistency checks (set 2026-11-11, before those results): bootstrap 95% CI of the mean
+  # net per trade, and book Sharpe by period (2024 halves; each quant v4 year 2016-24).
+  bootstrap_reps: 2000
+  bootstrap_seed: 20261111
+
+# Alpaca market data (historical 1-minute bars incl. extended hours; SIP feed). Data only, no
+# orders. Cached like FMP and EDGAR (rule 3).
+alpaca:
+  base_url: https://data.alpaca.markets/v2
+  api_version: v2
+  feed: sip
+  timeframe: 1Min
+  adjustment: raw
+  timeout_s: 30
+  max_retries: 3
+  max_rps: 3

@@ -1,0 +1,60 @@
+# 8-K forecast arm (revamp adopted 2026-11-26; payload design chosen by the user 2026-11-30).
+# The agent forecasts what the next item 2.02 release will say, from data known at the cutoff.
+# Nothing here is fitted. Change values only before any forecast is graded.
+main_config: config/config.yaml
+screener_config: config/screener.yaml   # GICS sector map only
+
+cutoff:
+  # User's choice 2026-11-30: "N days before". N is NOT confirmed yet: 5 is a placeholder,
+  # to be set by the user before the pilot.
+  lead_sessions: 5
+  time_et: "16:00:00"          # close of the cutoff session; anything at or after it is excluded
+  max_calendar_gap_days: 5      # a longer gap between sessions (the sealed 2025) skips the event
+  # User's choice 2026-11-30: the actual EDGAR acceptance date stands in for the company's
+  # pre-announced earnings date. Flagged in every payload and in the pre-registration.
+  release_date_source: actual_edgar_flagged
+
+target: guidance_direction      # first target (user 2026-11-30): raised / maintained / cut / withdrawn / none
+
+prior_releases:
+  count: 4                      # last K item 2.02 press releases accepted before the cutoff
+  max_chars: 2500
+
+fundamentals:
+  quarters: 8
+  metrics: [revenue, operating_income, gross_profit]   # tag lists from main config financials.tags
+  eps_tags: [EarningsPerShareDiluted, EarningsPerShareBasic]
+
+price_context:
+  benchmark: SPY
+  windows_sessions: [5, 20, 60]
+  vol_sessions: 20
+
+# Not ingested yet: always the word "unavailable" in the payload, never a guess (rule 6).
+macro: unavailable
+consensus: unavailable
+
+# Same fields as the screener's payload settings, so its headline and filings helpers are reused.
+context:
+  headline_lookback_days: 30
+  max_headlines: 20
+  max_chars_per_story: 300
+  release_max_age_days: 120     # unused here (prior_releases covers it); kept for the shared schema
+  release_max_chars: 2500
+  filings_lookback_days: 120
+  grades_lookback_days: 90
+  offering_forms: [S-1, S-3, S-3ASR, 424B4, 424B5]
+  item_names:
+    "1.01": material agreement
+    "1.02": agreement terminated
+    "2.01": acquisition or disposal completed
+    "2.03": new debt obligation
+    "2.05": restructuring / exit costs
+    "2.06": material impairment
+    "3.01": delisting notice
+    "3.02": unregistered equity sale
+    "4.01": auditor change
+    "4.02": prior financials unreliable (restatement)
+    "5.02": director or officer change
+    "7.01": Reg FD disclosure
+    "8.01": other event

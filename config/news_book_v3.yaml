@@ -1,0 +1,43 @@
+# News arm, book v3 (user 2026-11-16: "Not hold 5 days. dont allocate the entire 100k leave
+# room for investments, hold trades until tp- or sell if sl or flat movement").
+# Set 2026-11-16 AFTER the 2026 results of v1 and v2 were seen, so v3's 2026 run is a
+# seen-after check, not a clean out-of-sample test. Fit on 2016-2019 only (rule 9).
+# Every field is required (rule 6).
+
+news_config: config/news_arm.yaml
+
+start_equity_usd: 100000
+vol_min_obs: 20
+
+# Capital: at most half the equity is invested; the rest stays in cash.
+max_gross: 0.5
+max_name_weight: 0.05
+positions_target: 10         # entry weight = |signal| * per_position_risk / daily_vol, clipped
+target_annual_vol: 0.10      #   per_position_risk = target / sqrt(252) / sqrt(positions_target)
+drawdown_brake: 0.10
+brake_factor: 0.5
+
+cost_bp_side_stock: 5
+cost_bp_side_hedge: 1
+stop_slippage_bp: 5
+
+# Entry signal: kept from the v2 calibration fit (sent_x_mat > 0.65), not refit.
+signal: sent_x_mat
+threshold: 0.65
+
+# Exits (no fixed hold). Levels are on the stock's own price, in units of its daily EWMA vol
+# at entry, checked on each day's low / high from the entry day (stop wins a same-day tie;
+# gaps fill at the open):
+#   stop:  entry * (1 - side * stop_mult * vol)
+#   take:  entry * (1 + side * take_mult * vol)
+#   flat:  from day flat_days on, at the close, if |close / entry - 1| <
+#          flat_band * vol * sqrt(days held), sell at the close
+#   max_hold_days: backstop only (counted); a fresh same-direction signal does not reset it;
+#   an opposite signal closes at the open and reverses; the period's last day closes all.
+flat_band: 0.5
+max_hold_days: 20
+
+# Fit grid (18 rules), best calibration net Sharpe:
+fit_stop_mult: [2.0, 3.0, 4.0]
+fit_take_mult: [3.0, 4.0, 6.0]
+fit_flat_days: [3, 5]

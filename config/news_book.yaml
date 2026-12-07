@@ -1,0 +1,47 @@
+# News arm, book v2 (user 2026-11-16: "B, and add stop loss - take profits").
+# Set 2026-11-16 after the calibration fit of the intraday book (config/news_arm.yaml
+# `portfolio`) lost after costs, and BEFORE any 2026 score or return was read.
+# Why v2: the intraday book earned ~1.3 bp/day before costs but paid 4-6 bp/day, because the
+# whole book turned over every day. v2 holds positions for several days, re-trades a name only
+# when its signal flips, trades only strong news, and adds stop-loss / take-profit exits.
+# Fit on calibration_window (2016-2019) only (rule 9); frozen by file hashes; 2026 run once.
+# Every field is required (rule 6). `null` in a stop / take list means "no stop / no target".
+
+news_config: config/news_arm.yaml   # panel, scores, periods, EWMA lambda
+
+start_equity_usd: 100000
+vol_min_obs: 20              # prior returns needed for the EWMA vol; fewer -> not traded (counted)
+
+# Sizing at entry: weight = sign * |signal| * per_position_risk / daily_vol, clipped per name.
+# per_position_risk = target_annual_vol / sqrt(252) / sqrt(positions_target), i.e. a book of
+# `positions_target` independent positions at full signal would run at the target vol.
+positions_target: 10
+target_annual_vol: 0.10
+max_name_weight: 0.10        # |entry notional| / equity
+max_gross: 1.0               # new entries are scaled down to fit (counted); no leverage
+drawdown_brake: 0.10         # below this drawdown from the peak, new entries are sized
+brake_factor: 0.5            #   at this factor until equity makes a new peak
+
+# Each position is hedged with its own SPY leg of equal and opposite notional (beta 1), entered
+# and exited with it, so P&L is the stock's return over the hold minus SPY's.
+cost_bp_side_stock: 5        # main costs_bp.large_cap
+cost_bp_side_hedge: 1
+stop_slippage_bp: 5          # extra cost on stop exits (stops fill worse than the level)
+
+# Execution, daily bars only:
+#   entry at the 09:30 open of the signal day (scores fixed at 09:00);
+#   stop / target levels = entry price -/+ mult * daily_vol * sqrt(hold_days), on the stock's
+#   own price; checked against each day's low / high from the entry day on; if both are
+#   touched the same day the STOP is assumed first; a gap through the level fills at the open;
+#   the SPY leg of a stopped position closes at that day's close (daily bars cannot time it);
+#   otherwise exit at the close of the hold_days-th trading day;
+#   a fresh signal in the same direction extends the hold (no trade); the opposite direction
+#   closes at the open and reverses; everything closes on the period's last day.
+
+# Fit grid (the only searched choices; best calibration net Sharpe wins; 64 combinations, so
+# the calibration Sharpe of the winner is optimistic and is reported with the trial count):
+fit_signals: [sentiment, sent_x_mat]
+fit_thresholds: [0.5, 0.65]          # trade only if |signal| > threshold
+fit_hold_days: [1, 3, 5, 10]
+fit_stop_vol_mult: [null, 2.0]
+fit_take_vol_mult: [null, 3.0]

@@ -1,0 +1,1351 @@
+{
+ "actions": [
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "filing",
+   "action": "hold",
+   "n": 3
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "filing",
+   "action": "trim",
+   "n": 2
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "action": "hold",
+   "n": 306
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "action": "trim",
+   "n": 85
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "action": "hold",
+   "n": 355
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "action": "trim",
+   "n": 37
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "weekly",
+   "action": "0.85",
+   "n": 2
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "weekly",
+   "action": "1.0",
+   "n": 51
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "filing",
+   "action": "hold",
+   "n": 7
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "filing",
+   "action": "trim",
+   "n": 3
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "action": "hold",
+   "n": 312
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "action": "no valid answer",
+   "n": 2
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "action": "trim",
+   "n": 56
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "action": "hold",
+   "n": 323
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "action": "trim",
+   "n": 45
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "action": "veto",
+   "n": 1
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "weekly",
+   "action": "0.85",
+   "n": 4
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "weekly",
+   "action": "1.0",
+   "n": 42
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "filing",
+   "action": "trim",
+   "n": 5
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "action": "hold",
+   "n": 310
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "action": "trim",
+   "n": 80
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "action": "veto",
+   "n": 1
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "action": "hold",
+   "n": 323
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "action": "trim",
+   "n": 69
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "weekly",
+   "action": "0.85",
+   "n": 2
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "weekly",
+   "action": "1.0",
+   "n": 51
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "filing",
+   "action": "hold",
+   "n": 4
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "filing",
+   "action": "trim",
+   "n": 6
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "action": "hold",
+   "n": 314
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "action": "trim",
+   "n": 56
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "action": "hold",
+   "n": 297
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "action": "trim",
+   "n": 72
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "weekly",
+   "action": "0.85",
+   "n": 4
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "weekly",
+   "action": "1.0",
+   "n": 42
+  }
+ ],
+ "grounding_all": {
+  "llama": {
+   "close paraphrase": 381,
+   "not found in input": 40,
+   "number not in input": 2,
+   "verbatim": 3117
+  },
+  "qwen": {
+   "close paraphrase": 1505,
+   "not found in input": 332,
+   "number not in input": 88,
+   "verbatim": 2178
+  }
+ },
+ "grounding_cuts": {
+  "llama": {
+   "close paraphrase": 54,
+   "not found in input": 1,
+   "number not in input": 0,
+   "verbatim": 461
+  },
+  "qwen": {
+   "close paraphrase": 202,
+   "not found in input": 18,
+   "number not in input": 18,
+   "verbatim": 523
+  }
+ },
+ "ungrounded_cut_evidence": [
+  {
+   "model": "llama",
+   "id": "y2026:post_earnings:EOG:2026-02-25:0000821189-26-000052",
+   "action": "hold",
+   "evidence": "Net Income Per Share: Basic $3.11, $2.97, $2.97, $2.25, $11.31",
+   "check": "not found in input"
+  },
+  {
+   "model": "llama",
+   "id": "y2026:post_earnings:EOG:2026-02-25:0000821189-26-000052",
+   "action": "hold",
+   "evidence": "Net Income Per Share: Basic $2.66, $2.48, $2.72, $1.31, $9.17",
+   "check": "not found in input"
+  },
+  {
+   "model": "llama",
+   "id": "y2026:post_earnings:TSLA:2026-07-23:0001628280-26-049213",
+   "action": "trim",
+   "evidence": "Income from operations $923 to $398 -57%",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:TSLA:2024-01-02:0000950170-24-000282",
+   "action": "trim",
+   "evidence": "Recent news highlights concerns about CEO Elon Musk's behavior potentially impacting sales.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:TXN:2024-01-24:0000097476-24-000004",
+   "action": "trim",
+   "evidence": "Free cash flow for the trailing 12 months decreased by 77% to $1.349 billion.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:BA:2024-01-30:0000012927-24-000007",
+   "action": "trim",
+   "evidence": "Boeing's 737 MAX 9 safety issues and production delays are causing significant concerns.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:BA:2024-01-31:0000012927-24-000007",
+   "action": "trim",
+   "evidence": "Boeing reported a GAAP loss per share of ($0.04) and core loss per share (non-GAAP) of ($0.47) in Q4 2023.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:BBY:2024-02-28:0000764478-24-000003",
+   "action": "trim",
+   "evidence": "Best Buy lowered its annual revenue outlook and expects Q4 comparable sales to decline by 3.0% to 7.0%",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:IVZ:2024-04-23:0000914208-24-000249",
+   "action": "trim",
+   "evidence": "Operating revenues of $1.053.2 billion missed the $1.075.9 billion estimate from Q1-23",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:HSIC:2024-05-06:0001000228-24-000022",
+   "action": "trim",
+   "evidence": "Fourth quarter GAAP diluted EPS of $0.13, significantly lower than the prior year's $0.34.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:HSIC:2024-05-06:0001000228-24-000022",
+   "action": "trim",
+   "evidence": "Fourth quarter internal sales decreased by 12.0%, reflecting ongoing challenges from the cybersecurity incident.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:DE:2024-05-16:0001558370-24-008339",
+   "action": "trim",
+   "evidence": "Worldwide net sales and revenues decreased 12 percent, to $15.235 billion, for the second quarter of 2024.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:PEP:2024-07-11:0000077476-24-000043",
+   "action": "trim",
+   "evidence": "Net revenue growth was 0.8% in Q2, down from 2.3% in Q1.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:PEP:2024-07-11:0000077476-24-000043",
+   "action": "trim",
+   "evidence": "EPS growth was 13% in Q2, down from 6% in Q1.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:UNH:2024-07-15:0000731766-24-000242",
+   "action": "trim",
+   "evidence": "Recent news includes a contract termination with SMIL, which could affect UnitedHealthcare's network and operations.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:PG:2024-07-30:0000080424-24-000071",
+   "action": "trim",
+   "evidence": "Diluted EPS decreased by 7% in Q4 2024 compared to Q4 2023.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:BA:2024-07-31:0000012927-24-000051",
+   "action": "trim",
+   "evidence": "Revenue of $16.9 billion, down 15% from $19.751 billion in Q2 2023",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:DE:2024-08-14:0001558370-24-012287",
+   "action": "trim",
+   "evidence": "Net sales and revenues decreased 12 percent for the second quarter of 2024.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:DE:2024-08-15:0001558370-24-012287",
+   "action": "trim",
+   "evidence": "Operating profit in Production & Precision Agriculture decreased 35% to $1.162 billion in Q3 2024 compared to $1.782 billion in Q3 2023.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:NUE:2024-10-21:0001193125-24-240514",
+   "action": "trim",
+   "evidence": "JP Morgan maintains an Overweight rating but lowers the price target to $170.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:pre_earnings:HSIC:2024-11-04:0001000228-24-000062",
+   "action": "trim",
+   "evidence": "2024 total sales growth guidance reduced from 8% to 10% to 4% to 6%.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2024:post_earnings:DE:2024-11-21:0001558370-24-015876",
+   "action": "trim",
+   "evidence": "Full-year 2025 earnings projected to range from $5.0 to $5.5 billion, a significant reduction from the $7.1 billion reported in fiscal 2024.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:PSA:2026-02-13:0001628280-26-007684",
+   "action": "trim",
+   "evidence": "2026 guidance for Same Store net operating income growth is -3.9% to -0.5%, indicating a decline.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:pre_earnings:DE:2026-02-18:0001104659-26-017239",
+   "action": "trim",
+   "evidence": "Q1 earnings preview highlights potential impact",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:EOG:2026-02-25:0000821189-26-000052",
+   "action": "trim",
+   "evidence": "Operating Income for Q4 2025 is $943M, a significant drop from $1,592M in Q4 2024",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:EOG:2026-02-25:0000821189-26-000052",
+   "action": "trim",
+   "evidence": "Impairments for Q4 2025 are $689M, a significant increase from $276M in Q4 2024",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-04-02:0001628280-26-022956",
+   "action": "trim",
+   "evidence": "Q1 2026 deliveries of 358,023 units were below the Visible Alpha estimate of 368,903 units.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-04-02:0001628280-26-022956",
+   "action": "trim",
+   "evidence": "Q1 2026 deliveries were down 16% year-over-year compared to Q1 2025.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:weekly:BOOK:2026-04-17:w",
+   "action": "0.85",
+   "evidence": "VIX has decreased from 26.8 to 17.5, indicating some reduction in market stress, but risks remain.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:pre_earnings:MAS:2026-04-21:0000062996-26-000013",
+   "action": "trim",
+   "evidence": "Baird, BMO Capital, and B of A Securities have all lowered their price targets on Masco",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-04-23:0001628280-26-026551",
+   "action": "trim",
+   "evidence": "Q1 2026 GAAP net income of $477 million, down 43% from Q4 2025.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-04-23:0001628280-26-026551",
+   "action": "trim",
+   "evidence": "Q1 2026 EPS (GAAP) of $0.13, down 46% from Q4 2025.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-04-23:0001628280-26-026551",
+   "action": "trim",
+   "evidence": "Operating margin of 4.2%, down from 5.7% in Q4 2025.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:pre_earnings:CPB:2026-06-05:0000016732-26-000010",
+   "action": "trim",
+   "evidence": "Full-year fiscal 2026 guidance was lowered, with adjusted EPS now expected to be $2.15 to $2.25, down from $2.40 to $2.55.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:pre_earnings:CPB:2026-06-05:0000016732-26-000010",
+   "action": "trim",
+   "evidence": "Multiple analysts have downgraded the stock and lowered price targets, citing demand pressures and a cautious outlook.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-07-23:0001628280-26-049213",
+   "action": "trim",
+   "evidence": "Operating margin decreased from 4.2% in Q1-2026 to 1.4% in Q2-2026, a significant drop of -269 bp.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:TSLA:2026-07-23:0001628280-26-049213",
+   "action": "trim",
+   "evidence": "Free cash flow was negative $1.1B, a significant decrease from $1.444B in Q1-2026.",
+   "check": "number not in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:META:2026-07-30:0001628280-26-050596",
+   "action": "trim",
+   "evidence": "Operating margin decreased from 43% to 31%.",
+   "check": "not found in input"
+  },
+  {
+   "model": "qwen",
+   "id": "y2026:post_earnings:GOOGL:2026-10-29:0001652044-26-000080",
+   "action": "trim",
+   "evidence": "Net income available to common stockholders was $26.2 billion, down from $34.979 billion in the previous year.",
+   "check": "number not in input"
+  }
+ ],
+ "cut_reason_themes_share": {
+  "llama": {
+   "guidance / outlook": 0.419,
+   "falling results": 0.371,
+   "margins / costs": 0.153,
+   "stock price / volatility": 0.109,
+   "negative news / downgrades": 0.144,
+   "legal / regulatory": 0.035,
+   "impairment / restructuring": 0.105,
+   "general uncertainty": 0.576,
+   "macro / Fed": 0.031
+  },
+  "qwen": {
+   "guidance / outlook": 0.325,
+   "falling results": 0.471,
+   "margins / costs": 0.173,
+   "stock price / volatility": 0.197,
+   "negative news / downgrades": 0.211,
+   "legal / regulatory": 0.062,
+   "impairment / restructuring": 0.152,
+   "general uncertainty": 0.74,
+   "macro / Fed": 0.024
+  }
+ },
+ "cuts_citing_uncertainty": {
+  "llama": 0.039,
+  "qwen": 0.073
+ },
+ "post_earnings_cuts_with_no_prior_release": 0,
+ "cut_rate_by_ret20": {
+  "llama": {
+   "< -10%": 0.479,
+   "-10 to -5%": 0.21,
+   "-5 to 0%": 0.161,
+   "0 to 5%": 0.113,
+   "5 to 10%": 0.114,
+   "> 10%": 0.057
+  },
+  "qwen": {
+   "< -10%": 0.573,
+   "-10 to -5%": 0.274,
+   "-5 to 0%": 0.185,
+   "0 to 5%": 0.153,
+   "5 to 10%": 0.137,
+   "> 10%": 0.098
+  }
+ },
+ "cut_rate_by_vol20": {
+  "llama": {
+   "vol Q1 (low)": 0.07,
+   "Q2": 0.13,
+   "Q3": 0.165,
+   "Q4 (high)": 0.243
+  },
+  "qwen": {
+   "vol Q1 (low)": 0.082,
+   "Q2": 0.174,
+   "Q3": 0.222,
+   "Q4 (high)": 0.288
+  }
+ },
+ "outcome_single_name": [
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "filing",
+   "cut": false,
+   "n": 3,
+   "mean_excess": -0.0312,
+   "share_underperformed": 0.6667
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "filing",
+   "cut": true,
+   "n": 2,
+   "mean_excess": 0.0018,
+   "share_underperformed": 0.5
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "cut": false,
+   "n": 306,
+   "mean_excess": -0.0055,
+   "share_underperformed": 0.5458
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "cut": true,
+   "n": 85,
+   "mean_excess": -0.0168,
+   "share_underperformed": 0.6235
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "cut": false,
+   "n": 354,
+   "mean_excess": -0.0074,
+   "share_underperformed": 0.5763
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "cut": true,
+   "n": 37,
+   "mean_excess": 0.0011,
+   "share_underperformed": 0.4865
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "filing",
+   "cut": false,
+   "n": 7,
+   "mean_excess": 0.0153,
+   "share_underperformed": 0.5714
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "filing",
+   "cut": true,
+   "n": 3,
+   "mean_excess": -0.063,
+   "share_underperformed": 1.0
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "cut": false,
+   "n": 314,
+   "mean_excess": 0.0014,
+   "share_underperformed": 0.4936
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "cut": true,
+   "n": 56,
+   "mean_excess": 0.0019,
+   "share_underperformed": 0.4821
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "cut": false,
+   "n": 323,
+   "mean_excess": 0.0019,
+   "share_underperformed": 0.4923
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "cut": true,
+   "n": 46,
+   "mean_excess": 0.0007,
+   "share_underperformed": 0.5435
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "filing",
+   "cut": true,
+   "n": 5,
+   "mean_excess": -0.018,
+   "share_underperformed": 0.6
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "cut": false,
+   "n": 310,
+   "mean_excess": -0.0069,
+   "share_underperformed": 0.5548
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "post_earnings",
+   "cut": true,
+   "n": 81,
+   "mean_excess": -0.0118,
+   "share_underperformed": 0.5926
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "cut": false,
+   "n": 322,
+   "mean_excess": -0.0072,
+   "share_underperformed": 0.5652
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "kind": "pre_earnings",
+   "cut": true,
+   "n": 69,
+   "mean_excess": -0.0038,
+   "share_underperformed": 0.5797
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "filing",
+   "cut": false,
+   "n": 4,
+   "mean_excess": 0.0053,
+   "share_underperformed": 0.75
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "filing",
+   "cut": true,
+   "n": 6,
+   "mean_excess": -0.0172,
+   "share_underperformed": 0.6667
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "cut": false,
+   "n": 314,
+   "mean_excess": -0.0007,
+   "share_underperformed": 0.5
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "post_earnings",
+   "cut": true,
+   "n": 56,
+   "mean_excess": 0.0137,
+   "share_underperformed": 0.4464
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "cut": false,
+   "n": 297,
+   "mean_excess": 0.0031,
+   "share_underperformed": 0.4983
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "kind": "pre_earnings",
+   "cut": true,
+   "n": 72,
+   "mean_excess": -0.0034,
+   "share_underperformed": 0.5
+  }
+ ],
+ "cut_hit_rate": {
+  "llama_y2024": 0.581,
+  "llama_y2026": 0.524,
+  "qwen_y2024": 0.587,
+  "qwen_y2026": 0.485
+ },
+ "weekly": [
+  {
+   "model": "llama",
+   "period": "y2024",
+   "action": "0.85",
+   "n": 2,
+   "avg_vix": 22.9,
+   "spy_next_5d": 0.0304,
+   "spy_next_20d": 0.0547
+  },
+  {
+   "model": "llama",
+   "period": "y2024",
+   "action": "1.0",
+   "n": 51,
+   "avg_vix": 15.051,
+   "spy_next_5d": 0.0035,
+   "spy_next_20d": 0.0155
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "action": "0.85",
+   "n": 4,
+   "avg_vix": 23.15,
+   "spy_next_5d": 0.0211,
+   "spy_next_20d": 0.0448
+  },
+  {
+   "model": "llama",
+   "period": "y2026",
+   "action": "1.0",
+   "n": 42,
+   "avg_vix": 17.9238,
+   "spy_next_5d": 0.0001,
+   "spy_next_20d": 0.0052
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "action": "0.85",
+   "n": 2,
+   "avg_vix": 21.9,
+   "spy_next_5d": 0.0401,
+   "spy_next_20d": 0.0481
+  },
+  {
+   "model": "qwen",
+   "period": "y2024",
+   "action": "1.0",
+   "n": 51,
+   "avg_vix": 15.0902,
+   "spy_next_5d": 0.0032,
+   "spy_next_20d": 0.0157
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "action": "0.85",
+   "n": 4,
+   "avg_vix": 26.225,
+   "spy_next_5d": 0.0007,
+   "spy_next_20d": 0.0543
+  },
+  {
+   "model": "qwen",
+   "period": "y2026",
+   "action": "1.0",
+   "n": 42,
+   "avg_vix": 17.631,
+   "spy_next_5d": 0.0021,
+   "spy_next_20d": 0.0043
+  }
+ ],
+ "weekly_cut_list": [
+  {
+   "model": "llama",
+   "date": "2024-08-02",
+   "action": "0.85",
+   "vix": 23.4,
+   "fwd_spy_5d": 0.03070575633752526,
+   "fwd_spy_20d": 0.06706470424881994,
+   "reason": "The Fed is maintaining a hawkish stance, keeping interest rates high and signaling no rate cuts until inflation is under control, which may lead to a market downturn."
+  },
+  {
+   "model": "llama",
+   "date": "2024-09-06",
+   "action": "0.85",
+   "vix": 22.4,
+   "fwd_spy_5d": 0.03006968052138337,
+   "fwd_spy_20d": 0.04233420355727535,
+   "reason": "Federal Reserve Governor Christopher J. Waller suggests a shift in monetary policy towards the employment side of the dual mandate, indicating a potential easing of policy, and recent labor market data confirms moderation, increasing the risk of a recession."
+  },
+  {
+   "model": "llama",
+   "date": "2026-03-27",
+   "action": "0.85",
+   "vix": 31.1,
+   "fwd_spy_5d": 0.04311455334849468,
+   "fwd_spy_20d": 0.12613114076241683,
+   "reason": "The Federal Reserve has maintained the target range for the federal funds rate, but the Committee is attentive to the risks to both sides of its dual mandate, and the recent conflict in the Middle East has affected oil production and transportation, driving up energy prices and affecting other commodities. The Committee is strongly committed to supporting maximum employment and returning inflation to its 2 percent objective, but the uncertainty about the economic outlook remains elevated."
+  },
+  {
+   "model": "llama",
+   "date": "2026-04-10",
+   "action": "0.85",
+   "vix": 19.2,
+   "fwd_spy_5d": 0.03297492089534737,
+   "fwd_spy_20d": 0.07753720848470658,
+   "reason": "The recent conflict in the Middle East and related disruptions have increased uncertainty and raised concerns about the macroeconomic outlook, leading to a notable repricing in several asset classes and potentially weighing on consumer and business spending."
+  },
+  {
+   "model": "llama",
+   "date": "2026-05-22",
+   "action": "0.85",
+   "vix": 16.7,
+   "fwd_spy_5d": 0.011957526010631936,
+   "fwd_spy_20d": -0.02060765120981234,
+   "reason": "The Fed is becoming more concerned about inflation and is no longer leaning towards rate cuts, with some governors even considering rate hikes if inflation doesn't abate soon. This shift in tone suggests a potential risk to the stock market, warranting a reduction in exposure."
+  },
+  {
+   "model": "llama",
+   "date": "2026-11-06",
+   "action": "0.85",
+   "vix": 25.6,
+   "fwd_spy_5d": -0.0036801339196749216,
+   "fwd_spy_20d": -0.0036801339196749216,
+   "reason": "The Fed is signaling a hawkish stance, with inflation remaining elevated and some committee members pushing for a rate hike, which could lead to a market downturn."
+  },
+  {
+   "model": "qwen",
+   "date": "2024-08-02",
+   "action": "0.85",
+   "vix": 23.4,
+   "fwd_spy_5d": 0.03070575633752526,
+   "fwd_spy_20d": 0.06706470424881994,
+   "reason": "The significant increase in VIX and the recent drawdown in the portfolio suggest increased market stress and uncertainty, warranting a reduction in exposure to manage risk."
+  },
+  {
+   "model": "qwen",
+   "date": "2024-08-09",
+   "action": "0.85",
+   "vix": 20.4,
+   "fwd_spy_5d": 0.049401485701089154,
+   "fwd_spy_20d": 0.029117431969516216,
+   "reason": "The significant rise in VIX and recent market drawdown suggest increased market stress and uncertainty, warranting a cautious reduction in exposure."
+  },
+  {
+   "model": "qwen",
+   "date": "2026-03-06",
+   "action": "0.85",
+   "vix": 29.5,
+   "fwd_spy_5d": -0.013625962138548053,
+   "fwd_spy_20d": -0.02537965467027259,
+   "reason": "The VIX has spiked significantly, indicating increased market stress and volatility. The portfolio has also experienced a notable drawdown, suggesting a cautious approach is warranted."
+  },
+  {
+   "model": "qwen",
+   "date": "2026-03-20",
+   "action": "0.85",
+   "vix": 26.8,
+   "fwd_spy_5d": -0.035716476505950334,
+   "fwd_spy_20d": 0.07430069930069916,
+   "reason": "The elevated VIX and recent market drawdown suggest increased market stress, warranting a cautious reduction in exposure."
+  },
+  {
+   "model": "qwen",
+   "date": "2026-03-27",
+   "action": "0.85",
+   "vix": 31.1,
+   "fwd_spy_5d": 0.04311455334849468,
+   "fwd_spy_20d": 0.12613114076241683,
+   "reason": "The significant market drawdown, elevated VIX, and geopolitical tensions in the Middle East suggest a higher level of market stress and uncertainty, warranting a reduction in exposure to mitigate potential further declines."
+  },
+  {
+   "model": "qwen",
+   "date": "2026-04-17",
+   "action": "0.85",
+   "vix": 17.5,
+   "fwd_spy_5d": 0.009104445862582633,
+   "fwd_spy_20d": 0.04223214918811591,
+   "reason": "The conflict in the Middle East introduces significant uncertainty and potential for further market volatility, warranting a cautious reduction in exposure."
+  }
+ ],
+ "model_agreement": {
+  "filing": {
+   "n": 15,
+   "same_action": 0.467,
+   "cuts_by_either": 12,
+   "cuts_by_both": 4
+  },
+  "post_earnings": {
+   "n": 761,
+   "same_action": 0.903,
+   "cuts_by_either": 176,
+   "cuts_by_both": 104
+  },
+  "pre_earnings": {
+   "n": 761,
+   "same_action": 0.899,
+   "cuts_by_either": 150,
+   "cuts_by_both": 74
+  },
+  "weekly": {
+   "n": 99,
+   "same_action": 0.919,
+   "cuts_by_either": 10,
+   "cuts_by_both": 2
+  }
+ },
+ "most_cut_names": [
+  {
+   "model": "llama",
+   "symbol": "BA",
+   "n": 13
+  },
+  {
+   "model": "llama",
+   "symbol": "NKE",
+   "n": 12
+  },
+  {
+   "model": "llama",
+   "symbol": "TSLA",
+   "n": 9
+  },
+  {
+   "model": "llama",
+   "symbol": "CPB",
+   "n": 7
+  },
+  {
+   "model": "llama",
+   "symbol": "MOS",
+   "n": 7
+  },
+  {
+   "model": "llama",
+   "symbol": "ABBV",
+   "n": 6
+  },
+  {
+   "model": "llama",
+   "symbol": "ADBE",
+   "n": 6
+  },
+  {
+   "model": "llama",
+   "symbol": "CSCO",
+   "n": 6
+  },
+  {
+   "model": "llama",
+   "symbol": "MTD",
+   "n": 6
+  },
+  {
+   "model": "llama",
+   "symbol": "UNH",
+   "n": 6
+  },
+  {
+   "model": "qwen",
+   "symbol": "TSLA",
+   "n": 20
+  },
+  {
+   "model": "qwen",
+   "symbol": "NKE",
+   "n": 16
+  },
+  {
+   "model": "qwen",
+   "symbol": "MOS",
+   "n": 13
+  },
+  {
+   "model": "qwen",
+   "symbol": "BA",
+   "n": 12
+  },
+  {
+   "model": "qwen",
+   "symbol": "CPB",
+   "n": 9
+  },
+  {
+   "model": "qwen",
+   "symbol": "CLX",
+   "n": 8
+  },
+  {
+   "model": "qwen",
+   "symbol": "MTD",
+   "n": 8
+  },
+  {
+   "model": "qwen",
+   "symbol": "UNH",
+   "n": 8
+  },
+  {
+   "model": "qwen",
+   "symbol": "ABBV",
+   "n": 7
+  },
+  {
+   "model": "qwen",
+   "symbol": "DE",
+   "n": 7
+  }
+ ],
+ "no_valid_answer": {
+  "llama_y2026": 2
+ },
+ "best_cuts": [
+  {
+   "model": "qwen",
+   "date": "2026-06-11",
+   "symbol": "ORCL",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": -0.31896255244664085,
+   "reason": "The significant negative free cash flow and the large capital expenditure plans indicate a substantial financial outlay that may weigh on the stock in the short term.",
+   "evidence": [
+    "Free cash flow was negative $23.7 billion for fiscal year 2026 as Oracle continued to execute on investments to support the growth of its Cloud Infrastructure business.",
+    "Oracle expects to raise approximately $40 billion through a combination of debt and equity financing including its previously announced $20 billion at-the-market equity issuance."
+   ]
+  },
+  {
+   "model": "llama",
+   "date": "2026-06-11",
+   "symbol": "ORCL",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": -0.31896255244664085,
+   "reason": "The company's plan to raise $40 billion in financing, including $20 billion in equity, may weigh on the stock in the short term due to concerns about dilution and increased leverage.",
+   "evidence": [
+    "Oracle does not expect to issue additional debt in calendar year 2026.",
+    "Oracle expects to raise approximately $40 billion through a combination of debt and equity financing including its previously announced $20 billion at-the-market equity issuance."
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2024-01-02",
+   "symbol": "TSLA",
+   "kind": "pre_earnings",
+   "action": "trim",
+   "fwd_excess_20d": -0.25152301722589043,
+   "reason": "The company's recent financial performance shows a significant decline in operating margin and a sharp increase in operating expenses. Additionally, there are concerns about the CEO's behavior potentially affecting sales, which adds to the risk of a negative earnings report.",
+   "evidence": [
+    "Q3 operating income decreased YoY to $1.8B, resulting in a 7.6% operating margin.",
+    "Operating expenses increased by 43% YoY, driven by Cybertruck, AI, and other R&D projects.",
+    "Recent news highlights concerns about CEO Elon Musk's behavior potentially impacting sales."
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2026-03-06",
+   "symbol": "NKE",
+   "kind": "filing",
+   "action": "trim",
+   "fwd_excess_20d": -0.21946617638245502,
+   "reason": "The filing indicates significant restructuring costs and the potential for additional charges, which could lead to further stock price volatility and uncertainty in the near term.",
+   "evidence": [
+    "pre-tax charges of approximately $300 million for the nine months ended February 28, 2026, primarily associated with employee severance costs",
+    "The Company continues to evaluate opportunities and may take additional actions which could lead to additional charges in future quarters."
+   ]
+  },
+  {
+   "model": "llama",
+   "date": "2026-04-08",
+   "symbol": "MOS",
+   "kind": "filing",
+   "action": "trim",
+   "fwd_excess_20d": -0.16964454243310456,
+   "reason": "The company is idling a major complex and expects a significant pre-tax book impact, indicating a real but uncertain risk of further decline.",
+   "evidence": [
+    "The Company currently anticipates recording a pre-tax book impact of $350 to $400 million in the first quarter of 2026",
+    "The Arax\u00e1 Idling"
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2026-04-08",
+   "symbol": "MOS",
+   "kind": "filing",
+   "action": "trim",
+   "fwd_excess_20d": -0.16964454243310456,
+   "reason": "The filing indicates a significant impairment and restructuring cost, which suggests a real but uncertain risk of further decline in the stock price.",
+   "evidence": [
+    "The Company currently anticipates recording a pre-tax book impact of $350 to $400 million in the first quarter of 2026 with $275 to $300 million for the impairment on assets held for sale and other asset writeoffs and the balance related to severance, contract termination costs, and other idling costs."
+   ]
+  },
+  {
+   "model": "llama",
+   "date": "2026-04-16",
+   "symbol": "ABT",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": -0.16835996399565567,
+   "reason": "The company lowered its full-year 2026 adjusted EPS guidance, which may negatively impact the stock price.",
+   "evidence": [
+    "Abbott projects full-year 2026 adjusted diluted EPS of $5.38 to $5.58, which includes $0.20 of dilution related to the acquisition of Exact Sciences",
+    "Abbott Laboratories Lowers FY2026 Adj EPS Guidance from $5.55-$5.80 to $5.38-$5.58 vs $5.62 Est"
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2026-04-16",
+   "symbol": "ABT",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": -0.16835996399565567,
+   "reason": "The company has lowered its full-year 2026 adjusted diluted EPS guidance, which may weigh on the stock in the near term.",
+   "evidence": [
+    "Abbott projects full-year 2026 adjusted diluted EPS of $5.38 to $5.58, which includes $0.20 of dilution related to the acquisition of Exact Sciences",
+    "Abbott Laboratories Lowers FY2026 Adj EPS Guidance from $5.55-$5.80 to $5.38-$5.58 vs $5.62 Est"
+   ]
+  }
+ ],
+ "worst_cuts": [
+  {
+   "model": "qwen",
+   "date": "2026-10-02",
+   "symbol": "NKE",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.18121158387087877,
+   "reason": "The company's revenue decline and the guidance for a high-single-digit revenue decline in fiscal 2027 indicate a clear deterioration in financial performance, which may weigh on the stock in the near term.",
+   "evidence": [
+    "Revenues are expected to decline high-single digits in fiscal 2027.",
+    "First quarter revenues were $11.2 billion, down 4 percent on a reported basis and down 5 percent on a currency-neutral basis."
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2026-10-02",
+   "symbol": "NKE",
+   "kind": "filing",
+   "action": "trim",
+   "fwd_excess_20d": 0.18121158387087877,
+   "reason": "The filing indicates a significant restructuring program with substantial costs, which may lead to further uncertainty and potential decline in the stock price over the next few weeks.",
+   "evidence": [
+    "The Company announced a multi-year enterprise program, which includes and builds upon the previous cost realignment plan announced in March 2026, collectively known as Pace (the 'program').",
+    "The program is intended to enhance productivity, improve organizational effectiveness, and decrease the Company\u2019s cost structure.",
+    "The Board of Directors of the Company approved steps to implement the program, which are expected to result in pre-tax charges of approximately $1.0 billion."
+   ]
+  },
+  {
+   "model": "llama",
+   "date": "2026-10-02",
+   "symbol": "NKE",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.18121158387087877,
+   "reason": "The company reported a decline in revenues and expects further decline in the next quarter, indicating a clear deterioration in results.",
+   "evidence": [
+    "Revenues are expected to decline high-single digits in fiscal 2027.",
+    "NIKE Direct revenues were $4.1 billion, down 8 percent on a reported basis and down 9 percent on a currency-neutral basis"
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2024-07-03",
+   "symbol": "ABBV",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.1813890839487916,
+   "reason": "The significant IPR&D and milestones expense has led to a reduction in the full-year EPS guidance, which may weigh on the stock in the near term.",
+   "evidence": [
+    "Q2 2024 acquired IPR&D and milestones expense of $937 million, reducing adjusted diluted EPS by $0.52",
+    "Guidance for full-year 2024 adjusted diluted EPS reduced from $11.13 - $11.33 to $10.61 - $10.81"
+   ]
+  },
+  {
+   "model": "llama",
+   "date": "2026-02-20",
+   "symbol": "AKAM",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.19563517496495697,
+   "reason": "The company's guidance for Q1 and FY2026 is below analyst estimates, indicating a potential slowdown in growth.",
+   "evidence": [
+    "Akamai Technologies Sees Q1 Adj EPS $1.50-$1.67 vs $1.75 Est; Sees Sales $1.060B-$1.085B vs $1.066B Est",
+    "Akamai Technologies Sees FY2026 Adj EPS $6.20-$7.20 vs $7.31 Est; Sees Sales $4.400B-$4.550B vs $4.419B Est"
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2026-02-20",
+   "symbol": "AKAM",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.19563517496495697,
+   "reason": "The company reported a significant decline in GAAP EPS and provided guidance that is below analyst estimates, indicating potential ongoing pressure on the stock.",
+   "evidence": [
+    "GAAP net income per diluted share for the fourth quarter was $0.58, a 36% decrease from fourth quarter 2024 GAAP net income per diluted share of $0.91",
+    "Akamai Technologies Sees Q1 Adj EPS $1.50-$1.67 vs $1.75 Est; Sees Sales $1.060B-$1.085B vs $1.066B Est",
+    "Akamai Technologies Sees FY2026 Adj EPS $6.20-$7.20 vs $7.31 Est; Sees Sales $4.400B-$4.550B vs $4.419B Est"
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2024-10-23",
+   "symbol": "TSLA",
+   "kind": "pre_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.27899543090415624,
+   "reason": "The recent negative stock performance and analyst expectations of EPS falling below estimates suggest a potential earnings disappointment. Additionally, delays in new model production and refreshes add to the uncertainty.",
+   "evidence": [
+    "20-day return -16.9%, 20-day annualized volatility 42%",
+    "Analyst Ming-Chi Kuo Post On X, 'Tesla survey and prediction updates: 1. The more affordable new model (dubbed 'Model 2' by some) is unlikely to enter mass production until 2H25 at the earliest. 2. The Model Y refresh is expected to start mass production in 1Q25.'",
+    "Tesla Q3 Earnings Preview: Troy Teslike, Gary Black Expects EPS To Fall Below Estimates But Dan Ives Is Optimistic About Elon Musk Addressing EV Demand, Autonomous Driving"
+   ]
+  },
+  {
+   "model": "qwen",
+   "date": "2026-02-25",
+   "symbol": "EOG",
+   "kind": "post_earnings",
+   "action": "trim",
+   "fwd_excess_20d": 0.27912343255355965,
+   "reason": "The sharp decline in operating income and a significant increase in impairments in Q4 2025 indicate a clear deterioration in the company's financial performance, which may weigh on the stock in the near term.",
+   "evidence": [
+    "Operating Income for Q4 2025 is $943M, a significant drop from $1,592M in Q4 2024",
+    "Impairments for Q4 2025 are $689M, a significant increase from $276M in Q4 2024"
+   ]
+  }
+ ]
+}

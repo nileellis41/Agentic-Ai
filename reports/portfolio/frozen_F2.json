@@ -1,0 +1,9 @@
+{
+ "book": "F2",
+ "frozen_at": "2026-12-06T21:47:43",
+ "hashes": {
+  "prereg ## 0. + ## 11.": "48e59f6369e18617c0b5939c855378bd75d021b20ef3fde3390431e42ac4a2a6",
+  "config enhanced": "8979f6ee4205ba28bf0857ed6fc18f332aad7c5f1bc587e65bdc7b26bc5a40d6",
+  "src/tc/portfolio/enhanced.py": "7e4ca03c53f8f70abcdb0b2215785474d5c550c96b9acb8c392d564d721d942c"
+ }
+}

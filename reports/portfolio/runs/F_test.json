@@ -1,0 +1,58 @@
+{
+ "run": "F_test",
+ "book": "F",
+ "period": "test",
+ "window": [
+  "2020-01-01",
+  "2024-12-31"
+ ],
+ "days": 1258,
+ "series": {
+  "A (static)": {
+   "ann_return": 0.15444225272612644,
+   "ann_excess": 0.1393968267829903,
+   "ann_vol": 0.2076696909534998,
+   "sharpe": 0.6710839501677628,
+   "max_dd": -0.34148309373775576,
+   "stress": {
+    "ann_return": 0.1539612216340529,
+    "ann_excess": 0.13898183835059563,
+    "ann_vol": 0.2076785600759987,
+    "sharpe": 0.6690578096241822,
+    "max_dd": -0.3416565124468828
+   },
+   "rebalances": 5,
+   "turnover_per_year": 0.41498843239468136,
+   "avg_invested": 1.0
+  },
+  "B (quant)": {
+   "ann_return": 0.06093493695563912,
+   "ann_excess": 0.03943705875692527,
+   "ann_vol": 0.11100151193437434,
+   "sharpe": 0.3552717227791629,
+   "max_dd": -0.16775164420123234,
+   "stress": {
+    "ann_return": 0.05244916839713887,
+    "ann_excess": 0.0314129245505252,
+    "ann_vol": 0.11107290491839267,
+    "sharpe": 0.2828049178244335,
+    "max_dd": -0.16908046357364614
+   },
+   "rebalances": 190,
+   "turnover_per_year": 8.024134206400086,
+   "avg_invested": 0.7923433536938497
+  },
+  "SPY": {
+   "ann_return": 0.1447924454605669,
+   "ann_excess": 0.13064864342742966,
+   "ann_vol": 0.2058138314653705,
+   "sharpe": 0.6347299837003145,
+   "max_dd": -0.33793888166449926
+  }
+ },
+ "survivorship_bias": true,
+ "gate": {
+  "passed": true,
+  "rule": "B excess return > 0 and Sharpe > 0 at base and stress costs (prereg sections 8-9)"
+ }
+}

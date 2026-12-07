@@ -1,0 +1,16 @@
+{
+ "book": "C",
+ "frozen_at": "2026-12-07T00:34:51",
+ "hashes": {
+  "overlay prereg": "5cbda805edd1bfc1855deb976302508df29d57ab5146cd56d8d16da45f858e04",
+  "portfolio prereg ## 0. + ## 11.": "48e59f6369e18617c0b5939c855378bd75d021b20ef3fde3390431e42ac4a2a6",
+  "config overlay": "73d48c2be61a992ee2b164d460668c12068fa44dd05f4921b6ddd36060f38a9f",
+  "prompt filing": "22d5dbda9cefddee285b9c05b835e2449dae85d81f32aa2a4f6fc9c612d58635",
+  "prompt pre_earnings": "cce261e7bf56c3fad2975563b2a11fb3b76c188035ab2cfa874dd37057df2b5b",
+  "prompt post_earnings": "d59f73727419e0a8f04c5ca526cd667393822c9e9e9c415c667ed2951f013b3c",
+  "prompt weekly": "a347e3c949bca70fc444914816f990eb6fd1ba142b262ae569063762a64f7704",
+  "src/tc/portfolio/overlay.py": "82b14dedb035af9420cd2c895d5864f3df53d1879a967d484840181ca6ce178e",
+  "inputs y2024": "dc9b4e89df6212f74dc5ca1d4837f70fb9785d1859b90d49c00359f631952e99",
+  "inputs y2026": "18107977ebdf609db800ea932bc0e362fc35bd23c3f54942713bb38225071af6"
+ }
+}

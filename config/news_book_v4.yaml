@@ -1,0 +1,44 @@
+# News arm, book v4: pre-earnings run-up (user 2026-11-16: "end of day, like if stocknews.com
+# released an article supporting stock a, enter in market x days before earnings"; exits
+# "tp/sl, momentum"). Set after the 2026 results of v1-v3 were seen, so v4's 2026 run is a
+# seen-after check, not a clean test. Fit on 2016-2019 only (rule 9). All fields required.
+# StockNews.com is not a source we hold; Benzinga (the scored news) stands in for it.
+
+news_config: config/news_arm.yaml
+
+start_equity_usd: 100000
+vol_min_obs: 20
+max_gross: 0.5               # at most half the equity invested
+max_name_weight: 0.05
+positions_target: 10
+target_annual_vol: 0.10
+drawdown_brake: 0.10
+brake_factor: 0.5
+cost_bp_side_stock: 5
+cost_bp_side_hedge: 1
+stop_slippage_bp: 5
+
+# Entry: LONG only, at the 16:00 close of day d, when d's 09:00 score `signal` > threshold
+# (supportive news) and the next EXPECTED earnings reaction day is 2..days_before trading days
+# after d. Expected date, known in advance: the same quarter's item 2.02 acceptance time one
+# year earlier + expected_lag_days, mapped to the first session that opens after it; an
+# expected date that lands in a calendar gap (> max_map_gap_days, i.e. the sealed 2025) is
+# dropped and counted. Each position has its own SPY hedge (entered at the same close).
+signal: sent_x_mat
+threshold: 0.65
+expected_lag_days: 364
+max_map_gap_days: 7
+
+# Exits, checked from the day after entry: stop / take-profit (k x daily vol from the entry
+# close, on the day's low / high; stop wins ties; gaps fill at the open); momentum fade (the
+# close is below the mean of the last momentum_days closes, incl. today -> sell at the close);
+# earnings: "before" sells at the close before the expected reaction day, "through" holds;
+# max_hold_days backstop; the period's last day closes all.
+momentum_days: 5
+max_hold_days: 20
+
+# Fit grid (16 rules), best calibration net Sharpe:
+fit_days_before: [5, 10]
+fit_stop_mult: [3.0, 4.0]
+fit_take_mult: [4.0, 6.0]
+fit_earnings_exit: [before, through]

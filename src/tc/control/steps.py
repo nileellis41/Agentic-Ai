@@ -52,9 +52,13 @@ def build_backend(settings: AnalystConfig | AgenticAnalystConfig, cfg: Config) -
     else:
         if settings.prompt_cache:
             raise ValueError("prompt_cache is Anthropic-only; set it false for this endpoint")
+        key_env = getattr(settings, "api_key_env", None)
         inner = OpenAICompatBackend(
             httpx.Client(), base_url, model, settings.timeout_s, revision, settings.seed,
             settings.max_output_tokens,
+            api_key=require_env(key_env)[key_env] if key_env else None,
+            route_provider=getattr(settings, "route_provider", None),
+            route_quantization=getattr(settings, "route_quantization", None),
         )
     return CachedBackend(inner, DiskCache(cfg.paths.cache_dir), pin=inner.pin)
 

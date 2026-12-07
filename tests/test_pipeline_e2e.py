@@ -258,3 +258,38 @@ def test_controls_flag_injected_move_and_count_false_positives() -> None:
     assert (negative.n, negative.n_flagged, negative.n_unavailable) == (2, 1, 1)
     text = render_validation(positive, negative)
     assert "not run: corpus labels" in text
+
+
+def test_langgraph_reproduces_orchestrator(
+    ready: tuple[Config, StepPaths], tmp_path: Path
+) -> None:
+    """Agents v2 regression: the LangGraph runner writes exactly what the old orchestrator did."""
+    from tc.control.graph import run_graph
+
+    cfg, paths = ready
+    _run(cfg, paths, tmp_path / "old.json", tmp_path / "llm")
+    old = {n: pl.read_parquet(_path(cfg, n)) for n in ("scores", "audits", "positions")}
+    for n in old:
+        _path(cfg, n).unlink()
+    store = RunStateStore(tmp_path / "new.json")
+    store.path.write_text('{"state": "EVENTS_BUILT"}', "utf-8")
+    backend = CachedBackend(FakeModel(), DiskCache(tmp_path / "llm"))
+    ran = run_graph(store, make_steps(cfg, backend, paths, limit=None), until=RunState.SIZED)
+    assert ran == [RunState.SCORED, RunState.AUDITED, RunState.SIZED]
+    assert backend.calls == 0  # same prompts, so every call is a cache hit
+    for n, frame in old.items():
+        assert frame.equals(pl.read_parquet(_path(cfg, n))), n
+
+
+def test_langgraph_gate_stops_like_orchestrator(
+    ready: tuple[Config, StepPaths], tmp_path: Path
+) -> None:
+    from tc.control.graph import run_graph
+
+    cfg, paths = ready
+    (cfg.paths.reports_dir / "data_checks.md").write_text("---\nconfirmed: false\n---\n", "utf-8")
+    store = RunStateStore(tmp_path / "s.json")
+    backend = CachedBackend(FakeModel(), DiskCache(tmp_path / "llm"))
+    with pytest.raises(GateError, match="not confirmed"):
+        run_graph(store, make_steps(cfg, backend, paths, limit=None), until=RunState.SIZED)
+    assert store.load() is RunState.INGESTED and backend.calls == 0

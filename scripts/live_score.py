@@ -23,7 +23,7 @@ import httpx
 
 from tc.agents.agentic_analyst import AgentEvent, run_agentic_analyst
 from tc.agents.analyst import build_document
-from tc.config import startup
+from tc.config import load_config, startup
 from tc.control.gates import SchemaBreaker
 from tc.control.pipeline import _charge, meter_from
 from tc.control.steps import build_backend
@@ -92,7 +92,10 @@ def main() -> None:
     if args.consensus_only and not manual:
         raise SystemExit("--consensus-only needs at least one consensus file")
 
-    cfg, secrets = startup(args.config, "FMP_API_KEY", "ANTHROPIC_API_KEY")
+    # The agent's key follows its config (Anthropic, or OpenRouter since 2026-11-12), so a
+    # missing key still fails here, before any EDGAR poll.
+    key_env = load_config(args.config).agentic_analyst.api_key_env or "ANTHROPIC_API_KEY"
+    cfg, secrets = startup(args.config, "FMP_API_KEY", key_env)
     live = cfg.live
     cal = LiveCalendar.from_config(live)
     out_dir = cfg.paths.reports_dir / "live"

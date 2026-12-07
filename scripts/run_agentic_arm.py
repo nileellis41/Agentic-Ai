@@ -58,6 +58,8 @@ def main() -> None:
     p.add_argument("--full-evidence", action="store_true", help="Also run the all-tools variant.")
     p.add_argument("--stability", type=int, help="Events with stability repeats; default config.")
     p.add_argument("--no-masked", action="store_true", help="Unmasked variants only.")
+    p.add_argument("--tag", help="Model tag for output names (e.g. deepseek-v3.2), so another "
+                   "model never overwrites the Claude trail.")
     args = p.parse_args()
 
     cfg, _ = startup(args.config)
@@ -78,7 +80,8 @@ def main() -> None:
     )
     reports = cfg.paths.reports_dir
     reports.mkdir(parents=True, exist_ok=True)
-    suffix = (f"_{args.year}" if args.year is not None else "") + (
+    suffix = (f"_{args.tag}" if args.tag else "") + (
+        f"_{args.year}" if args.year is not None else "") + (
         "_unmasked" if args.no_masked else "")
     trail = (reports / f"agentic_arm{suffix}_runs.jsonl").open("w", encoding="utf-8")
 

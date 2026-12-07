@@ -519,3 +519,28 @@ def test_summary_keeps_failures_in_the_denominator(
     assert (summary.events, summary.scored, summary.failures) == (3, 2, {"schema": 1})
     assert summary.events_with_leak_attempt == 1
     assert summary.leak_attempt_rate == pytest.approx(1 / 3)
+
+
+def test_openrouter_route_is_pinned_and_sent() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return served()
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    b = OpenAICompatBackend(client, "http://x/v1", "m-1", 5.0, "rev-a", 7, 256, api_key="k",
+                            route_provider="gmicloud", route_quantization="fp8")
+    b.complete([{"role": "user", "content": "hi"}])
+    body = json.loads(seen[0].content)
+    assert body["provider"] == {"order": ["gmicloud"], "allow_fallbacks": False,
+                                "require_parameters": True, "quantizations": ["fp8"]}
+    assert seen[0].headers["authorization"] == "Bearer k"
+    assert "route=gmicloud/fp8" in b.pin and "route=" not in pinned(client).pin
+
+
+def test_openrouter_error_object_raises() -> None:
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"error": {"message": "no provider"}})))
+    with pytest.raises(httpx.HTTPStatusError):
+        pinned(client).complete([{"role": "user", "content": "hi"}])

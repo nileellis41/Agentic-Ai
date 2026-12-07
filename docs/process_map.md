@@ -150,3 +150,32 @@ Thresholds and band are fit on `calibration_window` only.
 | Human gates | Stop after Phase 2; approval before unsealing the holdout; approval before any new dependency |
 | Secrets | Env only: `FMP_API_KEY`, `ANTHROPIC_API_KEY`, `EDGAR_USER_AGENT`; fail at startup if missing |
 | Observability | Structured JSON logs; token cost per run in `reports/` |
+
+## 5. Revamp: 8-K forecast before the release (adopted 2026-11-26)
+
+The earnings and news arms showed the agent understands an 8-K but the market prices it by the open, so the edge moves **before** the release. This section adds phases; it does not change H1 to H9, the contamination audit, the sealed 2025 holdout or the 2016 to 2019 calibration window. Where it conflicts with sections 1 to 3 for this arm, this section governs; ask the user before extending it to the hypotheses.
+
+**Forecast phase (built 2026-11-30: `tc.forecast`, `config/forecast_8k.yaml`)**
+- Events: item 2.02 8-Ks (`news_earnings_hist`), universe names.
+- `cutoff_ts`: close (16:00 ET) of the session N sessions before the release's calendar date (user's choice: "N days before"; N not confirmed, placeholder 5). The same cutoff for BMO and AMC releases. Skipped with a reason when the calendar has too few sessions, has a gap over the limit (the sealed 2025), or the event or cutoff is in the holdout year.
+- Release date: the actual EDGAR acceptance date stands in for the company's pre-announced date. **Flagged** in every payload and to be stated in the pre-registration.
+- Payload: last K prior press releases, XBRL quarterly revenue / operating income / gross profit / diluted EPS (filed on a day before the cutoff's day), price and SPY-excess returns (bars whose close is before the cutoff), Benzinga headlines (created and updated before the cutoff), SEC filings notes; macro and consensus "unavailable" until sourced. Every item logs its source timestamp; a guard raises if any is at or after the cutoff. Tests: `tests/test_forecast_payload.py`.
+- First target: **guidance direction** (raised / maintained / cut / withdrawn / none), graded from the release text.
+
+**Planned arms (direction, not built)**
+- Valuation: forecast feeds a formula valuation (DCF and similar) that sets target and direction.
+- Stock: CNN entry timing on Alpaca SIP extended-hours bars, never before `release_ts`.
+- Volatility: LLM + volatility model decide whether to open a straddle; Theta Data EOD options (new dependency: ask first).
+- Futures: CME single-stock futures (from 2026-07-27, forward only), index futures as fallback; a separate futures test environment.
+- Corporate bonds: trade on macro analysis plus the equity pipeline (user 2026-11-30); no data source yet (TRACE via WRDS likely).
+- Portfolio management: the LLM actively manages a risk-managed book across these arms, thinking like a PM (user 2026-11-30). Rules fit on 2016 to 2019 only, frozen with file hashes, tested once post-cutoff.
+
+## 6. Agents v2 and portfolio-first plan (adopted 2026-12-06)
+
+Design: `docs/agents_v2.md`. Quant Bull, Bear and Portfolio Manager agents join the graph; the
+control flow moves to LangGraph (approved 2026-12-06), with the current state machine kept until
+the graph reproduces its outputs. Portfolios are built and tested before any LLM enhancement.
+Test beds: S&P 500 earnings (equity direction and options vol books, high-vol gate on VIX and
+rich implied) and high-yield credit (static vs rules vs rules + LLM). Decision rules can be
+switched off for an on/off study; integrity rules (point-in-time, 2025 seal, caching, schema)
+cannot. H1 to H9 are unchanged.

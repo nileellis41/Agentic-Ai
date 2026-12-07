@@ -27,3 +27,460 @@ httpx.HTTPStatusError: 400 from https://api.anthropic.com/v1/messages: {"type":"
 discovery: 16 earnings 8-Ks since 2026-11-06; to score 0; {'member_without_cik': 2, 'missed_open': 16}
 live spend to date $0.26 of $100 cap
 exit 0 
+===== Tue 11/10/2026 17:30:02.67 score 
+2026-11-10 17:30 ET; 503 members (snapshot 2026-08-18); since 2026-11-06
+  no CIK for PSKY
+  no CIK for WBD
+discovery: 16 earnings 8-Ks since 2026-11-06; to score 0; {'member_without_cik': 2, 'already_logged': 16}
+live spend to date $0.26 of $100 cap
+exit 0 
+===== Tue 11/10/2026 19:32:51.03 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Tue 11/10/2026 20:30:01.20 score 
+^C===== Wed 11/11/2026 13:56:42.53 score 
+2026-11-11 14:00 ET; 503 members (snapshot 2026-08-18); since 2026-11-07
+  no CIK for PSKY
+  no CIK for WBD
+discovery: 9 earnings 8-Ks since 2026-11-07; to score 0; {'member_without_cik': 2, 'already_logged': 9}
+live spend to date $0.26 of $100 cap
+exit 0 
+===== Wed 11/11/2026 14:19 consensus --date 2026-11-11 (manual)
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-11-11'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+===== Wed 11/11/2026 14:19 settle (manual)
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+===== Wed 11/11/2026 17:30:03.80 score 
+===== Wed 11/11/2026 18:30:01.38 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Wed 11/11/2026 19:00:01.58 consensus 
+2026-11-12: config\live_consensus_2026-11-12.csv exists, kept (first snapshot wins)
+exit 0 
+===== Thu 11/12/2026  5:31:10.03 score 
+===== Thu 11/12/2026  8:30:46.03 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 11/12/2026  9:39:53.97 score 
+===== Thu 11/12/2026 17:44:21.86 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 11/12/2026 18:30:02.78 settle 
+===== Thu 11/12/2026 19:00:02.00 consensus 
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-11-13'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+exit 1 
+===== Thu 11/12/2026 20:30:02.20 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Fri 11/13/2026  9:37:46.26 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/16/2026  8:56:12.63 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/16/2026 10:32:42.14 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/16/2026 19:17:06.70 settle 
+===== Mon 11/16/2026 19:17:06.75 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/16/2026 20:30:01.50 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 11/17/2026 10:59:52.81 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 11/17/2026 19:19:37.02 consensus 
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-11-18'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+exit 1 
+===== Tue 11/17/2026 20:30:01.00 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Wed 11/18/2026 17:30:02.06 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Wed 11/18/2026 18:31:43.76 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Wed 11/18/2026 19:00:03.44 consensus 
+===== Wed 11/18/2026 20:30:05.61 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 11/19/2026  8:33:46.21 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 11/19/2026 13:49:16.46 score 
+===== Fri 11/20/2026  6:18:25.92 consensus 
+===== Fri 11/20/2026  6:18:25.97 score 
+^C===== Fri 11/20/2026  8:58:44.79 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Fri 11/20/2026 17:30:01.50 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Fri 11/20/2026 18:30:01.42 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Fri 11/20/2026 19:00:00.74 consensus 
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-11-23'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+exit 1 
+===== Sun 11/22/2026 18:26:53.23 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/23/2026 17:51:34.42 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/23/2026 18:48:12.65 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Mon 11/23/2026 19:00:02.18 consensus 
+===== Mon 11/23/2026 20:30:02.47 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 11/24/2026 10:20:43.80 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 11/24/2026 21:28:42.60 score 
+===== Thu 11/26/2026  8:30:01.33 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 11/26/2026 17:30:01.07 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 11/26/2026 18:30:01.20 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Thu 11/26/2026 20:49:06.12 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Fri 11/27/2026 12:21:35.75 score 
+===== Sun 11/29/2026 15:23:46.25 settle 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/30/2026  9:11:22.80 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/30/2026  9:16:26.50 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/30/2026 17:58:01.68 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Mon 11/30/2026 18:41:40.16 settle 
+^C===== Mon 11/30/2026 19:00:01.35 consensus 
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-12-01'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+exit 1 
+===== Mon 11/30/2026 20:30:01.60 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 12/01/2026 10:09:33.24 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 12/01/2026 17:30:02.08 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Tue 12/01/2026 18:30:02.64 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Tue 12/01/2026 19:00:04.45 consensus 
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-12-02'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+exit 1 
+===== Tue 12/01/2026 20:30:03.31 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Wed 12/02/2026  8:30:01.80 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Wed 12/02/2026  9:10:00.91 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Wed 12/02/2026 17:30:01.33 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Wed 12/02/2026 18:30:02.30 settle 
+  EXPE 0001324424-26-000059: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  QCOM 0000804328-26-000127: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  MCK 0000927653-26-000279: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  APP 0001751008-26-000068: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+  TKO 0001193125-26-447231: prices failed: nasdaq nasdaq/quote/historical {'assetclass': 'stocks', 'fromdate': '2026-11-04', 'todate': '2026-11-12', 'limit': '60'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access
+{'price_error': 5}
+exit 0 
+===== Wed 12/02/2026 19:59:54.34 consensus 
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 90, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\live_consensus.py", line 64, in main
+    resp = fetcher.get(nasdaq.CALENDAR_ENDPOINT, nasdaq.CALENDAR_URL, {"date": day.isoformat()})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\data\fetch.py", line 48, in get
+    raise HttpError(
+tc.data.http.HttpError: nasdaq nasdaq/calendar/earnings {'date': '2026-12-03'} -> HTTP 403: <HTML><HEAD>
+<TITLE>Access Denied</TITLE>
+</HEAD><BODY>
+<H1>Access Denied</H1>
+ 
+You don't have permission to access "http&#58;&#47;&#47;api&#46;nasdaq&#46;com&#47;api&#47;calendar&#47;earnings&#63;" 
+exit 1 
+===== Wed 12/02/2026 20:30:01.55 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 12/03/2026  8:30:01.95 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 12/03/2026 10:06:09.39 score 
+error: No environment file found at: `...env`
+exit 2 
+===== Thu 12/03/2026 19:39:04.83 settle 

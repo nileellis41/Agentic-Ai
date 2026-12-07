@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\run_agentic_arm.py", line 200, in <module>
+    main()
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\scripts\run_agentic_arm.py", line 107, in main
+    breaker.record(run.output is not None)
+  File "C:\Users\nilee\OneDrive\Desktop\NYU\VIP\Agentic Ai\src\tc\control\gates.py", line 83, in record
+    raise GateError(
+tc.control.gates.GateError: schema failures 13/20 exceed 10%

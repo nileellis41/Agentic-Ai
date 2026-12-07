@@ -1,0 +1,36 @@
+# Held books F (multi-factor equity) and M (multi-asset risk parity): docs/portfolio_prereg.md
+# sections 8-10. Values copied from the pre-registration; change only through a new, dated one.
+out_dir: reports/portfolio
+prereg: docs/portfolio_prereg.md
+macro_dir: ../../Q2/macro engine/macro_dashboard/data   # macro dashboard PIT layer
+core_bars: data/parquet/core_bars                       # scripts/ingest_core_bars.py
+
+books:
+  F:
+    prereg_sections: ["## 8.", "## 10."]
+    periods:
+      calibration: [2017-01-01, 2019-12-31]
+      test: [2020-01-01, 2024-12-31]
+      final: [2026-01-01, 2026-12-31]
+    tolerance: 0.10
+    cost_bp: 10
+    stress_cost_bp: 20
+    vol_target: 0.10
+    cov_lookback: 63
+    factor: {mom_lookback: 252, mom_skip: 21, vol_lookback: 252, vol_min_obs: 200, top_n: 30}
+    benchmark: SPY
+
+  M:
+    prereg_sections: ["## 9.", "## 10."]
+    periods:
+      calibration: [2002-01-01, 2019-12-31]
+      test: [2020-01-01, 2024-12-31]
+      final: [2026-01-01, 2026-12-31]
+    tolerance: 0.10
+    cost_bp: 5
+    stress_cost_bp: 10
+    vol_target: 0.08
+    cov_lookback: 63
+    risk_parity: {vol_lookback: 63, trend_lookback: 200, trend_cut: 0.5,
+                  static_window: [2002-01-01, 2019-12-31]}
+    benchmark: "60/40"

@@ -1,0 +1,117 @@
+# Screener arm (user 2026-11-17): a three-stage trade screener on the news-arm universe.
+#   Stage 1: deterministic quant pre-filter (trend, liquidity, volatility contraction, relative
+#            strength, volume accumulation, fundamental growth, event hygiene).
+#   Stage 2: LLM determinator, temperature 0, weighted rubric -> APPROVE_SETUP / WATCHLIST_ONLY / REJECT.
+#   Stage 3: deterministic re-scoring of the LLM's sub-scores and hard overrides.
+# Thresholds come from the user's spec, set before any screener result was seen. Nothing here is
+# fit. Anything fit later (exits, sizing) is fit on calibration_window only (rule 9).
+# Every field is required (rule 6).
+
+news_config: config/news_arm.yaml
+
+# Inputs. Every source the project already holds for these names:
+#   bars        Alpaca daily OHLCV (news_bars, split-adjusted, 2025 never fetched)
+#   xbrl        EDGAR companyconcept as filed: revenue (xbrl_facts) + EPS and shares (screener_xbrl)
+#   filings     EDGAR submissions index, every form (edgar_filings)
+#   earnings    EDGAR 8-K item 2.02 times (news_earnings_hist) + EX-99.1 press-release text
+#   news        Alpaca/Benzinga stories (news_stories), same source rule as the news panel
+#   grades      FMP analyst rating actions (analyst_grades), where the FMP key returns them
+stage1:
+  # 1. Trend template: close > EMA21 > SMA50 > SMA150 > SMA200, SMA200 rising over 20 sessions
+  ema_fast: 21
+  sma: [50, 150, 200]
+  sma_slope_days: 20
+  # 2. Liquidity: 50-day average dollar volume OR 50-day average share volume
+  liq_days: 50
+  min_avg_dollar_volume: 150000000
+  min_avg_share_volume: 1000000
+  # Institutional ownership (>= 25% or rising QoQ): no point-in-time source in the project
+  # (13F holdings are not ingested, FMP ownership is not on the key). Not applied; reported as
+  # a missing criterion. Changing this needs a data source (user's call).
+  institutional_ownership: unavailable
+  # 3. Volatility contraction: ATR21 as % of close in the band, ATR10 < ATR21
+  atr_long: 21
+  atr_short: 10
+  atr_pct_min: 3.0
+  atr_pct_max: 8.0
+  vcp_tight_ratio: 0.85        # tag only: ATR10/ATR21 below this is TIGHT, below 1 CONTRACTING
+  # 4. Relative strength and range. RS score = mean of the 63- and 126-session returns;
+  # percentile is across this universe's names that day (not the whole market).
+  rs_short_days: 63
+  rs_long_days: 126
+  min_rs_percentile: 85
+  range_days: 252
+  max_below_52w_high: 0.15
+  min_above_52w_low: 0.30
+  # 5. Volume accumulation
+  updown_days: 50
+  min_updown_ratio: 1.2
+  pocket_pivot_lookback: 10    # an up day whose volume beats every down day's in the prior 10
+  pocket_pivot_window: 10      # at least one pocket pivot in the last 10 sessions
+  # 6. Fundamental growth floor (latest quarter known before the decision vs a year earlier)
+  min_eps_yoy: 0.20
+  min_rev_yoy: 0.15
+  max_fundamental_age_days: 200  # latest quarter end must be this recent, else stale (missing)
+  eps_tags: [EarningsPerShareDiluted, EarningsPerShareBasic]
+  # Shares for market cap, first tag EDGAR has per company. GOOGL, META, NWSA and HRL tag no
+  # dei count (checked 2026-11-17); the diluted weighted average stands in for them.
+  shares_tags: ["dei:EntityCommonStockSharesOutstanding", WeightedAverageNumberOfDilutedSharesOutstanding]
+  # 7. Universe and event hygiene
+  min_market_cap: 2000000000
+  min_trading_days_to_earnings: 10
+  expected_earnings_lag_days: 364  # next report = same quarter last year + 52 weeks (book v4)
+  # Tag only, for the EXTENDED_PARABOLIC_MOVE flag: (close - SMA50) / ATR21
+  extension_ref_sma: 50
+
+payload:
+  headline_lookback_days: 14
+  max_headlines: 12
+  max_chars_per_story: 300
+  release_max_age_days: 120     # latest item 2.02 press release, if filed within this window
+  release_max_chars: 2500
+  filings_lookback_days: 90
+  grades_lookback_days: 30
+  # Prospectus and shelf forms (equity or debt). 424B2 (bank structured notes) is left out.
+  offering_forms: [S-1, S-3, S-3ASR, 424B4, 424B5]
+  # 8-K items named in the filings notes (2.02 is the earnings release itself)
+  item_names:
+    "1.01": material agreement
+    "1.02": agreement terminated
+    "2.01": acquisition or disposal completed
+    "2.03": new debt obligation
+    "2.05": restructuring / exit costs
+    "2.06": material impairment
+    "3.01": delisting notice
+    "3.02": unregistered equity sale
+    "4.01": auditor change
+    "4.02": prior financials unreliable (restatement)
+    "5.02": director or officer change
+    "7.01": Reg FD disclosure
+    "8.01": other event
+
+determinator:
+  prompt_version: screener-determinator-v1
+  weights:
+    catalyst_durability: 0.35
+    fundamental_quality: 0.30
+    narrative_and_sector_alignment: 0.20
+    risk_and_headline_hygiene: 0.15
+  approve_min_score: 4.0
+  watchlist_min_score: 3.0
+  min_category_score: 3
+
+# GICS sectors, as grouped in the main config's universe list (sector name in the payload and
+# the sector relative-strength rank: median RS score of the sector's names, 1 = strongest).
+# The six interim 2024 names sit in their GICS sectors.
+sectors:
+  Information Technology: [MSFT, AAPL, NVDA, ORCL, ADBE, TXN, AKAM, FFIV, NTAP, CSCO]
+  Communication Services: [GOOGL, META, NFLX, CMCSA, VZ, EA, OMC, NWSA]
+  Consumer Discretionary: [AMZN, TSLA, HD, MCD, NKE, BBY, HAS, GPC, CCL]
+  Consumer Staples: [WMT, PG, KO, PEP, CL, CLX, HRL, CPB, COST]
+  Health Care: [LLY, JNJ, UNH, ABT, AMGN, BMY, HSIC, DVA, MTD, ABBV]
+  Financials: [JPM, BAC, WFC, GS, AXP, CB, IVZ, BEN, CINF, C]
+  Industrials: [GE, CAT, HON, UNP, LMT, DE, SNA, MAS, BA]
+  Energy: [XOM, CVX, COP, EOG, SLB, HAL, DVN, APA]
+  Materials: [SHW, APD, ECL, NEM, NUE, VMC, MOS, AVY]
+  Utilities: [NEE, DUK, SO, AEP, EXC, PNW, AES, NI]
+  Real Estate: [PLD, AMT, EQIX, SPG, PSA, FRT, KIM]

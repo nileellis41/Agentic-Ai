@@ -1,0 +1,9 @@
+{
+ "book": "M",
+ "frozen_at": "2026-12-06T21:03:08",
+ "hashes": {
+  "prereg ## 0. + ## 9. + ## 10.": "010fc20d2f4a38e66b8cea62089f799602ffc46f3a5d10d9be6e8869a02159da",
+  "config books.M": "123520e60fb2755c78083793b6285d9f91bbdc3d30cd0219a71f85361c4ce691",
+  "src/tc/portfolio/alloc.py": "6a97f83424105298f45d3669dd0e9920243a36cdeed39fc60593fbb1243086bc"
+ }
+}

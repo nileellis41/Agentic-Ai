@@ -1,0 +1,88 @@
+{
+ "run": "C_qwen_y2024_openrouter",
+ "period": "y2024",
+ "model": "qwen",
+ "model_label": "Qwen2.5 72B Instruct",
+ "clean_period": false,
+ "window": [
+  "2024-01-02",
+  "2024-12-31"
+ ],
+ "series": {
+  "C": {
+   "ann_return": 0.3552660081347363,
+   "sharpe": 1.6966150570878293,
+   "ann_vol": 0.15546730522702654,
+   "max_dd": -0.11278385861598939,
+   "turnover_per_year": 4.246610982935524,
+   "avg_gross": 0.9773182418073715,
+   "stress": {
+    "ann_return": 0.3481604092159729,
+    "sharpe": 1.661785337900395,
+    "ann_vol": 0.1555691700849551,
+    "max_dd": -0.11353627308283709,
+    "turnover_per_year": 4.246610982935524,
+    "avg_gross": 0.9773182418073715
+   }
+  },
+  "C0": {
+   "ann_return": 0.3011224706228557,
+   "sharpe": 1.490720886421594,
+   "ann_vol": 0.14893213838488603,
+   "max_dd": -0.11413711701586338,
+   "turnover_per_year": 3.895941692656467,
+   "avg_gross": 0.9412432902578127,
+   "stress": {
+    "ann_return": 0.29474628985277884,
+    "sharpe": 1.4564333086341776,
+    "ann_vol": 0.14907406655445835,
+    "max_dd": -0.11462519957371609,
+    "turnover_per_year": 3.895941692656467,
+    "avg_gross": 0.9412432902578127
+   }
+  },
+  "V1": {
+   "ann_return": 0.38383369178036886,
+   "sharpe": 1.8029173433929977,
+   "ann_vol": 0.1580963974536952,
+   "max_dd": -0.11450527642619235,
+   "turnover_per_year": 0.7860035087660204,
+   "avg_gross": 1.0,
+   "stress": {
+    "ann_return": 0.38134618375141494,
+    "sharpe": 1.7905035826388414,
+    "ann_vol": 0.158193505159813,
+    "max_dd": -0.11470306330885915,
+    "turnover_per_year": 0.7860035087660204,
+    "avg_gross": 1.0
+   }
+  }
+ },
+ "pass_base_cost": false,
+ "pass_stress": false,
+ "pass": false,
+ "return_given_up": 0.028567683645632558,
+ "beats_c0": true,
+ "sharpe_diff_p": 0.9875,
+ "placebo": {
+  "draws": 1000,
+  "sharpe_pctile": 0.241,
+  "max_dd_pctile": 0.181,
+  "sharpe_median": 1.7654873882557518,
+  "max_dd_median": -0.10888726820481642
+ },
+ "decisions": {
+  "filing:trim": 5,
+  "post_earnings:hold": 310,
+  "post_earnings:trim": 80,
+  "post_earnings:veto": 1,
+  "pre_earnings:hold": 323,
+  "pre_earnings:trim": 69,
+  "weekly:0.85": 2,
+  "weekly:1.0": 51
+ },
+ "tokens": {
+  "input": 3342638,
+  "output": 111684
+ }
+}

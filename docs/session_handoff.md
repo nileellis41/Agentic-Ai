@@ -1,8 +1,304 @@
-# Session handoff (last session: 2026-11-06)
+# Session handoff (last session: 2026-12-06, paused by the user to submit another project)
 
 Read `CLAUDE.md`, then this file, then `docs/process_map.md` as needed. The user wants building to move fast: fix small doc conflicts inline and stop only at hard gates (CLAUDE.md stop points, new dependencies, research-design decisions).
 
-## Latest: 2026-11-09 (read this first)
+## START HERE 2026-12-08: read `docs/handoff_2026-12-08_em_fx.md` (EM FX morning session, data APIs, open decisions)
+
+## RESUME HERE (paused 2026-12-06 night)
+
+- State: stock-picking v2 (enhanced index, F2) is built, frozen, run and reported
+  (`reports/portfolio/enhanced_index_report.md`), and it's on the dashboard. The B2 results summary
+  was delivered to the user. Suite: 546/547 (only the old test_config date_range failure).
+  Nothing has been committed this session.
+- Waiting on the user, in order:
+  1. Survivorship-free S&P 500 universe (IBKR, or paid FMP membership history + delisted prices).
+     Without it, any cap-weighted book on the 95 names "beats SPY".
+  2. Base for LLM version C (recommended: V1, the enhanced index).
+  3f. HPC prep fixed: freeze check failed on Linux (pydantic writes Path fields with / not \, so
+     the two config hashes differ). scripts/run_overlay.py `call` now uses check_frozen_portable
+     (config hashes recomputed in Windows form; all byte hashes unchanged). Job script hardened
+     (no version-specific vLLM flag, gpu-memory-utilization 0.92, weights fingerprint logged).
+     Bundle rebuilt. FX/EM work resumes the morning of 2026-12-08 (user).
+  3e. 2026-12-07: OVERLAY SCORED (OpenRouter). FAILED for both models, both years: Sharpe below
+     V1 (2024 V1 1.80 vs Llama 1.72 / Qwen 1.70; 2026 V1 0.46 vs 0.30 / 0.41), drawdown ~unchanged;
+     placebo 10th-47th pct; C0 VIX rule better in 2026. reports/portfolio/overlay_report.md.
+     Llama official = HPC run (pending user's HPC setup, hpc/README.md). ~$6 spent.
+  3d. 2026-12-07: EM arm started (user: FX book "like the bond portfolio", EM non-English
+     focus, countries BR MX CL CO IN TH; same data later for EM dollar and local bonds). BIS
+     policy rates + FX in data/parquet/em_macro (scripts/ingest_em_macro.py); EM ETFs in etf_bars.
+     DRAFT prereg docs/em_prereg.md, awaiting user review; no EM return computed yet.
+  3c. 2026-12-07: overlay FROZEN (reports/portfolio/frozen_C.json; Llama primary = HPC, Qwen
+     primary = OpenRouter DeepInfra fp8) and OpenRouter calls launched for both models, both
+     years. HPC: hpc/README.md + scripts/make_hpc_bundle.py (user runs it; no SSH from here).
+     Diversifier diagnostic (user asked about FX/commodities): reports/portfolio/diversifiers_report.md
+     (scripts/diversifier_study.py; ETF bars dataset etf_bars). Gold yes, trend probably (needs
+     back-adjusted futures), long USD as hedge only, commodities/FX carry no.
+  3b. 2026-12-07: overlay BUILT (later frozen, see 3c). `src/tc/portfolio/overlay.py`, `config/overlay.yaml`,
+     `scripts/run_overlay.py` (inputs | call | freeze | score | agree), prompts
+     `docs/prompts/overlay_*.md`, tests `tests/test_portfolio_overlay.py` (11), data
+     `overlay_filings` (scripts/ingest_overlay_filings.py) and `data/reference/macro_overlay`
+     (scripts/export_macro_overlay.py, run with the macro venv), HPC job `hpc/overlay_vllm.sbatch`
+     (partition TBD). Inputs built: y2024 841, y2026 795 decisions. 2023 format pilot 40/40 valid
+     for both models (Llama trims 5/37 singles, Qwen 10/37; no vetoes). Prereg section 2 lists
+     build changes. WAITING on user: (a) Llama primary = HPC (only Amazon Bedrock serves it on
+     OpenRouter: unknown quantization, no seed), (b) go-ahead for the full runs (CLAUDE.md stop
+     point), (c) HPC sinfo output. Then pin routes in config, freeze, call, score.
+  3. DONE (draft, not frozen): C pre-registration on V1 in `docs/overlay_prereg.md` (own file:
+     appending to portfolio_prereg.md changes the last section's hash; F/M checks already fail
+     for this reason, disclosed in core_books_report.md, results valid). Next: `overlay` config
+     block, prompts (dev on 2023 only), overlay code, C0 + placebo, freeze, OpenRouter run,
+     Slurm/vLLM script. Was: write the C pre-registration (risk-only actions; Llama 3.1 70B + Qwen; 2024 and 2026;
+     Sharpe and max drawdown vs base); run on OpenRouter, reproduce on the HPC (need login, GPU,
+     scheduler, vLLM status from the user).
+- Also pending: the Bloomberg pull of 2026-12-07 (book H), the user's quality/value research, and
+  the v3 fixes (iterative clip+rescale, GP/A coverage, stale 2026 fundamentals).
+
+## Newest: portfolio first, agents v2, 2026-12-06
+
+- Workspace moved to `C:\dev\NYU\VIP` (OmniBook); envs rebuilt with uv; 479/480 tests pass
+  (`test_config` date_range, pre-existing).
+- Direction (user 2026-12-06): build profitable portfolios first, then the LLM enhances them.
+  New quant Bull, Bear and Portfolio Manager agents on LangGraph; rules on/off study; equities
+  test bed with a pre-set LLM environment; HY test bed static (100% HY, 60/40 second) vs rules vs
+  rules + LLM. Design: `docs/agents_v2.md`; process map section 6.
+- NYU HPC account live; details come at the LLM phase. Bloomberg pull 2026-12-07
+  (`../TODO_2026-12-07_bloomberg_terminal.md`).
+- Done 2026-12-06: pre-registration `docs/portfolio_prereg.md` (not frozen; Bloomberg 12-07 first).
+  LangGraph 1.1.10 added (approved): `tc.control.graph.run_graph` (drop-in for run_pipeline,
+  regression test in tests/test_pipeline_e2e.py reproduces scores/audits/positions exactly),
+  `tc.control.event_graph` (gate -> Bull || Bear -> PM -> Risk -> Audit, `Rules` switches,
+  integrity rules not switchable), messages Evidence/Case/PMDecision; refuses LangSmith tracing.
+  Step 4 done 2026-12-06: quant agents `tc.agents.{cases,bull,bear,pm,books}` (evidence lists
+  and signs copied from the prereg; z-scores from the fit window only; band = median |net|),
+  high-vol gate, quant Risk Manager (bounds only), `tc.control.trace` (every node output to
+  parquet, evidence as JSON). Prereg: O-book term_slope sign clarified before any run.
+  App done 2026-12-06: Streamlit (optional extra `app`, approved; localhost:8601, usage stats
+  off) in `app/` (Home, Portfolio, Process, LLM, Data & freeze), data layer `tc.app_data`,
+  launcher `start_dashboard.bat`, DEMO traces via `scripts/app_demo_traces.py` (labelled DEMO).
+  519 pass, 1 pre-existing fail.
+  Testing 2026-12-06 (later): full suite 519/520 (same pre-existing fail); dashboard served on
+  :8601, all 5 routes 200; widget sweep (every selectbox option, multiselect empty, 29 runs) no
+  exceptions; `use_container_width=True` -> `width="stretch"` in app pages (deprecation).
+  Dark theme (user request): `.streamlit/config.toml` base dark; `app/_common.py` uses the
+  dataviz palette's dark steps for series, diverging poles and the agent graph.
+- 2026-12-06 night (user): freeze E and O now, H after Bloomberg; a profitable quant book must
+  exist before any LLM test; LLM = risk management only (cut or veto, never add or flip);
+  models Llama 3.1 70B + Qwen; OpenRouter tonight and the HPC to reproduce (HPC details pending).
+  Built the book pipeline: `config/portfolio.yaml` (values from the prereg; panel contract at
+  the top), `tc.portfolio.engine` (per-book freeze of prereg sections 0 + own section, config
+  block and agent code; fit drops outcome columns; run refuses unfrozen, changed, 2025, final
+  before the gate, rules-off before primary; rows paying out in 2025 dropped and counted),
+  `scripts/run_book.py freeze|fit|run|status`, outputs `reports/portfolio/{books,traces,trades,
+  runs}` (dashboard reads books/), Data & freeze page shows per-book status.
+  `tests/test_portfolio_engine.py` 9 pass; suite 528/529 (same pre-existing fail).
+  Book E: FMP key restricts 66 of 95 names (`scripts/ingest_surprises_ev.py` -> `ev_earnings`),
+  and an EDGAR XBRL SUE is not point-in-time at the day-0 close, so the user DROPPED both
+  surprise items (prereg amendment in section 1, dated; E = react_norm + ret_20d_pre). Goal
+  stated in prereg section 0: profitable on its own; the LLM raises Sharpe; not beating the
+  market. No panel written yet for any book; nothing frozen.
+- 2026-12-06 late (user): the portfolio is a HELD quant book, not event trades; E and O stay as
+  reported event studies; LLM decides extra rebalances (A/B use drift rebalancing, 10% one-way).
+  Built: `docs/testing_map.md` (one-page map, shown on dashboard Home), prereg sections 8 (F
+  multi-factor equity), 9 (M multi-asset risk parity), 10 (drift rebalancing), `config/alloc.yaml`,
+  `tc.portfolio.alloc` (simulator, per-book freeze, 2025 gap dropped, HY source guard),
+  `scripts/run_alloc.py`, `scripts/ingest_core_bars.py` (Alpaca adjustment=all -> `core_bars`,
+  96 symbols, no 2025), `tests/test_portfolio_alloc.py` (8). F and M FROZEN and run
+  (calibration, test, final). Both B pass the profit gate (F Sharpe 0.36 test / 0.90 2026; M 0.11 /
+  -1.06), but B's Sharpe < A's in the test. Report: `reports/portfolio/core_books_report.md`.
+  CORRECTED: the 'M 2026 not dividend-adjusted' finding was wrong (Yahoo adjusted history includes
+  2026 distributions; HYG raw 80.67 vs adj 76.77 on 2026-01-02). M 2026 is valid. Yahoo history
+  force-refreshed 2026-12-06 (macro backup cache_2026-12-06_before_yahoo_refresh.duckdb).
+  Seal slip disclosed in the report (2025 SPY/VWEHX annual returns printed in a diagnostic).
+  Next: user picks the core for C; LLM C pre-registration; then OpenRouter + HPC runs.
+- 2026-12-06 last (user): dashboard in plain names (catalog `tc.app_data.BOOKS`, VERSIONS,
+  SERIES/PERIOD labels; Portfolio page by name with descriptions; Home cards; LLM page labelled
+  as past arms, no LLM run tonight: 29,005 cached calls, all 3-16 Nov); new page "How it's
+  built" (5_How_its_built.py). New bar: quant book must beat SPY on return, Sharpe and both
+  before any LLM. Report `reports/portfolio/quant_techniques.md` (steps, why, what drove the
+  result: cash drag ~2.5 pts, costs ~0.8, defensive staples/utilities tilt ~6-7; options incl.
+  quality/value; instruction template). User will research and send stock-selection
+  instructions; do NOT build v2 until then. Do not edit prereg section 0 (F/M frozen on it).
+- 2026-12-06 night, v2 BUILT from the user's pasted design: prereg section 11 (enhanced index;
+  V1 tilt primary, V2 concentrated 40, V3 + SUE; baselines A, A2 cap-weighted 95, SPY; 2025
+  filings dropped), `config/enhanced.yaml`, `tc.portfolio.enhanced`, `scripts/run_enhanced.py`,
+  data `b2_facts` (scripts/ingest_b2_facts.py), `core_bars_raw` (ingest_core_bars --adjustment
+  raw), Ken French factors `data/reference/ff/` (scripts/fetch_ff_factors.py),
+  `tests/test_portfolio_enhanced.py` (9). Macro Yahoo force-refreshed first (user request).
+  FROZEN (frozen_F2.json) and run. Test: V1 24.0% / Sharpe 0.93 vs SPY 14.5% / 0.63 -> bar
+  passed, BUT cap-weighted 95 with no signals = 24.2% / 0.94 (V1 vs A2 IR -0.11): edge is the
+  survivor universe, not the signals. 2026: V1 10.0% vs SPY 12.5%. Report
+  `reports/portfolio/enhanced_index_report.md`. Flaws for next version: sector rescale breaks the
+  3x clip (CCL 2.7% avg), GP/A missing 28-42 names, 2026 uses 2024 fundamentals.
+  Next: survivorship-free S&P universe (IBKR / paid FMP); user picks C's base (V1 recommended);
+  LLM pre-registration.
+## Previous: Earnings event-vol arm, 2026-12-01 (post-midterm; straddle arm of the revamp)
+
+Spec pasted by the user: does an LLM predict realized > options-implied earnings move, well
+enough to trade straddles after costs, and beat baselines? User decisions 2026-12-01:
+LLM = several cheap OpenRouter models, no Claude; train 2024, test 2026 split pre/post each
+model's cutoff, 2025 sealed; universe = every config name passing the liquidity filter (11 GICS
+sectors) plus SPY (market vol + hedge); lightgbm + scikit-learn approved (scipy comes with them).
+- Alpaca (paper keys): option bars/trades from 2024-01-18, no historical quotes, OPRA feed
+  not signed (live snapshots indicative only). Prices are trade-based 15-min bars.
+- Built: `config/event_vol.yaml`, `tc.eventvol.{config,sessions,chain,panel,costs}`,
+  `tc.pricing.{black76,forward,event_variance}`, `tc.data.{alpaca_options,fred}`,
+  `scripts/ev_build_panel.py`; tests `test_pricing.py`, `test_event_vol.py`,
+  `test_event_vol_costs.py`. FRED `api_key` now excluded from cache keys.
+- Design notes: the spec's T1 (expiry between entry and event) cannot exist with entry at the
+  close before the event, so event variance = realized-diffusive (primary) or Dubinsky-Johannes
+  two-expiry (T2, T3) fallback; the spec formula is implemented and tested. BMO filings are never
+  relabelled; AMC flips only on a >=2.5% gap that is 2x the other session's.
+- Phase 1 output: `data/parquet/event_vol/events.parquet`, `reports/event_vol/data_quality.md`:
+  1,114 rows, 452 usable (238 in 2024, 214 in 2026). Close exit: legs expiring on the
+  reaction day settle at intrinsic; otherwise last print in 15:00-16:00.
+- Phase 2 (2026-12-01): `tc.eventvol.{baselines,kpis}`, `scripts/ev_baselines.py` ->
+  `reports/event_vol/baselines.md`, `baseline_fits.json` (frozen on 2024), trades parquet.
+  Rules in config `trading` / `baselines`, set before any 2026 P&L. Result: no baseline makes
+  money on 2026 after 5% costs except hist_rule (+0.9%/trade, 20 trades, noise); always-short
+  loses (-17%/trade; 2026 moves beat straddle prices, VIX higher); classifiers have AUC < 0.5
+  out of fold, i.e. the structured features carry no exceedance signal. Next: pick OpenRouter
+  models, measure cutoffs, LLM pilot (stop and report cost first).
+- Redesign (user 2026-12-02): quant/ML valuation + trade ops first; LLM only as risk manager
+  and fundamentals only as insight, both added later as an ablation once the quant process is
+  profitable. Fixes: release dedupe (amend 1 day, keep the later filing within 50 days; 97/99
+  match FMP dates), strike band from the raw price before splits, int prices cast to float.
+- Step A (`tc.eventvol.{moves,forecast}`, `scripts/ev_moves.py` -> `move_forecast.md`): LightGBM
+  mean + quantile forecaster on 3,272 stock-only events (train 2017-22, stop 2023). Ties the
+  implied move (DM p 0.7-0.8), runs ~20% low; adds info beyond implied in 2024 (t=3.0), not 2026.
+- Step B (`tc.eventvol.structures`, `scripts/ev_structures.py` -> `structures.md`, chain snapshot
+  `chain.parquet`): 7 structures valued under the calibrated forecast, 256 policies fit on 2024.
+  Null: no policy is profitable on 2024 at 5%/leg (best -1.3%/trade); frozen policy on 2026
+  -30.9%/trade, DSR 0.00; the EV score does not rank realized returns. 2026 is now spent for
+  this policy family: any new idea must be pre-registered and judged on 2024 first.
+- User 2026-12-02: next = (1) real option costs + (3) pre-earnings IV run-up (Phase A).
+  Step C run-up pre-registered BEFORE any data: `docs/event_vol_runup_prereg.md`, config
+  `runup`, `tc.eventvol.runup`, `scripts/ev_runup.py build|fit|test`,
+  `tests/test_event_vol_runup.py`. 6 policies (N 5/10/15 x hedge none/daily); 2026 scored only
+  if the fitted 2024 mean > 0 at 5%/leg; test refuses if frozen files changed.
+  Costs: Alpaca has no historical quotes even on the paid plan (OPRA = live only). Theta Data
+  free account = 1 year of EOD options with closing bid/ask (needs the Java Theta Terminal,
+  user to sign up); NYU WRDS listed OptionMetrics as not subscribed (July 2024 guide).
+- Step C result 2026-12-02 (`reports/event_vol/runup.md`): GATE FAILED, 2026 untouched. Best
+  2024 policy N=15 hedged -2.5%/trade at 5% (25 trades, DSR 0.02); default N=10 hedged -9.7%.
+  Before costs all ~0 (-1% to +0.5%, except N=15 hedged +7% from hedge P&L). Annualized IV
+  rises 51-68 pts but total implied variance falls 15-37%: the run-up is priced fairly.
+  Coverage 25-69 of 364 events (synchronous ATM bars rare 5-15 sessions out).
+
+## Newest: 8-K forecast revamp, 2026-11-30 (process map section 5)
+
+- Revamp adopted 2026-11-26 (week-6 report): forecast the 8-K before release; stock (CNN entry),
+  straddle and futures arms. User 2026-11-30 added: think like a PM, LLM-managed risk-managed
+  portfolio, corporate bonds from macro + equity pipeline, vol model for options, a futures test env.
+- User choices 2026-11-30: cutoff N sessions before the release (N not confirmed, placeholder 5 in
+  `config/forecast_8k.yaml`); actual EDGAR date as the known schedule, flagged; first target =
+  guidance direction; revamp documented in process map section 5, H1-H9 unchanged.
+- Built: `src/tc/forecast/{config,cutoff,payload}.py`, `tests/test_forecast_payload.py` (20 pass),
+  `scripts/forecast_payloads.py` -> `reports/forecast_8k/payload_checks.md`,
+  `data/parquet/forecast_payloads/payloads.parquet`. No LLM, no returns.
+- 2016-19 dry run: 1,612 events, 1,610 payloads, guard passed on all. Missing: prior release text
+  87% (EX-99.1 stored for 13 names only), gross profit 49%, headlines 14%, prices 6%, revenue 5%.
+- Next: (1) user sets N; (2) fetch EX-99.1 for all 94 names via cached `EdgarClient.press_release`
+  (also needed to grade guidance direction); (3) guidance-direction labeler (rule-based or LLM,
+  user to choose) + forecast prompt; (4) capped pilot, report cost/throughput, stop.
+- Still open: `tests/test_config.py` fails on `date_range.end` 2026-11-10 (pre-existing); screener
+  determinator E501 lint (pre-existing).
+
+## Previous: Screener arm, 2026-11-17 (paused): read `docs/screener_handoff.md` first
+
+## Previous: News arm, 2026-11-15/16 (separate arm; read this first)
+
+User's request: a separate arm modelled on an AI-research-analyst job (news sentiment,
+screening, sell-side digests, synthesized reports), to look for an edge. User chose: all three
+stages, staged (1 daily news sentiment, 2 analyst-action digest, 3 weekly screen + report); the
+96 config names; no bonds for now; a cheap OpenRouter model.
+- Own config `config/news_arm.yaml` (`tc.news.config`, strict); shared settings come from
+  the main config, and the LLM pin and prices come from a per-model YAML (`llm.model_config`).
+- Data: `tc.data.alpaca_news` (Alpaca /v1beta1/news, verified against the docs 2026-11-15; sorted
+  by UPDATED time, so windows run back to back and are deduped on id), `scripts/news_ingest.py`
+  (news + alias pass FB/GOOG/NWS, Alpaca 1Day split-adjusted bars that never request 2025, EDGAR
+  item 2.02 dates for every name; EA CIK override). 312,772 stories, 2015-12 to 2026-11.
+- Panel `tc.news.panel` + `scripts/news_checks.py` -> `reports/news_arm/data_checks.md`. Decision
+  09:00 ET; a story counts only if created AND updated before that and after the previous
+  decision time; stories tagged to more than 3 tickers are dropped as roundups; earnings days r-1..r+1
+  are excluded; returns never span the 2025 gap. User decisions 2026-11-16: primary = Benzinga only
+  (fiscal.ai appears only in 2026, 43% of that year), plus a sensitivity panel with fiscal.ai;
+  XOM/APA dropped (earnings are not filed under item 2.02).
+- Scorer `tc.news.score` (no calendar dates in the prompt; prompt version news-sentiment-v1),
+  `scripts/news_score.py` (`--pilot N | --years`, `--cost-cap` required, threads, resume),
+  eval `tc.news.evaluate` + `scripts/news_eval.py` (daily IC + sign book by period; rules in
+  config `eval`, set before any scores). Tests: `tests/test_news_arm.py`, 15 pass.
+- Pilot (300 seeded symbol-days): DeepSeek V3-0324 300/300 ok, $0.042, 2.9/s. Qwen3: 0 schema
+  failures, but OpenRouter shared capacity limits it to 18 req/min (a full run would take ~58 h).
+  The two models agree on sentiment (Spearman 0.87, same sign 85%). Full primary run = 62,862 calls.
+  User 2026-11-16: DeepSeek V3-0324, arm cap $12, calibration years first. Running
+  `news_score.py --years 2016 2017 2018 2019 --cost-cap 3.00` -> `scores_deepseek-v3-0324.jsonl`
+  (log `score_calibration_stdout.txt`). Next: `news_eval.py --tag deepseek-v3-0324`, report the
+  calibration IC; if nothing shows there, stop; otherwise 2020-24, 2026, then `--variant sensitivity --years 2026`.
+- User 2026-11-16 (later): "run a backtest past the training cutoff... $100k, active management,
+  sizing". 2026 scoring launched (`--years 2026 --tag deepseek-v3-0324_2026`, cap $1.50).
+  Portfolio rules in config `portfolio` (set before any 2026 score was read): intraday open->close,
+  SPY-hedged, size = signal / EWMA vol (vol resets after the 2025 break), 10% vol target, 10%/name,
+  gross <= 1, drawdown brake 10% -> x0.5, costs 5/1 bp. Only fitted choices: signal
+  (sentiment | sent_x_mat) x threshold (0/.25/.5), best calibration Sharpe.
+  `tc.news.portfolio`, `scripts/news_portfolio.py fit` (calibration only; writes
+  portfolio_fit.json + portfolio_frozen.txt hashes) then `test` (refuses if hashes changed; one
+  run on 2026) -> `reports/news_arm/portfolio_post_cutoff.md`. Tests: `tests/test_news_portfolio.py`.
+- 2026-11-16, calibration scoring complete (19,084/19,084, 0 failures) and 2026 scored (6,595).
+  `fit` ran: every grid cell loses after costs on 2016-19 (net Sharpe -2.3 to -4.1, t -4.5 to
+  -8.1); chosen sent_x_mat > 0.5 (Sharpe -2.26). Diagnostic (calibration only): before costs the
+  book earns ~1.3 bp/day (Sharpe ~1.2), costs are 4-6 bp/day (full book turned over daily at 5
+  bp/side). Per symbol-day vs SPY, positive minus negative news: overnight gap ~28 bp (not
+  tradable), open->close ~5 bp, next day ~1.5 bp. The model gets direction right; most of the
+  move is priced by the open. **2026 test NOT run yet**; waiting on the user: A run frozen
+  rule anyway, B (recommended) lower-turnover redesign fit on 2016-19 only (multi-day holds,
+  re-trade on score change, stronger threshold), freeze, test 2026 once, and report the old
+  frozen rule's 2026 run alongside, C = B + a 09:00 pre-market entry price (Alpaca minute bars).
+- 2026-11-16, user chose B + stop-loss / take-profit. Book v2: `config/news_book.yaml`,
+  `tc.news.book`, `scripts/news_book.py fit|test`, `tests/test_news_book.py` (10 pass). Multi-day
+  holds, same-direction signal extends, opposite reverses, per-position SPY hedge, stops/targets
+  in vol units on daily high/low (stop wins ties, gaps fill at open). 64-rule grid fit on
+  2016-19: chosen sent_x_mat > 0.65, hold 5d, NO stop, NO target (calib net Sharpe 0.74, t 1.47,
+  +14.6%; 43/64 rules positive). Frozen (`book_frozen.txt`), then 2026 run once:
+  v2 -12.7% (Sharpe -1.62, before costs -1.32, 375 trades); original intraday rule (old freeze,
+  hashes intact) -17.9% (Sharpe -4.55); long-every-news-name baseline -18.5%; SPY +9.4%.
+  Diagnostic after the test (no refit): 2026 gap spread pos-neg news +17 bp (2016-19: +28.5),
+  open->close -2.8 bp (2016-19: +5.3); strong positive news: gap +36 bp then -10 bp intraday.
+  The model still reads direction post-cutoff, the edge after the open is gone (reverses), and
+  the smaller 2026 gap spread fits some memorization in calibration. Reports:
+  `reports/news_arm/book_calibration.md`, `book_post_cutoff.md`, `portfolio_post_cutoff.md`,
+  `calibration_report.md` (+ trade CSVs).
+- 2026-11-16, user: no fixed hold, keep cash, exit on TP / SL / flat. Book v3 (designed AFTER
+  2026 v1/v2 results were seen, so its 2026 run is a seen-after check): `config/news_book_v3.yaml`,
+  `tc.news.book_v3`, `scripts/news_book_v3.py fit|test`, `tests/test_news_book_v3.py` (5 pass).
+  Max 50% invested, 5%/name; exits stop / take (k x daily vol), flat (from day N, |move| <
+  0.5 vol sqrt(days)), 20d backstop. 18-rule grid on 2016-19: stop 4σ, take 4σ, flat from day 3
+  (calib +6.4%, Sharpe 0.65, t 1.30). 2026: -10.3% (Sharpe -2.30, before costs -1.88), avg 26%
+  invested; stops 54 (-$15.8k), takes 41 (+$10.5k), flat 317 (-$5.1k).
+- 2026-11-16, user replaced option C with a pre-earnings run-up: long at the 16:00 close after
+  supportive news when earnings are a few days away; exit TP / SL / momentum. Book v4:
+  `config/news_book_v4.yaml`, `tc.news.book_v4`, `scripts/news_book_v4.py`,
+  `scripts/news_earnings_hist.py` (item 2.02 from 2014-10 -> `news_earnings_hist`, cached EDGAR),
+  `tests/test_news_book_v4.py` (4 pass). Expected earnings date = same quarter last year + 364d
+  (point in time). Calibration fit (16 rules): only 92 entries in 4 years (sent_x_mat > 0.65 and
+  2-5 days before), -0.6%, Sharpe -0.35; earnings exits 46 trades +$1.5k (70% hit), momentum
+  exits 37 trades -$2.1k (16% hit). Frozen (`book_v4_frozen.txt`) but 2026 NOT run: asked the
+  user whether to widen on calibration first (threshold 0.5, momentum exit on/off).
+- Ways to improve the LLM itself (user asked 2026-11-16; saved for later, none started).
+  Everything is fit on 2016-19 only and tested once on 2026:
+  1. Inputs: full article text, dedupe repeat stories, drop price-recap items ("shares up 2%
+     premarket"), add as-of-09:00 price context. Highest value: ask whether the news is a
+     SURPRISE vs what is already priced in, since the gap captures most of the move.
+  2. Prompting: ask for a probability / expected move instead of sentiment; reason first, then
+     the number; ensemble prompts or models. A rescore is about $3-9 per period on DeepSeek.
+  3. Model choice: compare bigger models (configs exist in `config/`); use older-cutoff
+     models so 2024 also counts as unseen (cheapest way to get more clean years).
+  4. Calibration layer: a small regression from the LLM outputs to returns, fit on 2016-19.
+  5. Fine-tuning (LoRA): needs GPUs + new deps (torch; ask first per rule 10) and worsens
+     contamination. Pretraining from scratch is not feasible at useful quality; small
+     date-cutoff research models exist ("TimeMachineGPT"-style), availability unchecked.
+  Recommended: 1 (surprise framing) + 4, together with option B.
+
+## Latest: 2026-11-09
 
 **Investigator variant built (user's request: LLM digests, asks what is missing, then calls tools).**
 - `src/tc/agents/investigator.py`, `scripts/run_investigator.py` (`--year --first --cost-cap`,
@@ -97,6 +393,107 @@ Read `CLAUDE.md`, then this file, then `docs/process_map.md` as needed. The user
   timers enabled. Late runs are safe (consensus always targets the next session; score skips
   missed opens). Test run 12:04 ET: exit 0, $0. Output: `reports/live/task.log`.
   Remove with: `Unregister-ScheduledTask -TaskPath "\TC-Live\" -TaskName * -Confirm:$false`.
+- **Live health check 2026-11-10 19:40 ET.** Unclean shutdown 11-08 21:23 (rebooted 11-09 18:54,
+  before the tasks existed); sleep 11-10 ~18:12-19:27 made Settle and Consensus start late
+  together at 19:32. Score runs 12:04/17:30 exit 0, nothing to score. **Nasdaq API now 403
+  (Akamai Access Denied)** on both calendar and historical: Settle failed all 5 scored events
+  (price_error 5; not time-sensitive), Consensus failed (0x1; no `live_consensus_2026-11-11.csv`,
+  manual rerun 19:37 also 403). Effect: Nov 11 pre-market reporters will log
+  no_prerelease_consensus. Live tally: 5 scored, 46 missed_open, 12 no_prerelease_consensus,
+  2 intraday, 1 followup; all 16 8-Ks since 11-06 past decision time, none scoreable. API credit
+  still out, so any scoreable event would fail at the LLM call.
+- **Live restart 2026-11-11 14:20 ET.** Anthropic credit back (1-token call OK). Nasdaq API
+  still 403 for the project's httpx client (consensus and settle both fail); do not work around
+  the bot block, use a permitted source. User: drop the missed Nov 5-6 events, target after-close
+  reporters. FMP calendar returns [] and FMP covers only some symbols (AMAT is premium-only).
+  Last-year 2.02 timing from cached EDGAR (Nov 7-17, 2025: OXY, CSCO, AMAT after close) suggests
+  no S&P after-close reporter on Nov 11. Wrote `config/live_consensus_2026-11-12.csv` by hand
+  from FMP `stable/earnings`: CSCO 2026-11-12 after hours, EPS est 1.33 (raw JSON in
+  `data/reference/live/`). Scored Thu 5:30/8:30 PM if the laptop is on. The 7 PM `--next-session`
+  job now skips 11-12 (file exists). Settle for the 5 scored events still needs a price source.
+- **Live agent moved to Qwen3 via OpenRouter, 2026-11-12 (user: much cheaper, lower score
+  accepted, live is practice).** `scripts/live_task.cmd` now runs `live_score.py --config
+  config/qwen3-235b-2507.yaml` with `--env-file ..\.env --env-file .env` (key in `VIP/.env`).
+  `live_score.py` requires the agent's own `api_key_env` at startup (was hard-coded
+  ANTHROPIC_API_KEY). The 5 Nov 4 scores are Claude; every record carries `model`, so live
+  analyses must split by it. Cost ~$0.0007/release vs ~$0.05 for Claude live; OpenRouter
+  balance $3.15 on Nov 12. Caveat: in 2026 Qwen made 0 tool calls and scored 41/44 positive.
+  Dry run OK (CSCO consensus row present). Deck slides 8, 12, 13 + notes updated
+  (`Agentic_AI_Presentation_story.pptx`; Nov 11 copy `_story_2026-11-11.pptx`).
+  Note: weekly report's "46 events missed" includes 30 Nov 4 opens passed at launch; the
+  credit outage cost 16 (Nov 6-10), as the deck says.
+- **Deck updated 2026-11-11 for the Nov 12 presentation** (`reports/agentic/build_deck.py`;
+  Nov 5 version kept as `Agentic_AI_Presentation_2026-11-05.pptx`, `script_2026-11-05.md`).
+  Slides 1, 6, 8, 10-13 and their notes now show full 2024 (IC by window from
+  `llm_capability_audit.md`, portfolio, day-1, live outages). Those numbers are hard-coded
+  from the reports, not from `figures_data.load()`. Build with system python (needs lxml,
+  python-pptx) and `PPTX_SKILL` set. Then restructured as a story (user's request): `STORY`
+  order, titles Finding 1 (reads the news, market first), Finding 2 (timing doesn't rescue it:
+  all 4 pre-set holds vs basket; 20-day Sharpe 1.25 vs 1.31, flagged as chosen after the fact),
+  Finding 3 (skill or memory), The Real Test: Live, What Would Settle It. Written to
+  `Agentic_AI_Presentation_story.pptx` (`DECK_OUT` env) because the main file was open in
+  PowerPoint.
+- **Trade optimization arm built 2026-11-11 (user: the last required arm, reported).**
+  `src/tc/analysis/trade_opt.py` (pure rules, `tests/test_trade_opt.py`, 13 tests),
+  `src/tc/data/alpaca.py` (SIP 1-min bars incl. extended hours, cached; tz via polars, no
+  tzdata), `scripts/run_trade_opt.py` -> `reports/trade_opt.md`, `reports/trade_opt_trades.csv`.
+  Config `trade_opt` + `alpaca`, set before results; each rule runs once vs baseline (open d0 ->
+  close d1). Rules: E1 close entry if gap agrees, E2 underreaction, E3 after-hours at EDGAR
+  acceptance + latency (1/5/10/30/60; never before the filing), E4 30 min after open, X1
+  SPY-hedged holds 0/1/5/20, X2 vol stop/target, X3 trailing, X4 fade, S1 vol/conviction size.
+  Agent confident 2024 (12): baseline Sharpe 0.30; E4 0.56; X1 day 0 0.60, day 20 0.77; E3@10
+  -0.11; basket 1.31; no t > 1.8. Measured: median 66% (amc, n 15) / 37% (bmo, n 17) of the
+  close->open move is done at EDGAR acceptance (newswire first), so E3 cannot catch the gap.
+  Quant v4 check: E1 helps in 2016-19 (t 1.73), flat in 2020-24. Next per user: rerun on
+  post-cutoff Jan-Oct 2026 (not ingested) and live; no 2016-19 agent scoring. Deck slide 10
+  now shows this arm. 287 tests pass, ruff clean.
+- **Consistency + post-cutoff + more models, 2026-11-11 evening.**
+  - Trade-opt consistency (minute bars for quant v4 2016-24, bootstrap CIs, per-period table):
+    the 2024 "winners" are noise (E4 beats baseline 7/13 periods, X1 day 0 5/13; every agent
+    CI spans 0). Robust: 64% (amc, n 183) / 58% (bmo, n 171) of the close->open move is done at
+    EDGAR acceptance.
+  - Claude scored 2023 (48/50) and 2026 (42/44). MISTAKE: runs used the default stability
+    repeats (~200 extra runs) and drained the Anthropic credit; always pass `--stability 0`.
+    **Anthropic credit is out: top up before CSCO live scoring (Thu Nov 12 evening).**
+  - 2026 ingested: `date_range.end` -> 2026-11-10 (main config). `build.py` guard: lookbacks
+    and return windows never read the sealed year (counted, null). Pre-2025 rows unchanged
+    (backup `data/backup/events_2026-11-11_before_2026_ingest.parquet`). 44 usable 2026 events
+    (all for the 13 names). **Open: `tests/test_config.py` asserts 2015-2025 per the process
+    map and now fails; user to decide (update process map + test, or another approach).**
+  - Claude gap IC 2023 +0.46*, 2024 +0.43*, 2026 +0.25 [-0.10, +0.54]: drops after the
+    cutoff, not significant. Day-1 IC 2026 +0.32*. Agent confident book 2026 Sharpe 1.31 vs
+    basket 0.97 (20 trades, CI spans 0). `reports/cross_model_ic.md`, `reports/trade_opt.md`.
+  - OpenRouter (key in `VIP/.env`; run with `--env-file ../.env --env-file .env`):
+    `OpenAICompatBackend` gained Bearer key, provider routing (one provider, one quantization,
+    no fallbacks, in the pin) and retries. `scripts/make_model_configs.py` writes
+    `config/deepseek-v3.2.yaml` (GMICloud fp8), `deepseek-v3-0324.yaml` (GMICloud fp8),
+    `qwen3-235b-2507.yaml` (Parasail fp8, has logprobs for H6). `run_agentic_arm.py --tag`
+    keeps outputs apart. Qwen 2024: never calls tools, 47/48 scores positive, gap IC -0.06.
+- **Six models, 2026-11-11 night** (`reports/cross_model_ic.md`; configs from
+  `scripts/make_model_configs.py`; always `--stability 0`). Gap IC 2023/2024/2026: Claude
+  .46*/.43*/.25, Gemini 2.5 Flash .43*/.17/.05, DeepSeek V3-0324 .30*/.11/.04, Llama 4 Scout
+  .26/.05/.02, GPT-4.1-mini .22/-.04/.06, Qwen3 .19/-.06/.12. 6/6 read 2023 better than 2024;
+  beat/miss (no LLM) did better in 2024 (.29 vs .16), so not a harder year: fits memory that
+  grows with post-event coverage (recall ladder). Deck slide 11 rewritten to this.
+  - Cheapest tiers fail the JSON protocol: GPT-4.1-nano 65-80%, Gemini Flash-Lite 35-50%
+    malformed (schema breaker); trails in `reports/failed_protocol/`. Partial runs of the first
+    picks in `reports/partial/`.
+  - DeepSeek v3.2 is host-dependent: GMICloud (retired the model mid-run) ran it with reasoning
+    (4.6k output tokens/event, gap IC +.05); AtlasCloud without (330 tokens, -.31*). Excluded
+    from findings. TODO: pin the reasoning mode explicitly in every OpenRouter config.
+  - Refused future-date requests: v3.2 (GMICloud 3, AtlasCloud 1+), Gemini Flash 3. Claude 0.
+- **Deck revamped 2026-11-12 (user's request)**: 18 slides, Claude as the subject and every arm
+  framed as one of five tests (formula / digging / trading / skill-or-memory / live).
+  Architecture + LLM merged; sentiment slide removed; new: how it thinks (CSCO 2024-02-15
+  transcript), right-and-wrong examples, quant arm (v1-v4+), audit, investigator, trading
+  windows, model metrics (hit rates, confidence, up-call share computed from run logs + event
+  table). CVX example now uses the full-run score (-0.45), not the pilot's (-0.55). "Share done
+  at EDGAR acceptance" now 57-62% on 392 events (current trade_opt.md). Pre-revamp copies:
+  `*_2026-11-12_before_revamp.*` in `reports/agentic/`.
+  Then consolidated to 14 slides (`Agentic_AI_Presentation_story_v2.pptx`, written under a new
+  name because the main file was open): job merged into "how it thinks"; quant arm + audit =
+  Test 1; windows + trade rules = Test 3; model metrics + six-model IC = Test 4. Slide 3 notes
+  explain temperature 0 and the point-in-time check. Script ~2,100 words (~15 min).
 - Q&A from earnings calls: agreed as the next data source, as an optional tool in its own
   variant. Blocked on a source (FMP transcripts 402); ask NYU about WRDS Capital IQ transcripts
   and I/B/E/S forward estimates. Needs per-event call-time check vs decision_ts.

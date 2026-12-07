@@ -160,3 +160,15 @@ def test_calibration_window_must_be_set(cfg: Config) -> None:
     unset = cfg.model_copy(update={"calibration_window": None})
     with pytest.raises(ValueError, match="calibration_window"):
         in_window(pl.DataFrame({"decision_ts": [datetime(2019, 1, 1)]}), unset)
+
+
+def test_prior_closes_stop_at_the_sealed_year() -> None:
+    from datetime import date
+
+    from tc.events.build import Bar, TradingCalendar, prior_closes
+
+    days = [date(2025, 12, 30), date(2025, 12, 31), date(2026, 1, 2), date(2026, 1, 5)]
+    cal = TradingCalendar(days)
+    bars = {d: Bar(1.0, float(k + 1)) for k, d in enumerate(days)}
+    assert prior_closes(3, cal, bars, 3) == [1.0, 2.0, 3.0]
+    assert prior_closes(3, cal, bars, 3, sealed_year=2025) == [3.0]
