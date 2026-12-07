@@ -1,9 +1,10 @@
 """IC scoring for the text_features LLM node (LLM role v2). Written, not run.
 
 `feature_table` turns the node's results into one row per (date, ticker) with one column per
-feature field. `score_ic` correlates each numeric feature with the forward return over
-llm_roles.text_features.horizon_days, per cross-section (llm_roles.text_features.ic_grouping),
-with the method in llm_roles.text_features.ic_method, and reports the mean IC and its t-stat.
+feature field. `score_ic` correlates each numeric or true/false (as 1/0) feature with the
+forward return over llm_roles.text_features.horizon_days, per cross-section
+(llm_roles.text_features.ic_grouping), with the method in llm_roles.text_features.ic_method, and
+reports the mean IC and its t-stat.
 Forward returns are the caller's (column fwd_ret_<h>d, realized after the decision date). A row in
 the sealed year raises.
 """
@@ -59,7 +60,9 @@ def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
     group = pl.col("date").dt.truncate("1mo") if grouping == "month" else pl.col("date")
     df = df.with_columns(group.alias("_g"))
     feats = [c for c, t in features.schema.items()
-             if c not in ("date", "ticker") and t.is_numeric()]
+             if c not in ("date", "ticker") and (t.is_numeric() or t == pl.Boolean)]
+    df = df.with_columns([pl.col(c).cast(pl.Int8) for c in feats
+                          if features.schema[c] == pl.Boolean])  # true/false fields as 1/0
     out = []
     for f in feats:
         ics = []

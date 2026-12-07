@@ -11,6 +11,7 @@ import polars as pl
 import pytest
 import yaml
 
+import decisions
 from tc.agents.books import columns
 from tc.portfolio import engine as eng
 
@@ -139,26 +140,43 @@ def test_changed_inputs_refuse(tmp_path: Path) -> None:
         eng.run(ctx, "O", "fit")
 
 
-def test_config_change_refuses(tmp_path: Path) -> None:
+def test_config_change_refuses(tmp_path: Path, register) -> None:  # noqa: ANN001
     ctx = _ctx(tmp_path)
     _vix(ctx)
     _panel_o(ctx, edge=0.3)
     eng.freeze(ctx, "O")
-
-    def cheaper(raw: dict) -> None:
-        raw["books"]["O"]["pm"]["premium_at_risk"] = 0.02
-
-    ctx2 = _ctx(tmp_path, cheaper)
+    register.set({"pm.options.premium_at_risk": 0.02})  # a register change after the freeze
+    ctx2 = _ctx(tmp_path)
     with pytest.raises(eng.FrozenError, match="config books.O"):
         eng.fit(ctx2, "O")
 
 
-def test_sealed_year_window_refused(tmp_path: Path) -> None:
-    def leak(raw: dict) -> None:
-        raw["books"]["E"]["windows"]["test"] = ["2020-01-01", "2025-06-30"]
-
+def test_sealed_year_window_refused(tmp_path: Path, register) -> None:  # noqa: ANN001
+    register.set({"book_builder.E.windows": {"fit": ["2017-01-01", "2019-12-31"],
+                                             "test": ["2020-01-01", "2025-06-30"]}})
     with pytest.raises(ValueError, match="sealed"):
-        _ctx(tmp_path, leak)
+        _ctx(tmp_path)
+
+
+def test_tunable_left_in_yaml_is_refused(tmp_path: Path) -> None:
+    def stale(raw: dict) -> None:
+        raw["books"]["E"]["cost_bp"] = 12
+
+    with pytest.raises(eng.RegisterFieldInYamlError, match="cost_bp"):
+        _ctx(tmp_path, stale)
+
+
+def test_costs_from_evaluation_except_options(tmp_path: Path) -> None:
+    books = _ctx(tmp_path).cfg.books
+    assert (books["E"].cost_bp, books["E"].stress_cost_bp) == (10, 20)
+    assert (books["H"].cost_bp, books["H"].stress_cost_bp) == (10, 20)
+    assert (books["O"].cost_bp, books["O"].stress_cost_bp) == (0.0, 0.0)
+
+
+def test_book_builder_refuses_while_values_need_signoff(tmp_path: Path, register) -> None:  # noqa: ANN001
+    register.make_pending("book_builder.E.windows")
+    with pytest.raises(decisions.DecisionPending):
+        _ctx(tmp_path)
 
 
 def test_rules_off_needs_primary_first(tmp_path: Path) -> None:
@@ -216,7 +234,7 @@ def test_hy_weights_limits_and_costs(tmp_path: Path) -> None:
     prev = [1.0, *w[:-1]]
     assert all(abs(a - b) <= 0.5 + 1e-12 for a, b in zip(w, prev, strict=True))  # max change
     exp = [
-        wi * h + (1 - wi) * s_ - 5e-4 * abs(wi - pv)
+        wi * h + (1 - wi) * s_ - 10e-4 * abs(wi - pv)  # evaluation.costs_bp = 10
         for wi, h, s_, pv in zip(w, t["ret_hy_fwd"], t["ret_tsy_fwd"], prev, strict=True)
     ]
     assert np.allclose(t["contrib"].to_numpy(), exp)
@@ -244,5 +262,5 @@ def test_equity_short_sign_and_gross_cap(tmp_path: Path) -> None:
     )
     out = eng.trade_pnl(bc, dec, rows, stress=False).sort("event_id")
     assert out["size"].to_list() == pytest.approx([0.5, 0.5, 0.0])  # gross 1.2 -> 1.0
-    assert out["unit"].to_list()[:2] == pytest.approx([0.02 - 0.0012, -0.03 - 0.0012])
+    assert out["unit"].to_list()[:2] == pytest.approx([0.02 - 0.0010, -0.03 - 0.0010])  # 10 bp
     assert out["contrib"].to_list()[2] == 0.0

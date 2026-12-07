@@ -1,4 +1,5 @@
-﻿"""LLM Risk Manager inside the agents v2 graph (docs/agents_v2.md section 8)."""
+﻿"""LEGACY LLM Risk Manager (docs/agents_v2.md section 8; retired 2026-12-07). Kept so the
+retired node's behaviour can still be checked; it is refused in the graph."""
 
 from __future__ import annotations
 
@@ -10,8 +11,9 @@ import polars as pl
 import pytest
 
 import decisions
-from tc.agents.llm_risk import (
+from tc.agents.legacy.llm_risk import (
     NO_VALID_ANSWER,
+    LegacyNodeError,
     RiskConfigError,
     Template,
     check_levels,
@@ -138,11 +140,11 @@ def test_levels_must_be_set_by_user() -> None:
 
 def test_register_refuses_until_user_sets_rules() -> None:
     missing = unset_decisions()
-    assert "llm_risk.keep_fractions" in missing and "graph.gate.thresholds" in missing
+    assert "graph.gate.thresholds" in missing and "risk.cut_fractions" not in missing
     assert "risk.freed_weight_destination" not in missing  # approved by Nile 2026-12-07
     with pytest.raises(decisions.DecisionPending):
         require_ready()
-    with pytest.raises(decisions.DecisionPending):
+    with pytest.raises(LegacyNodeError):  # the LLM may not set size (approved 2026-12-07)
         make_llm_risk_from_register(FakeBackend(_reply(1.0)), _template(), _ctx,
                                     asof_col="asof", record=lambda r: None)
 

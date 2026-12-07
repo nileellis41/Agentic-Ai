@@ -1,13 +1,15 @@
-# Quant books of docs/portfolio_prereg.md (agents v2). Every value is copied from the
-# pre-registration; change one only through a new, dated pre-registration.
+# Quant books of docs/portfolio_prereg.md (agents v2): paths and each book's data contract only.
+# Every tunable value (windows, gates, PM parameters, caps, final gates, pass tests, variants,
+# costs) lives in config/decisions.yaml under book_builder.<B>, pm.<book> and evaluation.costs_bp
+# (moved 2026-12-07); tc.portfolio.engine refuses one left here.
 # Each book is frozen separately (scripts/run_book.py freeze --book X): the freeze hashes this
-# book's block, prereg sections 0 + the book's own section, and the agent code. Book H freezes
-# after the Bloomberg pull; E and O do not depend on it.
+# book's resolved config (register values included), prereg sections 0 + the book's own section,
+# and the agent code. Book H freezes after the Bloomberg pull; E and O do not depend on it.
 #
 # Input contract (the "data inputs", written by each book's data step, any source):
 #   data/parquet/portfolio/panel_<B>.parquet  one row per event (E, O) or week (H):
 #     event_id, decision_ts (datetime, PIT), exit_date (date the P&L lands),
-#     every evidence column of tc.agents.books.SPECS, the gate columns, and the outcome columns
+#     every evidence column of tc.agents.books.specs, the gate columns, and the outcome columns
 #     named below (realized AFTER decision_ts; read only when scoring).
 #   data/parquet/portfolio/bench_<B>.parquet  optional: date, series, ret (benchmarks)
 #   data/parquet/portfolio/vix_daily.parquet  date, vix (VIX close; for the gate threshold)
@@ -21,59 +23,20 @@ books:
     book: equity
     prereg_section: "## 1."
     periods_per_year: 252
-    windows:
-      fit: [2017-01-01, 2019-12-31]
-      test: [2020-01-01, 2024-12-31]
-      final: [2026-01-01, 2026-12-31]
-    vix_gate_window: [2016-01-01, 2019-12-31]   # VIX daily median, condition 1
-    ratio_gate: false                           # condition 2 needs options data (2024+)
-    band_on_gated: false                        # band = median |net| over fit-window events
-    pm: {daily_risk: 0.005, vol_col: rv_20, name_cap: 0.10}
-    gross_cap: 1.0
     outcome: {long: ret_trade, short: ret_trade}  # day-0 close -> day-1 close, minus SPY (beta 1)
     sign_short: true                              # short P&L = -ret_trade
-    cost_bp: 12          # 10 bp round trip stock + 2 bp SPY leg
-    stress_cost_bp: 22   # 20 bp stock + 2 bp SPY
-    final_gate: {period: test, min_mean: 0.0, min_t: 2.0, stress_min_mean: 0.0, min_trades: 1}
-    variants: [primary, ungated]                  # prereg section 5: E 2 variants
 
   O:
     book: options
     prereg_section: "## 2."
     periods_per_year: 252
-    windows:
-      fit: [2024-01-01, 2024-12-31]
-      final: [2026-01-01, 2026-12-31]
-    vix_gate_window: [2016-01-01, 2019-12-31]   # same VIX number as book E
-    ratio_gate: true                            # implied/hist >= its 2024 median
-    band_on_gated: true                         # band = median |net| on 2024 gated events
-    pm: {premium_at_risk: 0.01}
-    gross_cap: null
     outcome: {long: ret_long, short: ret_short}   # return per unit premium-at-risk, after 5%/leg
     sign_short: false
     stress_outcome: {long: ret_long_stress, short: ret_short_stress}   # 10%/leg
-    cost_bp: 0           # option costs are inside the outcome columns
-    stress_cost_bp: 0
-    final_gate: {period: fit, min_mean: 0.0, min_t: null, stress_min_mean: null, min_trades: 25}
-    variants: [primary]
 
   H:
     book: hy
     prereg_section: "## 3."
     periods_per_year: 52
-    windows:
-      fit: [1998-01-01, 2019-12-31]
-      test: [2020-01-01, 2024-12-31]
-      final: [2026-01-01, 2026-12-31]
-    vix_gate_window: null                       # no gate in book H
-    ratio_gate: false
-    band_on_gated: false
-    pm: {max_change: 0.5}
-    gross_cap: null
     outcome: {hy: ret_hy_fwd, safe: ret_tsy_fwd}  # next-day-close fills, to the next decision
     sign_short: false
-    cost_bp: 5           # per unit of turnover
-    stress_cost_bp: 20
-    final_gate: null     # 2026 scored once after the test; pass test is reported, not a gate
-    pass_test: {benchmark: A1, block_weeks: 13, p_max: 0.10, n_boot: 5000, seed: 20261206}
-    variants: [primary]

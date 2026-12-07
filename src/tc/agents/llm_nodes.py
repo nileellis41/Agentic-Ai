@@ -5,8 +5,9 @@ sets size, weight, timing or direction: a pure action function maps its answer t
 only through the decision register (config/decisions.yaml).
 
     text_features     10-K/10-Q change vs the prior-year filing (+ call transcript) -> fields
-    alert_explainer   only after the register's gate signal fired; text only -> one enum value
-    event_classifier  only on 8-Ks with the register's filing items -> one enum value
+    alert_explainer   only after the graph's gate signal (graph.gate.signal) fired -> one enum value
+    event_classifier  only on 8-Ks with the register's items, or 10-K/10-Qs with going-concern
+                      language (phrase match) -> one enum value
 
 Each node has a fixed input builder, a fixed prompt template (docs/prompts/llm_*.md), a pydantic
 output schema with an evidence field, a validator that checks every quote appears in the input,
@@ -23,14 +24,14 @@ import difflib
 import json
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, create_model
 
 import decisions
-from tc.agents.llm_risk import Template
 from tc.llm.backend import Backend, prompt_hash
 
 PROMPTS = Path(__file__).resolve().parents[3] / "docs" / "prompts"
@@ -41,11 +42,12 @@ POSITIONS = ("pre_cases", "pre_risk")
 DOCS_KEY = "docs"              # tuple[Doc, ...]: point-in-time text supplied by the data layer
 TICKER_KEY = "ticker"
 SIGNALS_KEY = "signals_fired"  # names of the alert signals that fired for this decision
-FILING_KEY = "filing"          # the 8-K Doc behind an event_classifier pass
+FILING_KEY = "filing"          # the 8-K or 10-K/10-Q Doc behind an event_classifier pass
 
 _FENCE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _ITEM = re.compile(r"^\d+\.\d{2}$")
+GOING_CONCERN = "going-concern language"  # filing_items entry: phrase match in 10-K/10-Q text
 _TOKEN_SPLIT = re.compile(r"[^a-z]+")
 
 # Field-name tokens that mean market data. A single-name prompt field with any of them is refused.
@@ -53,6 +55,9 @@ MARKET_TOKENS = frozenset({
     "price", "prices", "close", "ret", "rets", "return", "returns", "vol", "vols", "volatility",
     "vix", "iv", "implied", "drawdown", "rv",
 })
+
+USER_MARK = "=== USER ==="
+_FIELD = re.compile(r"<<(\w+)>>")
 
 Recorder = Callable[[dict[str, Any]], None]
 NodeFn = Callable[[dict[str, Any]], dict[str, Any]]
@@ -68,6 +73,25 @@ class SealedYearError(RuntimeError):
 
 class ActionMapError(KeyError):
     """The register's action map has no entry for this answer."""
+
+
+@dataclass(frozen=True)
+class Template:
+    system: str
+    user: str
+
+    @classmethod
+    def load(cls, path: Path) -> Template:
+        sys_, user = path.read_text(encoding="utf-8").split(USER_MARK)
+        return cls(sys_.strip(), user.strip())
+
+    def render(self, fields: dict[str, str]) -> list[dict[str, str]]:
+        want = set(_FIELD.findall(self.user)) | set(_FIELD.findall(self.system))
+        if want != set(fields):
+            raise ValueError(f"prompt fields differ from the template: {want ^ set(fields)}")
+        sub = lambda s: _FIELD.sub(lambda m: fields[m.group(1)], s)  # noqa: E731  one pass
+        return [{"role": "system", "content": sub(self.system)},
+                {"role": "user", "content": sub(self.user)}]
 
 
 # --- inputs -----------------------------------------------------------------------------------
@@ -159,24 +183,24 @@ FEATURE_DOCS = {
 def text_features_input(
     docs: Sequence[Doc], ticker: str, asof: datetime, *, documents: str, change_method: str,
     max_chars: int, sealed: int,
-) -> NodeInput | None:
+) -> tuple[NodeInput | None, str | None]:
     """The latest 10-K/10-Q released before `asof`, shown as its change against the same form
     one fiscal year earlier, plus the transcript of the same fiscal period when there is one.
-    None when the change cannot be shown (no filing, or no prior-year filing)."""
+    Returns (input, None) or (None, skip reason): no filing, or no prior-year filing."""
     if documents not in FEATURE_DOCS:
         raise ValueError(f"llm_roles.text_features.documents: unknown value {documents!r}")
     want_filing, want_transcript = FEATURE_DOCS[documents]
     seen = point_in_time(docs, ticker, asof, sealed)
     filings = [d for d in seen if d.kind in ("10-K", "10-Q")]
     if not filings:
-        return None
+        return None, "no_filing"
     cur = filings[-1]
     sections: list[tuple[str, str]] = []
     if want_filing:
         prior = [d for d in filings if d.kind == cur.kind and d.fiscal_quarter == cur.fiscal_quarter
                  and cur.fiscal_year is not None and d.fiscal_year == cur.fiscal_year - 1]
         if not prior:
-            return None
+            return None, "missing_prior_year_filing"
         p = prior[-1]
         label = f"{cur.kind} FY{cur.fiscal_year} Q{cur.fiscal_quarter} vs FY{p.fiscal_year}"
         method = _choice(change_method)
@@ -196,8 +220,8 @@ def text_features_input(
             sections.append((f"Call transcript FY{cur.fiscal_year} Q{cur.fiscal_quarter}",
                              _clip(tr[-1].text, max_chars)))
     if not sections:
-        return None
-    return NodeInput(ticker=ticker, asof=asof, sections=tuple(sections))
+        return None, "no_transcript"
+    return NodeInput(ticker=ticker, asof=asof, sections=tuple(sections)), None
 
 
 ALERT_DOCS = {"8-K and news": ("8-K", "news"), "8-K only": ("8-K",), "news only": ("news",)}
@@ -221,29 +245,59 @@ def alert_input(
         for d in sel))
 
 
-def filing_items(value: Any) -> frozenset[str]:  # noqa: ANN401
-    """The register's filing items, as a list or a comma-separated string of 8-K item codes."""
+def filing_items(value: Any) -> tuple[frozenset[str], bool]:  # noqa: ANN401
+    """(8-K item codes, going-concern trigger on) from the register's filing items: a list, or a
+    comma-separated string, of item codes and optionally 'going-concern language'."""
     raw = value.split(",") if isinstance(value, str) else list(value)
-    items = frozenset(str(x).strip() for x in raw if str(x).strip())
+    entries = [str(x).strip() for x in raw if str(x).strip()]
+    gc = GOING_CONCERN in entries
+    items = frozenset(e for e in entries if e != GOING_CONCERN)
     other = sorted(i for i in items if not _ITEM.match(i))
     if other:
-        raise ValueError(f"llm_roles.event_classifier.filing_items: not 8-K item codes {other}; "
-                         "text triggers need their own input builder")
-    return items
+        raise ValueError(f"llm_roles.event_classifier.filing_items: not 8-K item codes {other}")
+    return items, gc
+
+
+EXCERPTS = ("paragraphs containing a phrase",
+            "the filing from the start, clipped at max_input_chars")
+
+
+def phrase_paragraphs(text: str, phrases: Sequence[str]) -> list[str]:
+    """Paragraphs (blank-line separated) containing any phrase, case-insensitive, in order."""
+    low = [p.lower() for p in phrases]
+    return [para.strip() for para in re.split(r"\n\s*\n", text)
+            if any(p in para.lower() for p in low)]
 
 
 def classifier_input(
-    filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str], max_chars: int,
+    filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str],
+    going_concern: bool, phrases: Sequence[str], excerpt: str | None, max_chars: int,
     sealed: int,
 ) -> NodeInput | None:
-    """The event's 8-K, only when it carries one of the register's items and was public."""
-    if filing is None or filing.kind != "8-K" or not items & set(filing.items):
+    """The event's filing, if public before `asof` and either an 8-K carrying one of the items,
+    or (going-concern trigger on) a 10-K/10-Q whose text contains one of the phrases."""
+    if filing is None or not point_in_time([filing], ticker, asof, sealed):
         return None
-    if not point_in_time([filing], ticker, asof, sealed):
-        return None
-    return NodeInput(ticker=ticker, asof=asof,
-                     sections=((f"8-K items {', '.join(filing.items)}",
-                                _clip(filing.text, max_chars)),))
+    if filing.kind == "8-K":
+        if not items & set(filing.items):
+            return None
+        return NodeInput(ticker=ticker, asof=asof,
+                         sections=((f"8-K items {', '.join(filing.items)}",
+                                    _clip(filing.text, max_chars)),))
+    if filing.kind in ("10-K", "10-Q") and going_concern:
+        paras = phrase_paragraphs(filing.text, phrases)
+        if not paras:
+            return None
+        if excerpt == EXCERPTS[0]:
+            body = "\n\n".join(paras)
+        elif excerpt == EXCERPTS[1]:
+            body = filing.text
+        else:
+            raise ValueError(f"llm_roles.event_classifier.going_concern_excerpt: {excerpt!r}")
+        return NodeInput(ticker=ticker, asof=asof, sections=(
+            (f"{filing.kind} FY{filing.fiscal_year} Q{filing.fiscal_quarter}: going-concern "
+             "language", _clip(body, max_chars)),))
+    return None
 
 
 # --- schemas and validation ---------------------------------------------------------------------
@@ -257,22 +311,23 @@ class Answer(BaseModel):
     evidence: list[str] = Field(min_length=1)
 
 
-def enum_values(value: Any) -> tuple[str, ...]:  # noqa: ANN401
-    """An answer set from the register: a list, or one string 'a | b | c'."""
+def enum_values(value: Any) -> tuple[str | int, ...]:  # noqa: ANN401
+    """An answer set from the register: a list (strings or integers), or one string 'a | b'."""
     raw = value.split("|") if isinstance(value, str) else list(value)
-    out = tuple(str(x).strip() for x in raw if str(x).strip())
+    out = tuple(x if isinstance(x, int) and not isinstance(x, bool) else str(x).strip()
+                for x in raw if str(x).strip())
     if not out or len(set(out)) != len(out):
         raise ValueError(f"answer set must be non-empty and unique: {value!r}")
     return out
 
 
-def enum_schema(name: str, values: tuple[str, ...]) -> type[Answer]:
+def enum_schema(name: str, values: tuple[str | int, ...]) -> type[Answer]:
     return create_model(name, __base__=Answer, answer=(Literal[values], ...))
 
 
 def features_schema(fields: dict[str, dict[str, Any]]) -> type[Answer]:
-    """Output fields from llm_roles.text_features.fields: name -> {type: number, min, max} or
-    {type: enum, values: [...]}."""
+    """Output fields from llm_roles.text_features.fields: name -> {type: number, min, max},
+    {type: enum, values: [...]} (strings or integers) or {type: bool}."""
     if not isinstance(fields, dict) or not fields:
         raise ValueError("llm_roles.text_features.fields must map field names to specs")
     spec: dict[str, Any] = {}
@@ -283,8 +338,11 @@ def features_schema(fields: dict[str, dict[str, Any]]) -> type[Answer]:
             spec[name] = (float, Field(ge=f.get("min"), le=f.get("max")))
         elif f.get("type") == "enum":
             spec[name] = (Literal[enum_values(f["values"])], ...)
+        elif f.get("type") == "bool":
+            spec[name] = (StrictBool, ...)
         else:
-            raise ValueError(f"field {name}: type must be number or enum, got {f.get('type')!r}")
+            raise ValueError(f"field {name}: type must be number, enum or bool, "
+                             f"got {f.get('type')!r}")
     return create_model("TextFeatures", __base__=Answer, **spec)
 
 
@@ -294,8 +352,11 @@ def field_spec_text(fields: dict[str, dict[str, Any]]) -> str:
         if f["type"] == "number":
             lines.append(f"- {name}: a number from {f.get('min')} to {f.get('max')}"
                          + (f". {f['description']}" if f.get("description") else ""))
+        elif f["type"] == "bool":
+            lines.append(f"- {name}: true or false"
+                         + (f". {f['description']}" if f.get("description") else ""))
         else:
-            lines.append(f"- {name}: one of {', '.join(enum_values(f['values']))}"
+            lines.append(f"- {name}: one of {', '.join(str(v) for v in enum_values(f['values']))}"
                          + (f". {f['description']}" if f.get("description") else ""))
     return "\n".join(lines)
 
@@ -411,6 +472,9 @@ def build_text_features(backend: Backend, *, asof_col: str, record: Recorder) ->
     change_method = decisions.get("llm_roles.text_features.change_method")
     max_chars = int(decisions.get("llm_roles.text_features.max_input_chars"))
     decisions.get("llm_roles.text_features.action_map")
+    if decisions.get("llm_roles.text_features.skip_without_prior_year") is not True:
+        raise NotImplementedError("only the approved skip rule is built: no prior-year filing "
+                                  "means skip and count as missing")
     sealed = _sealed()
     schema = features_schema(fields)
     template = Template.load(PROMPTS / "llm_text_features.md")
@@ -420,11 +484,11 @@ def build_text_features(backend: Backend, *, asof_col: str, record: Recorder) ->
 
     def node(event: dict[str, Any]) -> dict[str, Any]:
         ticker, asof = event[TICKER_KEY], event[asof_col]
-        inp = text_features_input(event.get(DOCS_KEY, ()), ticker, asof, documents=documents,
-                                  change_method=change_method, max_chars=max_chars,
-                                  sealed=sealed)
+        inp, why = text_features_input(event.get(DOCS_KEY, ()), ticker, asof,
+                                       documents=documents, change_method=change_method,
+                                       max_chars=max_chars, sealed=sealed)
         if inp is None:
-            return _skip("text_features", ticker, asof, "no_filing_change", record)
+            return _skip("text_features", ticker, asof, why, record)  # counted as missing
         return _call("text_features", backend, template, inp, extra, schema,
                      text_features_action, record)
 
@@ -432,10 +496,11 @@ def build_text_features(backend: Backend, *, asof_col: str, record: Recorder) ->
 
 
 def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder) -> NodeFn | None:
-    """Runs only when the register's gate signal is among the event's fired signals."""
+    """Runs only when the graph's gate signal (graph.gate.signal: one gate, Nile 2026-12-07) is
+    among the event's fired signals."""
     if not _enabled("alert_explainer"):
         return None
-    gate_signal = decisions.get("llm_roles.alert_explainer.gate_signal")
+    gate_signal = decisions.get("graph.gate.signal")
     values = enum_values(decisions.get("llm_roles.alert_explainer.answer_enum"))
     documents = decisions.get("llm_roles.alert_explainer.documents")
     lookback = int(decisions.get("llm_roles.alert_explainer.lookback_days"))
@@ -444,7 +509,7 @@ def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder) 
     sealed = _sealed()
     schema = enum_schema("AlertAnswer", values)
     template = Template.load(PROMPTS / "llm_alert_explainer.md")
-    extra = {"answer_enum": ", ".join(values)}
+    extra = {"answer_enum": ", ".join(str(v) for v in values)}
 
     def node(event: dict[str, Any]) -> dict[str, Any]:
         ticker, asof = event[TICKER_KEY], event[asof_col]
@@ -461,10 +526,18 @@ def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder) 
 
 
 def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder) -> NodeFn | None:
-    """Runs only on an 8-K carrying one of the register's filing items."""
+    """Runs only on an 8-K carrying one of the register's items, or on a 10-K/10-Q with
+    going-concern language when the register lists it."""
     if not _enabled("event_classifier"):
         return None
-    items = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
+    items, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
+    phrases: list[str] = []
+    excerpt = None
+    if going_concern:
+        phrases = list(decisions.get("llm_roles.event_classifier.going_concern_phrases"))
+        excerpt = decisions.get("llm_roles.event_classifier.going_concern_excerpt")
+        if not phrases:
+            raise ValueError("llm_roles.event_classifier.going_concern_phrases is empty")
     values = enum_values(decisions.get("llm_roles.event_classifier.answer_enum"))
     max_chars = int(decisions.get("llm_roles.event_classifier.max_input_chars"))
     decisions.get("llm_roles.event_classifier.action_map")
@@ -475,11 +548,13 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
     def node(event: dict[str, Any]) -> dict[str, Any]:
         ticker, asof = event[TICKER_KEY], event[asof_col]
         filing = event.get(FILING_KEY)
-        inp = classifier_input(filing, ticker, asof, items=items, max_chars=max_chars,
+        inp = classifier_input(filing, ticker, asof, items=items, going_concern=going_concern,
+                               phrases=phrases, excerpt=excerpt, max_chars=max_chars,
                                sealed=sealed)
         if inp is None:
             return _skip("event_classifier", ticker, asof, "no_listed_item", record)
-        extra = {"answer_enum": ", ".join(values), "items": ", ".join(filing.items)}
+        shown = ", ".join(filing.items) if filing.kind == "8-K" else GOING_CONCERN
+        extra = {"answer_enum": ", ".join(str(v) for v in values), "items": shown}
         return _call("event_classifier", backend, template, inp, extra, schema,
                      classifier_action, record)
 

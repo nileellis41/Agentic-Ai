@@ -1,8 +1,9 @@
+# LEGACY: the section 8 LLM Risk Manager, retired 2026-12-07 (tc.agents.legacy.llm_risk).
 # LLM Risk Manager inside the agents v2 graph (docs/agents_v2.md section 8; user 2026-12-07).
 # gate -> Bull || Bear -> PM -> Risk Manager (LLM-assisted) -> Auditor.
 #
 # Every decision value moved to the decision register, config/decisions.yaml, on 2026-12-07:
-#   risk_manager.keep_fractions -> llm_risk.keep_fractions       gate.rule -> graph.gate.signal
+#   risk_manager.keep_fractions -> risk.cut_fractions            gate.rule -> graph.gate.signal
 #   gate.thresholds -> graph.gate.thresholds                     book.name -> base_book.book
 #   book.bull_evidence / bear_evidence / pm_rule -> base_book.*  book.freed_weight_to -> risk.freed_weight_destination
 #   auditor.role_for_llm_cuts -> auditor.role_for_llm_cuts       macro_inputs.* -> llm_risk.macro_inputs.*

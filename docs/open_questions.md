@@ -104,3 +104,18 @@ Needed by the LLM role v2 nodes: `graph.llm_node_position`,
 12. **HPC v1 job.** `hpc/overlay_vllm.sbatch` calls `run_overlay.py call` without
     `--legacy-v1`, so it now runs v1 without the weekly and earnings decisions. Add the flag to
     reproduce full v1?
+
+## 2026-12-07 decisions (Nile) applied
+
+Answered: questions 1 (book builder in the register; costs from evaluation.costs_bp, book O
+keeps its outcome-column costs), 3 (merged into risk.cut_fractions, values are shares KEPT),
+4 (old LLM Risk Manager retired to legacy), 5 (one gate: graph.gate.signal), 7 (fields set;
+bool and integer-enum types added to the format), 11 (skip rule approved). Prompts (10) are
+Nile's to review; not changed.
+
+New keys: `book_builder.{E,O,H}.*` (confirm, from config/portfolio.yaml; `costs` approved),
+`book_builder.vix_gate_min_days` (confirm, 250, from tc.portfolio.engine),
+`evaluation.costs_bp_stress` (approved), `evaluation.text_features_pass_rule` (pending),
+`llm_roles.text_features.skip_without_prior_year` (approved),
+`llm_roles.event_classifier.going_concern_phrases`, `.going_concern_excerpt` (pending).
+Removed: `llm_risk.keep_fractions` (merged), `llm_roles.alert_explainer.gate_signal` (one gate).

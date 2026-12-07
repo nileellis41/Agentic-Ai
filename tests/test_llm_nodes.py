@@ -15,6 +15,7 @@ from tc.agents.llm_nodes import (
     Doc,
     MarketDataInPromptError,
     SealedYearError,
+    Template,
     alert_action,
     build_alert_explainer,
     build_event_classifier,
@@ -30,7 +31,6 @@ from tc.agents.llm_nodes import (
     sentence_diff,
     text_features_input,
 )
-from tc.agents.llm_risk import Template
 from tc.agents.messages import Case, Evidence, PMDecision
 from tc.analysis.text_ic import feature_table
 from tc.control.event_graph import RISK_LLM_KEY, EventNodes, LLMNodes, Rules, run_event
@@ -73,7 +73,7 @@ TEST_VALUES = {
     "llm_roles.text_features.max_input_chars": 5000,
     "llm_roles.text_features.action_map": {"control_issue": {"yes": "flag", "no": "none"}},
     "llm_roles.alert_explainer.enabled": True,
-    "llm_roles.alert_explainer.gate_signal": "test_alert",
+    "graph.gate.signal": "test_alert",
     "llm_roles.alert_explainer.answer_enum": "fundamental | one_off | market_wide | unclear",
     "llm_roles.alert_explainer.action_map": {"fundamental": "A", "one_off": "B",
                                              "market_wide": "C", "unclear": "D"},
@@ -81,7 +81,9 @@ TEST_VALUES = {
     "llm_roles.alert_explainer.lookback_days": 5,
     "llm_roles.alert_explainer.max_input_chars": 5000,
     "llm_roles.event_classifier.enabled": True,
-    "llm_roles.event_classifier.filing_items": "4.02, 2.06",
+    "llm_roles.event_classifier.filing_items": ["4.02", "2.06", "going-concern language"],
+    "llm_roles.event_classifier.going_concern_phrases": ["substantial doubt"],
+    "llm_roles.event_classifier.going_concern_excerpt": "paragraphs containing a phrase",
     "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
     "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
     "llm_roles.event_classifier.max_input_chars": 5000,
@@ -161,11 +163,13 @@ def test_each_node_raises_while_its_keys_are_pending(build) -> None:  # noqa: AN
         build(FakeLLM(), asof_col="asof", record=lambda r: None)
 
 
-@pytest.mark.parametrize("key", [k for k in TEST_VALUES if k.startswith("llm_roles.")])
+@pytest.mark.parametrize("key", [k for k in TEST_VALUES if k.startswith("llm_roles.")]
+                         + ["graph.gate.signal", "llm_roles.text_features.skip_without_prior_year"])
 def test_any_single_pending_key_blocks_its_node(approved, key: str) -> None:  # noqa: ANN001
     approved.make_pending(key)
+    node = "alert_explainer" if key == "graph.gate.signal" else key.split(".")[1]
     build = {"text_features": build_text_features, "alert_explainer": build_alert_explainer,
-             "event_classifier": build_event_classifier}[key.split(".")[1]]
+             "event_classifier": build_event_classifier}[node]
     with pytest.raises(decisions.DecisionPending):
         build(FakeLLM(), asof_col="asof", record=lambda r: None)
 
@@ -242,10 +246,25 @@ def test_event_classifier_runs_only_on_listed_items(approved) -> None:  # noqa: 
     assert node(_event())["answer"]["answer"] == "restatement"
 
 
-def test_filing_items_accept_codes_only() -> None:
-    assert filing_items("4.02, 2.06, 4.01, 2.05") == {"4.02", "2.06", "4.01", "2.05"}
+def test_filing_items() -> None:
+    assert filing_items("4.02, 2.06, 4.01, 2.05") == ({"4.02", "2.06", "4.01", "2.05"}, False)
+    items, gc = filing_items(["4.02", "2.06", "4.01", "2.05", "going-concern language"])
+    assert items == {"4.02", "2.06", "4.01", "2.05"} and gc
     with pytest.raises(ValueError):
         filing_items("add going-concern and dividend-cut text")
+
+
+def test_event_classifier_going_concern_phrase_in_10q(approved) -> None:  # noqa: ANN001
+    llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
+    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
+    q = DOCS[1].model_copy(update={"text": "Sales rose.\n\nThere is substantial doubt about "
+                                           "our ability to continue.\n\nOther text."})
+    res = node(_event(filing=q))
+    assert res["ran"] and res["action"] == "Y"
+    shown = llm.seen[0][1]["content"]
+    assert "substantial doubt" in shown and "Sales rose" not in shown  # phrase paragraphs only
+    plain = DOCS[1]  # no phrase: not run
+    assert node(_event(filing=plain))["skip_reason"] == "no_listed_item"
 
 
 # --- no price data in single-name prompts --------------------------------------------------------
@@ -351,14 +370,16 @@ def test_sentence_diff() -> None:
 
 
 def test_text_features_input_point_in_time() -> None:
-    inp = text_features_input(DOCS, "ACME", ASOF, documents="both", change_method="sentence_diff",
-                              max_chars=5000, sealed=2025)
+    inp, why = text_features_input(DOCS, "ACME", ASOF, documents="both",
+                                   change_method="sentence_diff", max_chars=5000, sealed=2025)
+    assert why is None
     labels = [label for label, _ in inp.sections]
     assert labels[0].endswith("added") and labels[1].endswith("removed")
     assert labels[2].startswith("Call transcript")
-    early = text_features_input(DOCS, "ACME", datetime(2024, 4, 1), documents="both",
-                                change_method="sentence_diff", max_chars=5000, sealed=2025)
-    assert early is None  # the 2024 10-Q was not public yet; 2023 has no prior-year filing
+    early, why = text_features_input(DOCS, "ACME", datetime(2024, 4, 1), documents="both",
+                                     change_method="sentence_diff", max_chars=5000, sealed=2025)
+    # the 2024 10-Q was not public yet; the 2023 one has no prior-year filing: skipped, counted
+    assert early is None and why == "missing_prior_year_filing"
     assert "after the decision" not in " ".join(
         d.text for d in point_in_time(DOCS, "ACME", ASOF, 2025))
 
@@ -377,3 +398,21 @@ def test_feature_table_for_ic(approved) -> None:  # noqa: ANN001
     tbl = feature_table(log)
     assert tbl.columns == ["date", "ticker", "tone_change", "control_issue"]
     assert tbl.row(0) == (ASOF.date(), "ACME", -0.5, "yes")
+
+
+def test_register_fields_format_bool_and_int_enum(register) -> None:  # noqa: ANN001
+    """The fields Nile approved 2026-12-07, as stored in the shipped register."""
+    import yaml
+
+    from tests.conftest import SHIPPED_REGISTER
+    fields = yaml.safe_load(SHIPPED_REGISTER.read_text(encoding="utf-8"))[
+        "llm_roles"]["text_features"]["fields"]["value"]
+    s = features_schema(fields)
+    ok = s.model_validate({"guidance_change": -1, "new_risk_factor": True,
+                           "impairment_or_restructuring": False, "going_concern": False,
+                           "customer_concentration_change": 0, "tone_change": 1,
+                           "evidence": ["q"]})
+    assert ok.guidance_change == -1 and ok.new_risk_factor is True
+    for bad in ({"guidance_change": 2}, {"new_risk_factor": "yes"}, {"tone_change": "1"}):
+        with pytest.raises(ValueError):
+            s.model_validate({**ok.model_dump(), **bad})

@@ -10,6 +10,10 @@ The order of docs/portfolio_prereg.md is enforced in code:
    if the final (2026) window is asked for before the book's gate passed, or if a rules on/off
    run is asked for before the primary run of that window exists.
 The graph decides; the outcome columns are joined only after every decision is made.
+
+Every tunable value comes from the decision register (book_builder.<B>.*, pm.<book>.*, and
+evaluation.costs_bp / costs_bp_stress for costs); config/portfolio.yaml keeps only paths and each
+book's data contract. A tunable left in the yaml is refused.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import polars as pl
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
+import decisions
 from tc.agents.books import columns, make_highvol_gate, make_nodes
 from tc.agents.cases import Scaler, fit_scaler
 from tc.agents.pm import PMParams, fit_band
@@ -110,8 +115,43 @@ class PortfolioCfg(_Strict):
     books: dict[BookId, BookCfg]
 
 
+# Book fields read from the register (book_builder.<B>.<field>), never from the yaml.
+REGISTER_FIELDS = ("windows", "vix_gate_window", "ratio_gate", "band_on_gated", "gross_cap",
+                   "final_gate", "pass_test", "variants")
+PM_KEYS = {"equity": ("daily_risk", "vol_col", "name_cap"), "options": ("premium_at_risk",),
+           "hy": ("max_change",)}
+COSTS_FROM = ("evaluation", "in_outcome_columns")
+
+
+class RegisterFieldInYamlError(ValueError):
+    pass
+
+
+def book_from_register(bid: str, raw: dict[str, Any]) -> dict[str, Any]:
+    """One book's yaml block (data contract) plus its register values."""
+    moved = sorted(set(raw) & {*REGISTER_FIELDS, "pm", "cost_bp", "stress_cost_bp"})
+    if moved:
+        raise RegisterFieldInYamlError(
+            f"books.{bid}: {moved} live in config/decisions.yaml, not config/portfolio.yaml")
+    out = dict(raw)
+    for f in REGISTER_FIELDS:
+        out[f] = decisions.get(f"book_builder.{bid}.{f}")
+    out["pm"] = {k: decisions.get(f"pm.{raw['book']}.{k}") for k in PM_KEYS[raw["book"]]}
+    costs = decisions.get(f"book_builder.{bid}.costs")
+    if costs not in COSTS_FROM:
+        raise ValueError(f"book_builder.{bid}.costs must be one of {COSTS_FROM}: {costs!r}")
+    if costs == "evaluation":
+        out["cost_bp"] = decisions.get("evaluation.costs_bp")
+        out["stress_cost_bp"] = decisions.get("evaluation.costs_bp_stress")
+    else:  # costs already inside the outcome columns
+        out["cost_bp"] = out["stress_cost_bp"] = 0.0
+    return out
+
+
 def load_portfolio_cfg(path: Path) -> PortfolioCfg:
-    return PortfolioCfg.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["books"] = {b: book_from_register(b, v) for b, v in raw["books"].items()}
+    return PortfolioCfg.model_validate(raw)
 
 
 @dataclass(frozen=True)
@@ -217,7 +257,7 @@ def load_panel(ctx: Ctx, bid: BookId) -> pl.DataFrame:
     df = pl.read_parquet(path)
     need = {"event_id", "decision_ts", "exit_date", *columns(bc.book), *bc.outcome_columns()}
     if bc.book == "equity":
-        need.add(str(bc.pm.get("vol_col", "rv_20")))
+        need.add(str(bc.pm["vol_col"]))
     if bc.vix_gate_window:
         need.add("vix")
     missing = sorted(need - set(df.columns))
@@ -285,8 +325,10 @@ def fit(ctx: Ctx, bid: BookId) -> Fit:
             pl.col("date").cast(pl.Date)
         )
         vw = vix.filter(pl.col("date").is_between(*bc.vix_gate_window))["vix"].drop_nulls()
-        if vw.len() < 250:
-            raise ValueError(f"vix_daily: {vw.len()} days in {bc.vix_gate_window}, need >= 250")
+        min_days = int(decisions.get("book_builder.vix_gate_min_days"))
+        if vw.len() < min_days:
+            raise ValueError(f"vix_daily: {vw.len()} days in {bc.vix_gate_window}, "
+                             f"need >= {min_days}")
         vix_t = float(vw.median())
     if bc.ratio_gate:
         ratio_t = float(rows["implied_hist_ratio"].drop_nulls().drop_nans().median())

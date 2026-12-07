@@ -200,3 +200,20 @@ Off: the v1 overlay's weekly whole-book call and its pre- and post-earnings trig
 `scripts/run_overlay.py` drops them unless `--legacy-v1` is given; `overlay.py` and the v1
 prompts are frozen (`frozen_C.json`) and unchanged. Open questions:
 `docs/open_questions.md`, "2026-12-07 register migration".
+
+**Decisions of 2026-12-07 (Nile), applied:**
+- One gate: `alert_explainer` runs only when `graph.gate.signal` fired.
+- `event_classifier` runs on 8-K items 4.02, 2.06, 4.01, 2.05, and on 10-K/10-Q text with
+  going-concern language (phrase list and excerpt: `going_concern_phrases`, `going_concern_excerpt`).
+  Answers severe | moderate | benign map to shares kept 0.0 | 0.5 | hold.
+- `text_features` reads the 10-K/10-Q change against the prior year's filing (transcripts later);
+  fields guidance_change, customer_concentration_change, tone_change in {-1, 0, 1}, and
+  new_risk_factor, impairment_or_restructuring, going_concern true/false; IC horizon 60 days.
+  No prior-year filing: skipped and counted as missing.
+- Risk Manager (`tc.agents.risk_actions`): actions are shares kept (`risk.cut_fractions` =
+  [0.0, 0.5], or hold); when nodes disagree the most severe applies; actions only cut; freed
+  weight goes to the trending alternative by `risk.trend_selection_rule` (pending, so the node
+  refuses to build until it is set).
+- The section 8 LLM Risk Manager is retired to `tc.agents.legacy.llm_risk` (it set size).
+- Book builder values live in the register (`book_builder.*`); costs are `evaluation.costs_bp` /
+  `costs_bp_stress` for books E and H; book O's costs stay inside its outcome columns.

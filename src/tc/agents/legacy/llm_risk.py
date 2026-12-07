@@ -1,4 +1,8 @@
-"""LLM Risk Manager: the Risk node of the agents v2 graph, assisted by an LLM (docs/agents_v2.md
+"""LEGACY (retired 2026-12-07, Nile): kept only to reproduce earlier results; not in the graph.
+The LLM chose the share of the PM's size to keep, i.e. it set size, which the approved
+architecture.llm_sets_size_or_timing = false rules out. `make_llm_risk_from_register` refuses.
+
+LLM Risk Manager: the Risk node of the agents v2 graph, assisted by an LLM (docs/agents_v2.md
 section 8, user 2026-12-07).
 
 Its place is a fund's risk manager, not a second PM: Bull and Bear make the cases, the PM
@@ -15,18 +19,15 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 import decisions
+from tc.agents.llm_nodes import Template
 from tc.agents.messages import Case, PMDecision
 from tc.control.event_graph import RISK_BEAR_KEY, RISK_BULL_KEY, Rules
 from tc.llm.backend import Backend, prompt_hash
 
-USER_MARK = "=== USER ==="
-_FIELD = re.compile(r"<<(\w+)>>")
 _FENCE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL)
 NO_VALID_ANSWER = "no_valid_answer"
 
@@ -39,6 +40,10 @@ class RiskConfigError(ValueError):
     """A decision rule the user has not set yet."""
 
 
+class LegacyNodeError(RuntimeError):
+    """A retired node was asked for in the graph."""
+
+
 def check_levels(levels: list[float] | None) -> tuple[float, ...]:
     """Allowed fractions of the PM's size. Must be set, include 1.0 (keep) and lie in [0, 1]."""
     if not levels:
@@ -47,25 +52,6 @@ def check_levels(levels: list[float] | None) -> tuple[float, ...]:
     if out[0] != 1.0 or not all(0.0 <= x <= 1.0 for x in out):
         raise RiskConfigError(f"keep_fractions must include 1.0 and lie in [0, 1]: {out}")
     return out
-
-
-@dataclass(frozen=True)
-class Template:
-    system: str
-    user: str
-
-    @classmethod
-    def load(cls, path: Path) -> Template:
-        sys_, user = path.read_text(encoding="utf-8").split(USER_MARK)
-        return cls(sys_.strip(), user.strip())
-
-    def render(self, fields: dict[str, str]) -> list[dict[str, str]]:
-        want = set(_FIELD.findall(self.user)) | set(_FIELD.findall(self.system))
-        if want != set(fields):
-            raise ValueError(f"prompt fields differ from the template: {want ^ set(fields)}")
-        sub = lambda s: _FIELD.sub(lambda m: fields[m.group(1)], s)  # noqa: E731  one pass
-        return [{"role": "system", "content": sub(self.system)},
-                {"role": "user", "content": sub(self.user)}]
 
 
 def case_text(case: Case) -> str:
@@ -107,7 +93,7 @@ def parse(text: str, levels: tuple[float, ...]) -> dict[str, Any] | None:
 
 # Register keys a scored run of this node needs (they were the nulls of config/agentic_risk.yaml).
 REQUIRED_KEYS = (
-    "llm_risk.keep_fractions",
+    "risk.cut_fractions",
     "llm_risk.invalid_answer_keep_fraction",
     "graph.gate.signal",
     "graph.gate.thresholds",
@@ -140,9 +126,12 @@ def require_ready() -> None:
 def make_llm_risk_from_register(
     backend: Backend, template: Template, context: ContextFn, *, asof_col: str, record: Recorder,
 ) -> RiskFn:
-    """The node with its levels and its invalid-answer rule read from the register."""
+    """Refuses while architecture.llm_sets_size_or_timing is false (approved 2026-12-07)."""
+    if not decisions.get("architecture.llm_sets_size_or_timing"):
+        raise LegacyNodeError("the LLM Risk Manager sets size; architecture.llm_sets_size_or_timing"
+                              " is false, so it stays out of the graph")
     require_ready()
-    return make_llm_risk(backend, template, context, decisions.get("llm_risk.keep_fractions"),
+    return make_llm_risk(backend, template, context, decisions.get("risk.cut_fractions"),
                          asof_col=asof_col, record=record,
                          invalid_keep=decisions.get("llm_risk.invalid_answer_keep_fraction"))
 
