@@ -65,6 +65,7 @@ evaluation:
   placebo_draws:    {status: approved, value: 1000, by: nile, date: 2026-12-07}
   pass_rule:        {status: confirm, value: "Sharpe >= base and smaller worst drop, every scored year, at double costs", note: "applies to the Risk Manager only (Nile 2026-12-07)"}
   text_features_pass_rule: {status: pending, value: null, note: "added 2026-12-07: pass rule for text_features, based on IC (Nile)"}
+  sealed_year_basis: {status: pending, value: null, note: "added 2026-12-07: a 10-K filed in 2026 for fiscal 2025 (period of report 2025) is in the text tables today, as the overlay counted filings by filing date; the HPC bundle check refuses any 2025 date, so it fails on these rows", options: ["filing date (current tables)", "period of report: drop 2026-filed filings for fiscal 2025"]}
 
 # --- 2026-12-07 register migration (Claude). confirm = value in use before this date, copied as is;
 # pending = no value existed (null in config/agentic_risk.yaml, or a choice the v2 LLM nodes need).
@@ -154,3 +155,8 @@ book_builder:   # tc.portfolio.engine (books E, O, H); values copied from config
     variants:        {status: confirm, value: [primary], note: "config/portfolio.yaml books.H"}
     costs:           {status: approved, value: evaluation, by: nile, date: 2026-12-07, note: "evaluation.costs_bp / costs_bp_stress; was 5/20 bp"}
   vix_gate_min_days: {status: confirm, value: 250, note: "tc.portfolio.engine.fit: fewest VIX days in the gate window"}
+
+llm_client:   # sampling settings of every LLM node call (tc.llm.vllm); added 2026-12-07
+  temperature:       {status: pending, value: null, note: "added 2026-12-07 for the vLLM backend", options: ["0", "another value"]}
+  seed:              {status: pending, value: null, note: "added 2026-12-07; the retired llm_risk.seed was 20261207", options: ["20261207 (the v1 seed)", "a new seed"]}
+  max_output_tokens: {status: pending, value: null, note: "added 2026-12-07; the retired llm_risk.max_output_tokens was 600", options: ["600 (the v1 limit)", "another limit"]}

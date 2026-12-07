@@ -1,0 +1,171 @@
+"""HPC plumbing for the LLM role v2 nodes: the vLLM backend (against a fake OpenAI-compatible
+server, no model), the runtime fingerprint, the v2 runner and the bundle's 2025 check."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import zipfile
+from datetime import date, datetime
+from pathlib import Path
+
+import httpx
+import polars as pl
+import pytest
+
+import decisions
+from tc.agents.llm_nodes import build_event_classifier
+from tc.control.event_graph import RISK_LLM_KEY
+from tc.llm.vllm import (
+    NotLocalError,
+    gpu_info,
+    runtime_fingerprint,
+    vllm_backend,
+    weights_fingerprint,
+)
+from tests.conftest import ROOT
+
+SETTINGS = {"llm_client.seed": 7, "llm_client.temperature": 0.0,
+            "llm_client.max_output_tokens": 300}
+SERVED = "meta-llama/llama-3.1-70b-instruct"
+
+
+def _load(name: str):  # noqa: ANN202
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def fake_server(reply: str, seen: list[dict]) -> httpx.Client:
+    """A fake vLLM: /v1/chat/completions returns `reply`; /version returns a version."""
+    def handle(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/version":
+            return httpx.Response(200, json={"version": "0.0.test"})
+        body = json.loads(req.content)
+        seen.append(body)
+        return httpx.Response(200, json={
+            "model": body["model"],
+            "choices": [{"message": {"content": reply}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 11, "completion_tokens": 3}})
+    return httpx.Client(transport=httpx.MockTransport(handle))
+
+
+def test_backend_refuses_while_settings_pending() -> None:
+    with pytest.raises(decisions.DecisionPending, match="llm_client"):
+        vllm_backend(fake_server("{}", []), "http://localhost:8000/v1", SERVED, "r", 10)
+
+
+def test_backend_is_localhost_only(register) -> None:  # noqa: ANN001
+    register.set(SETTINGS)
+    with pytest.raises(NotLocalError):
+        vllm_backend(fake_server("{}", []), "https://openrouter.ai/api/v1", SERVED, "r", 10)
+
+
+def test_backend_sends_register_settings(register) -> None:  # noqa: ANN001
+    register.set({**SETTINGS, "llm_client.temperature": 0.25})
+    seen: list[dict] = []
+    be = vllm_backend(fake_server("hello", seen), "http://localhost:8000/v1", SERVED, "rev1", 10)
+    out = be.complete([{"role": "user", "content": "x"}])
+    assert out.text == "hello" and out.input_tokens == 11
+    assert (seen[0]["seed"], seen[0]["temperature"], seen[0]["max_tokens"]) == (7, 0.25, 300)
+    assert "temperature=0.25" in be.pin and "seed=7" in be.pin
+
+
+def test_graph_node_runs_on_the_vllm_backend(register) -> None:  # noqa: ANN001
+    """A v2 node built on the vLLM backend, answered by the fake server."""
+    from tests.test_llm_nodes import TEST_VALUES, _event
+    register.set({**TEST_VALUES, **SETTINGS})
+    reply = json.dumps({"answer": "restatement",
+                        "evidence": ["Non-Reliance on Previously Issued Financial Statements"]})
+    seen: list[dict] = []
+    be = vllm_backend(fake_server(reply, seen), "http://localhost:8000/v1", SERVED, "r", 10)
+    res = build_event_classifier(be, asof_col="asof", record=lambda r: None)(_event())
+    assert res["valid"] and res["action"] == "X" and len(seen) == 1
+    assert RISK_LLM_KEY  # the node's result is what the graph hands the Risk Manager
+
+
+def test_fingerprint(tmp_path: Path) -> None:
+    snap = tmp_path / "abc123"
+    snap.mkdir()
+    (snap / "config.json").write_text("{}", encoding="utf-8")
+    (snap / "model-00001.safetensors").write_bytes(b"weights")
+    fp = weights_fingerprint(snap)
+    assert fp["revision"] == "abc123" and fp["n_weight_files"] == 1
+    assert fp["files"]["model-00001.safetensors"] == hashlib.sha256(b"weights").hexdigest()
+    (snap / "model-00001.safetensors").write_bytes(b"other")
+    assert weights_fingerprint(snap)["sha256"] != fp["sha256"]
+    info = runtime_fingerprint(fake_server("", []), "http://localhost:8000/v1", snap,
+                               run=lambda cmd: "0, Fake GPU, 1.0, 80 GB, GPU-x\n")
+    assert info["vllm_version"] == "0.0.test" and info["gpus"][0]["name"] == "Fake GPU"
+
+
+def test_gpu_info_unavailable() -> None:
+    def boom(cmd: list[str]) -> str:
+        raise FileNotFoundError("nvidia-smi")
+    assert gpu_info(boom).startswith("unavailable")
+
+
+def test_runner_stops_on_pending_base_book() -> None:
+    m = _load("run_v2_nodes")
+    with pytest.raises(decisions.DecisionPending, match="base_book"):
+        m.base_book_nodes()
+
+
+def test_sbatch_placeholders_and_runner() -> None:
+    s = (ROOT / "hpc" / "v2_nodes.sbatch").read_text(encoding="utf-8")
+    assert "--partition=<PARTITION>" in s and "--gres=gpu:<NGPU>" in s
+    assert "scripts/run_v2_nodes.py" in s
+
+
+# --- bundle --------------------------------------------------------------------------------------
+
+
+def _root(tmp: Path, filing_date: date) -> Path:
+    (tmp / "src" / "tc").mkdir(parents=True)
+    (tmp / "src" / "tc" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp / "config").mkdir()
+    (tmp / "config" / "decisions.yaml").write_text("a: 1\n", encoding="utf-8")
+    t = tmp / "data/parquet/event_classifier"
+    t.mkdir(parents=True)
+    pl.DataFrame({"filing_date": [filing_date],
+                  "acceptance_et": [datetime(filing_date.year, 3, 1, 16)]}).write_parquet(
+        t / "trigger_8k.parquet")
+    return tmp
+
+
+def test_bundle_builds_clean_data(tmp_path: Path) -> None:
+    m = _load("make_hpc_bundle")
+    root = _root(tmp_path, date(2024, 3, 1))
+    n = m.build(root, tmp_path / "out.zip")
+    names = zipfile.ZipFile(tmp_path / "out.zip").namelist()
+    assert n == 3 and "agentic/data/parquet/event_classifier/trigger_8k.parquet" in names
+
+
+def test_bundle_fails_on_sealed_year(tmp_path: Path) -> None:
+    m = _load("make_hpc_bundle")
+    root = _root(tmp_path, date(2025, 3, 1))
+    with pytest.raises(m.SealedDataError, match="2025"):
+        m.build(root, tmp_path / "out.zip")
+    assert not (tmp_path / "out.zip").exists()
+
+
+def test_bundle_sealed_check_jsonl_and_csv(tmp_path: Path) -> None:
+    m = _load("make_hpc_bundle")
+    j = tmp_path / "x.jsonl"
+    j.write_text(json.dumps({"date": "2025-02-03", "text": "2025-01-01 in text is fine"}) + "\n",
+                 encoding="utf-8")
+    assert m.sealed_hits(j, 2025) == ["date"]
+    c = tmp_path / "x.csv"
+    c.write_text("symbol,report_date\nA,2024-12-31\nB,2025-03-31\n", encoding="utf-8")
+    assert m.sealed_hits(c, 2025) == ["report_date"]
+
+
+def test_bundle_refuses_other_data(tmp_path: Path) -> None:
+    m = _load("make_hpc_bundle")
+    root = _root(tmp_path, date(2024, 3, 1))
+    other = root / "data" / "parquet" / "prices.parquet"
+    pl.DataFrame({"a": [1]}).write_parquet(other)
+    with pytest.raises(SystemExit, match="refusing"):
+        m.check(root, [*m.collect(root), other], 2025)
