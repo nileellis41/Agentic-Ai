@@ -217,3 +217,19 @@ prompts are frozen (`frozen_C.json`) and unchanged. Open questions:
 - The section 8 LLM Risk Manager is retired to `tc.agents.legacy.llm_risk` (it set size).
 - Book builder values live in the register (`book_builder.*`); costs are `evaluation.costs_bp` /
   `costs_bp_stress` for books E and H; book O's costs stay inside its outcome columns.
+
+**Data and HPC plumbing (2026-12-07, mechanical only):**
+- `text_features` filings: `scripts/ingest_periodic_filings.py` (`tc.data.periodic`) ->
+  `data/parquet/text_features/periodic_filings.parquet`: 10-K/10-Q of the 95 names filed
+  2016-2024 and 2026, filing time, form, period of report, prior-year comparable (from the
+  filer's own fiscal sequence) and raw Item 1A / MD&A text. No diff (needs `change_method`).
+  Coverage: `reports/text_features/periodic_coverage.md`.
+- `event_classifier` 8-Ks: `scripts/ingest_trigger_8k.py` ->
+  `data/parquet/event_classifier/trigger_8k.parquet` (items 4.02, 2.06, 4.01, 2.05). No
+  going-concern search (needs `going_concern_phrases`). Coverage:
+  `reports/event_classifier/trigger_8k_coverage.md`.
+- vLLM: `tc.llm.vllm` (localhost only; `llm_client.*` from the register; GPU, vLLM version and
+  weights fingerprint logged), runner `scripts/run_v2_nodes.py`, job `hpc/v2_nodes.sbatch`,
+  bundle `scripts/make_hpc_bundle.py` (fails on any sealed-year date).
+- The section 8 LLM Risk Manager and its macro inputs are in `tc.agents.legacy`; their keys
+  `llm_risk.*` are `retired`.
