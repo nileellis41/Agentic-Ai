@@ -3,24 +3,27 @@
 # graph against it (scripts/run_v2_nodes.py). The run refuses (DecisionPending) until every
 # register key the nodes, the vLLM client (llm_client.*) and the base book need is approved.
 #
-#   sbatch --export=ALL,MODEL=llama,REVISION=<hf commit> hpc/v2_nodes.sbatch
+#   sbatch --export=ALL,MODEL=llama,REVISION=<hf commit>,NODES=text_features hpc/v2_nodes.sbatch
 #
-# Placeholders to fill before the first run: <PARTITION>, <NGPU>.
+# Account, partition, GPUs and time come from the register (hpc.*): this file is rendered
+# from hpc/v2_nodes.sbatch.in by scripts/render_sbatch.py; edit the template, not the output.
+# NODES: text_features, event_classifier, or both ("text_features event_classifier").
 # Before the first run (once, on a login node; see hpc/README.md): the bundle unpacked to
 # $SCRATCH/agentic with `uv sync` run, the vLLM container at $SCRATCH/containers/vllm.sif, the
 # weights in $SCRATCH/hf.
 #SBATCH --job-name=v2nodes
 #SBATCH --account=torch_pr_1393_tandon_advanced
-#SBATCH --partition=<PARTITION>
-#SBATCH --gres=gpu:<NGPU>
+#SBATCH --partition=h200_tandon
+#SBATCH --gres=gpu:h200:2
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=128G
-#SBATCH --time=10:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=v2nodes-%x-%j.out
 set -euo pipefail
 
 MODEL=${MODEL:?MODEL=llama or qwen}
 REVISION=${REVISION:?REVISION=the Hugging Face commit of the weights}
+NODES=${NODES:-text_features}
 case "$MODEL" in
   llama) HF_ID=meta-llama/Llama-3.1-70B-Instruct; SERVED=meta-llama/llama-3.1-70b-instruct ;;
   qwen)  HF_ID=Qwen/Qwen2.5-72B-Instruct;         SERVED=qwen/qwen-2.5-72b-instruct ;;
@@ -34,9 +37,12 @@ REPO=$SCRATCH/agentic
 PORT=8000
 SNAP=$(ls -d "$HF_HOME"/hub/models--${HF_ID/\//--}/snapshots/"$REVISION")
 
-# Fail before loading 140GB of weights if a register key is still pending.
+# Fail before loading 140GB of weights if a register key is still pending: build the backend,
+# nodes, graph and events from the register and call nothing.
 cd "$REPO"
-uv run --offline python -c "import decisions; [decisions.get(k) for k in ('llm_client.seed', 'llm_client.temperature', 'llm_client.max_output_tokens')]"
+uv run --offline python scripts/run_v2_nodes.py --check --nodes $NODES \
+  --base-url "http://localhost:$PORT/v1" --model "$SERVED" --revision "hf-$REVISION-bf16" \
+  --out "reports/v2_nodes/check_${SLURM_JOB_ID}"
 
 # The server's seed is vLLM's global default only; each request sends llm_client.seed itself.
 apptainer exec --nv --bind "$SCRATCH" "$SIF" vllm serve "$HF_ID" \
@@ -54,7 +60,7 @@ done
 curl -sf "http://localhost:$PORT/health" >/dev/null || { echo "vLLM not ready"; exit 1; }
 
 # GPU, vLLM version and weights fingerprint are written to <out>/runtime.json by the runner.
-uv run --offline python scripts/run_v2_nodes.py --base-url "http://localhost:$PORT/v1" \
+uv run --offline python scripts/run_v2_nodes.py --nodes $NODES --base-url "http://localhost:$PORT/v1" \
   --model "$SERVED" --revision "hf-$REVISION-bf16" --snapshot "$SNAP" \
   --out "reports/v2_nodes/${MODEL}_${SLURM_JOB_ID}"
 echo "done: copy reports/v2_nodes/${MODEL}_${SLURM_JOB_ID}/ back to the laptop"

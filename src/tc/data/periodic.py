@@ -6,7 +6,9 @@ Prior-year comparable, from the filer's own filing sequence (no date tolerance):
 its 10-K. A 10-Q's quarter is its position among the 10-Qs of its fiscal year (1, 2, 3); a 10-K
 is quarter 4. The comparable is the same form, same quarter, one fiscal year earlier, used only
 when that earlier fiscal year is complete (three 10-Qs and one 10-K). Anything else is counted
-with a status, never filled. Filings in the sealed year are removed before pairing.
+with a status, never filled. Filings in the sealed year are removed before pairing; a filing
+after it is paired with the same-form same-quarter filing filed the year before the sealed year
+(pair_gap = 2y; register llm_roles.text_features.prior_pair_rule).
 
 Sections, from the primary document as plain text: Item 1A (Risk Factors; 10-K, or 10-Q Part II)
 and MD&A (10-K Item 7, or "Items 7 and 7A"; 10-Q Part I Item 2). A section starts at a line-start
@@ -26,7 +28,6 @@ PERIODIC_FORMS = ("10-K", "10-Q")
 
 # Pair statuses
 PAIRED = "paired"
-PRIOR_SEALED = "prior_year_sealed"
 NO_PRIOR = "no_prior_filing"
 IRREGULAR = "irregular_fiscal_sequence"
 NO_REPORT_DATE = "no_report_date"
@@ -97,9 +98,32 @@ def assign_fiscal(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _post_quarters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Fiscal quarter of filings after the sealed year, from their own order: 10-Qs after a 10-K
+    count forward (1, 2, 3); 10-Qs before the first 10-K are the last quarters of the fiscal year
+    that 10-K closes and count backward (..., 2, 3). A 10-K is quarter 4."""
+    rows = sorted(rows, key=lambda r: (r["filing_date"], r["acceptance_et"]))
+    ks = [i for i, r in enumerate(rows) if r["form"] == "10-K"]
+    first_k = ks[0] if ks else len(rows)
+    out, nq = [], 0
+    for i, r in enumerate(rows):
+        if r["form"] == "10-K":
+            q, nq = 4, 0
+        elif i < first_k:
+            q = 3 - sum(1 for x in rows[i + 1:first_k] if x["form"] == "10-Q")
+        else:
+            nq += 1
+            q = nq
+        out.append({**r, "q": q})
+    return out
+
+
 def pair_prior(rows: list[dict[str, Any]], sealed: int) -> list[dict[str, Any]]:
-    """One company's 10-K/10-Q rows, sealed-year filings already removed. Adds prior_accession
-    and pair_status. Rows filed after the sealed year pair into it: prior_year_sealed."""
+    """One company's 10-K/10-Q rows, sealed-year filings already removed. Adds prior_accession,
+    pair_gap and pair_status (register llm_roles.text_features.prior_pair_rule =
+    prior_year_else_2024): the prior-year comparable; for a filing after the sealed year, whose
+    prior-year comparable was filed in the sealed year, the same-form same-quarter filing filed
+    in the year before the sealed year, flagged pair_gap = 2y."""
     pre = [r for r in rows if r["filing_date"].year < sealed and r["report_date"] is not None]
     post = [r for r in rows if r["filing_date"].year > sealed]
     out = []
@@ -118,19 +142,30 @@ def pair_prior(rows: list[dict[str, Any]], sealed: int) -> list[dict[str, Any]]:
                  if x["form"] == r["form"] and x["q"] == r["q"]]
         if r["fy"] - 1 not in by_fy:
             st, acc = NO_PRIOR, None
-        elif r["q"] > 4 or (r["form"] == "10-Q" and r["q"] > 3) or not complete(r["fy"] - 1) \
+        elif (r["form"] == "10-Q" and r["q"] > 3) or not complete(r["fy"] - 1) \
                 or len(prior) != 1:
             st, acc = IRREGULAR, None
         else:
             st, acc = PAIRED, prior[0]["accession"]
-        out.append({**r, "prior_accession": acc, "pair_status": st})
+        out.append({**r, "prior_accession": acc, "pair_gap": "1y" if acc else None,
+                    "pair_status": st})
     for r in rows:
         if r["filing_date"].year < sealed and r["report_date"] is None:
-            out.append({**r, "fy": None, "q": None, "prior_accession": None,
+            out.append({**r, "fy": None, "q": None, "prior_accession": None, "pair_gap": None,
                         "pair_status": NO_REPORT_DATE})
-    for r in post:
-        out.append({**r, "fy": None, "q": None, "prior_accession": None,
-                    "pair_status": PRIOR_SEALED})
+    before = [x for x in fis if x["filing_date"].year == sealed - 1]
+    for r in _post_quarters(post):
+        if r["form"] == "10-Q" and not 1 <= r["q"] <= 3:
+            out.append({**r, "fy": None, "prior_accession": None, "pair_gap": None,
+                        "pair_status": IRREGULAR})
+            continue
+        comp = [x for x in before if x["form"] == r["form"] and x["q"] == r["q"]]
+        if len(comp) == 1:
+            out.append({**r, "fy": None, "prior_accession": comp[0]["accession"],
+                        "pair_gap": "2y", "pair_status": PAIRED})
+        else:
+            out.append({**r, "fy": None, "prior_accession": None, "pair_gap": None,
+                        "pair_status": NO_PRIOR if not comp else IRREGULAR})
     return out
 
 

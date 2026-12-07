@@ -11,7 +11,7 @@ architecture:
 
 base_book:
   must_beat_spy_return_and_sharpe: {status: approved, value: true, by: nile, date: 2026-12-06}
-  book:            {status: pending, value: null, options: [V1 enhanced index, new stock-selection book]}
+  book:           {status: approved, value: V1 enhanced index, by: nile, date: 2026-12-07, note: "needed only so the graph builds"}
   universe:        {status: approved, value: "current 95 with survivorship caveat, until WRDS", by: nile, date: 2026-12-07}
   bull_evidence:   {status: pending, value: null, note: "was config/agentic_risk.yaml book.bull_evidence (null)"}
   bear_evidence:   {status: pending, value: null, note: "was config/agentic_risk.yaml book.bear_evidence (null)"}
@@ -23,17 +23,24 @@ models:
 
 llm_roles:
   text_features:
-    enabled:       {status: pending, value: null}
-    documents:     {status: approved, value: 10-K/10-Q year-over-year changes, by: nile, date: 2026-12-07, note: "Nile: 10-K/10-Q change from the prior year's filing (transcripts later)", options: [10-K/10-Q year-over-year changes, call transcripts, both]}
+    enabled:        {status: approved, value: true, by: nile, date: 2026-12-07, note: "score-only first"}
+    documents:      {status: approved, value: "Item 1A from 10-K only; MD&A from 10-K and 10-Q", by: nile, date: 2026-12-07, note: "replaces 10-K/10-Q year-over-year changes (Nile 2026-12-07)"}
     fields:        {status: approved, by: nile, date: 2026-12-07, note: "Nile: guidance_change {-1,0,1}, new_risk_factor {bool}, impairment_or_restructuring {bool}, going_concern {bool}, customer_concentration_change {-1,0,1}, tone_change {-1,0,1}; written in the fields format by Claude",
                     value: {guidance_change: {type: enum, values: [-1, 0, 1]}, new_risk_factor: {type: bool}, impairment_or_restructuring: {type: bool}, going_concern: {type: bool}, customer_concentration_change: {type: enum, values: [-1, 0, 1]}, tone_change: {type: enum, values: [-1, 0, 1]}}}
     skip_without_prior_year: {status: approved, value: true, by: nile, date: 2026-12-07, note: "no prior-year filing: skip and count as missing"}
     horizon_days:  {status: approved, value: 60, by: nile, date: 2026-12-07}
-    change_method: {status: pending, value: null, note: "added 2026-12-07: how the year-over-year filing change is shown", options: ["sentence_diff: sentences added and removed vs the prior-year filing", "side_by_side: current and prior-year text, both shown"]}
-    max_input_chars: {status: pending, value: null, note: "added 2026-12-07: per-document character limit in the prompt"}
-    action_map:    {status: pending, value: null, note: "added 2026-12-07: what the book does with the features (none = IC report only)"}
-    ic_method:     {status: pending, value: null, note: "added 2026-12-07", options: [spearman, pearson]}
-    ic_grouping:   {status: pending, value: null, note: "added 2026-12-07: cross-section the IC is taken over", options: [month, date]}
+    change_method:  {status: approved, value: sentence_diff, by: nile, date: 2026-12-07, note: "added and removed sentences per section, fed to the LLM with section headers"}
+    max_input_chars: {status: approved, value: 60000, by: nile, date: 2026-12-07, note: "a diff longer than this is skipped and counted as over_limit"}
+    action_map:     {status: approved, value: score_only, by: nile, date: 2026-12-07, note: "no portfolio action until it passes; output logged only"}
+    ic_method:      {status: approved, value: spearman, by: nile, date: 2026-12-07, note: "Spearman rank IC, features vs forward return relative to SPY"}
+    ic_outcome:     {status: approved, value: excess_vs_spy, by: nile, date: 2026-12-07, note: "forward return relative to SPY"}
+    ic_grouping:    {status: approved, value: month, by: nile, date: 2026-12-07, note: "cross-section per calendar month; report mean IC, t-stat, hit rate"}
+    prior_pair_rule: {status: approved, value: prior_year_else_2024, by: nile, date: 2026-12-07, note: "normal = prior-year comparable; if that falls in 2025, use the comparable filed in 2024 and flag pair_gap=2y"}
+    control:        {status: approved, value: tfidf_cosine_change, by: nile, date: 2026-12-07, note: "non-LLM similarity change between current and prior section (cosine on TF-IDF), scored the same way"}
+    control_tfidf_fit: {status: pending, value: null, note: "added 2026-12-07: what the TF-IDF weights are fit on (sklearn defaults otherwise)", options: ["each pair alone (the two sections)", "all filings released before the current one"]}
+    horizon_unit:   {status: pending, value: null, note: "added 2026-12-07: unit of horizon_days = 60", options: [trading days, calendar days]}
+    decision_time:  {status: pending, value: null, note: "added 2026-12-07: when a filing's event is decided (the forward return starts here; the graph needs a time after the filing's release)", options: ["first market close after acceptance", "next market open after acceptance"]}
+    gate_bypass:    {status: pending, value: null, note: "added 2026-12-07: the graph's gate (graph.rules.highvol_gate, approved on) runs before text_features, so a closed gate skips the filing; IC scoring wants every filing", options: ["text_features runs on every filing in score_only mode (gate applies to the book only)", "gate first, as wired"]}
   alert_explainer:
     enabled:       {status: pending, value: null}
     answer_enum:   {status: pending, value: null, options: ["fundamental | one_off | market_wide | unclear"]}
@@ -42,7 +49,10 @@ llm_roles:
     max_input_chars: {status: pending, value: null, note: "added 2026-12-07"}
     action_map:    {status: pending, value: null}
   event_classifier:
-    enabled:       {status: pending, value: null}
+    enabled:        {status: approved, value: true, by: nile, date: 2026-12-07, note: "case study only: run it, log the decisions, no scoring"}
+    role:           {status: approved, value: case_study, by: nile, date: 2026-12-07, note: "run it, log the decisions, no scoring"}
+    position:       {status: pending, value: null, note: "added 2026-12-07: graph.llm_node_position has no entry for event_classifier", options: [pre_cases, pre_risk]}
+    decision_time:  {status: pending, value: null, note: "added 2026-12-07: when an 8-K event is decided (the graph needs a time after the filing release)", options: ["first market close after acceptance", "next market open after acceptance"]}
     filing_items:  {status: approved, value: ["4.02", "2.06", "4.01", "2.05", going-concern language], by: nile, date: 2026-12-07, note: "going-concern language = phrase match in 10-K/10-Q (Nile 2026-12-07)"}
     going_concern_phrases: {status: pending, value: null, note: "added 2026-12-07: the phrase list that marks going-concern language in a 10-K/10-Q"}
     going_concern_excerpt: {status: pending, value: null, note: "added 2026-12-07: what text of the 10-K/10-Q the classifier is shown", options: ["paragraphs containing a phrase", "the filing from the start, clipped at max_input_chars"]}
@@ -50,7 +60,7 @@ llm_roles:
     max_input_chars: {status: pending, value: null, note: "added 2026-12-07"}
     action_map:    {status: approved, value: {severe: 0.0, moderate: 0.5, benign: hold}, by: nile, date: 2026-12-07, note: "share of the position kept; hold = unchanged"}
   auditor:         {status: pending, value: null, options: [memorization check only, memorization + point-in-time + rule-compliance check]}
-  prompt_shows_price_data: {status: pending, value: null, options: [false, test with and without]}
+  prompt_shows_price_data: {status: approved, value: false, by: nile, date: 2026-12-07}
 
 risk:
   cut_fractions:            {status: approved, value: [0.0, 0.5], by: nile, date: 2026-12-07, note: "shares of the position KEPT (Nile 2026-12-07); merged with llm_risk.keep_fractions"}
@@ -64,8 +74,9 @@ evaluation:
   costs_bp_stress:  {status: approved, value: 20, by: nile, date: 2026-12-07}
   placebo_draws:    {status: approved, value: 1000, by: nile, date: 2026-12-07}
   pass_rule:        {status: confirm, value: "Sharpe >= base and smaller worst drop, every scored year, at double costs", note: "applies to the Risk Manager only (Nile 2026-12-07)"}
-  text_features_pass_rule: {status: pending, value: null, note: "added 2026-12-07: pass rule for text_features, based on IC (Nile)"}
-  sealed_year_basis: {status: pending, value: null, note: "added 2026-12-07: a 10-K filed in 2026 for fiscal 2025 (period of report 2025) is in the text tables today, as the overlay counted filings by filing date; the HPC bundle check refuses any 2025 date, so it fails on these rows", options: ["filing date (current tables)", "period of report: drop 2026-filed filings for fiscal 2025"]}
+  text_features_pass_rule: {status: approved, value: "mean IC > 0 with t > 2 in each post-cutoff year scored, and positive incremental IC over the similarity control and the V1 factors", by: nile, date: 2026-12-07}
+  text_features_ic_sign: {status: pending, value: null, note: "added 2026-12-07: the pass rule asks IC > 0, but some features point down by nature (going_concern, new_risk_factor); how is the sign set before scoring", options: ["each feature as defined (a risk feature can only pass with a positive IC)", "a sign per feature fixed before scoring, so the expected IC is positive"]}
+  sealed_year_basis: {status: approved, value: filing_date, by: nile, date: 2026-12-07, note: "a 2026-filed 10-K for fiscal 2025 is 2026 information; any filing dated in 2025 is never read"}
 
 # --- 2026-12-07 register migration (Claude). confirm = value in use before this date, copied as is;
 # pending = no value existed (null in config/agentic_risk.yaml, or a choice the v2 LLM nodes need).
@@ -81,7 +92,7 @@ graph:
   gate:
     signal:             {status: pending, value: null, note: "was config/agentic_risk.yaml gate.rule (null); also the alert_explainer's trigger: one gate (Nile 2026-12-07)"}
     thresholds:         {status: pending, value: null, note: "was config/agentic_risk.yaml gate.thresholds (null)"}
-  llm_node_position:    {status: pending, value: null, note: "where the v2 LLM nodes sit in the event graph; value maps node name -> pre_cases | pre_risk", options: ["text_features pre_cases (before Bull/Bear); alert_explainer and event_classifier pre_risk (between PM and Risk Manager)", "all three pre_cases (between gate and Bull/Bear)"]}
+  llm_node_position: {status: approved, value: {text_features: pre_cases}, by: nile, date: 2026-12-07, note: "text_features output goes to Bull/Bear as evidence items; in score_only mode it is logged only. No position given for alert_explainer or event_classifier"}
 
 books:
   equity:
@@ -157,6 +168,15 @@ book_builder:   # tc.portfolio.engine (books E, O, H); values copied from config
   vix_gate_min_days: {status: confirm, value: 250, note: "tc.portfolio.engine.fit: fewest VIX days in the gate window"}
 
 llm_client:   # sampling settings of every LLM node call (tc.llm.vllm); added 2026-12-07
-  temperature:       {status: pending, value: null, note: "added 2026-12-07 for the vLLM backend", options: ["0", "another value"]}
-  seed:              {status: pending, value: null, note: "added 2026-12-07; the retired llm_risk.seed was 20261207", options: ["20261207 (the v1 seed)", "a new seed"]}
-  max_output_tokens: {status: pending, value: null, note: "added 2026-12-07; the retired llm_risk.max_output_tokens was 600", options: ["600 (the v1 limit)", "another limit"]}
+  temperature:    {status: approved, value: 0, by: nile, date: 2026-12-07}
+  seed:           {status: approved, value: 1234, by: nile, date: 2026-12-07}
+  max_output_tokens: {status: approved, value: 1024, by: nile, date: 2026-12-07}
+
+data:
+  cik_map: {status: approved, value: {APA: {predecessor_cik: 6769, current_cik: 1841666, switch_date: 2021-03-01}}, by: nile, date: 2026-12-07, note: "Nile: map APA to Apache Corp's predecessor CIK. CIK looked up by Claude on EDGAR: Apache Corp = CIK 6769 (data.sec.gov/submissions/CIK0000006769.json, name APACHE CORP); APA Corp (CIK 1841666) became successor issuer under Rule 12g-3(a) by Form 8-K12B filed 2021-03-01, accession 0001193125-21-063695. Filings of CIK 6769 dated before 2021-03-01 are APA's"}
+
+hpc:   # NYU Torch job settings for hpc/v2_nodes.sbatch (rendered by scripts/render_sbatch.py)
+  account:   {status: approved, value: torch_pr_1393_tandon_advanced, by: nile, date: 2026-12-07}
+  partition: {status: approved, value: h200_tandon, by: nile, date: 2026-12-07, note: "checked with sbatch --test-only: h200_tandon accepted (start ~16:38 on gh124); h200 rejected"}
+  gres:      {status: approved, value: "gpu:h200:2", by: nile, date: 2026-12-07}
+  time:      {status: approved, value: "04:00:00", by: nile, date: 2026-12-07}

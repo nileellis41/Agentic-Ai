@@ -13,9 +13,6 @@ CONFIG = ROOT / "config" / "config.yaml"
 def test_config_values_match_process_map() -> None:
     cfg = load_config(CONFIG)
     assert cfg.holdout_year == 2025
-    assert (cfg.date_range.start.isoformat(), cfg.date_range.end.isoformat()) == (
-        "2015-01-01", "2025-12-31",
-    )
     assert cfg.ewma.lambda_ == 0.94 and cfg.ewma.window_days == 60
     assert cfg.coverage_window_days == 30
     assert (cfg.costs_bp.large_cap, cfg.costs_bp.below_median_cap) == (5, 10)
@@ -57,3 +54,29 @@ def test_user_agent_needs_email(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EDGAR_USER_AGENT", "just a name")
     with pytest.raises(MissingSecretError, match="email"):
         require_env("EDGAR_USER_AGENT")
+
+
+# Nile 2026-12-07: instead of a fixed date range, check that no 2025-dated input is read.
+SEALED_INPUTS = {  # v2 input tables -> their release / decision date columns (filing-date basis)
+    "data/parquet/text_features/periodic_filings.parquet": ("filing_date", "acceptance_et"),
+    "data/parquet/text_features/trading_days.parquet": ("date",),
+    "data/parquet/event_classifier/trigger_8k.parquet": ("filing_date", "acceptance_et"),
+}
+
+
+def test_holdout_year_is_the_registers_sealed_year() -> None:
+    from tests.conftest import SHIPPED_REGISTER
+    reg = yaml.safe_load(SHIPPED_REGISTER.read_text(encoding="utf-8"))
+    assert reg["evaluation"]["sealed_year"]["value"] == load_config(CONFIG).holdout_year
+
+
+@pytest.mark.parametrize("rel", sorted(SEALED_INPUTS))
+def test_no_sealed_year_input_is_read(rel: str) -> None:
+    import polars as pl
+    path = ROOT / rel
+    if not path.exists():
+        pytest.skip(f"{rel} not built on this machine")
+    sealed = load_config(CONFIG).holdout_year
+    cols = SEALED_INPUTS[rel]
+    df = pl.read_parquet(path, columns=list(cols))
+    assert all(not (df[c].dt.year() == sealed).any() for c in cols)

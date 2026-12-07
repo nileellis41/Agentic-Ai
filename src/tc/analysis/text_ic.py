@@ -44,7 +44,8 @@ def outcome_column() -> str:
 
 
 def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
-    """One row per numeric feature: groups with a defined IC, mean IC, std, t-stat."""
+    """One row per numeric feature: groups with a defined IC, mean IC, std, t-stat, hit rate
+    (share of groups with IC > 0)."""
     method = decisions.get("llm_roles.text_features.ic_method")
     grouping = decisions.get("llm_roles.text_features.ic_grouping")
     sealed = int(decisions.get("evaluation.sealed_year"))
@@ -77,6 +78,37 @@ def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
         mean = sum(ics) / n if n else float("nan")
         sd = (math.sqrt(sum((x - mean) ** 2 for x in ics) / (n - 1)) if n > 1 else float("nan"))
         t = mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan")
+        hit = sum(x > 0 for x in ics) / n if n else float("nan")
         out.append({"feature": f, "groups": n, "mean_ic": mean, "std_ic": sd, "t_stat": t,
-                    "method": method, "grouping": grouping, "outcome": y})
+                    "hit_rate": hit, "method": method, "grouping": grouping, "outcome": y})
     return pl.DataFrame(out)
+
+
+def incremental_ic(df: pl.DataFrame, feature: str, controls: list[str], outcome: str
+                   ) -> dict[str, float]:
+    """IC of `feature` after the controls (the similarity control, the V1 factors): per calendar
+    month, the feature's ranks are regressed on the controls' ranks (OLS with an intercept) and
+    the residual is rank-correlated with the outcome. Months with too few rows for the
+    regression give no IC. Mean, t-stat and hit rate over months."""
+    import numpy as np
+
+    d = (df.drop_nulls([feature, *controls, outcome])
+         .with_columns(pl.col("date").dt.truncate("1mo").alias("_g")))
+    ics = []
+    for _, g in d.group_by("_g"):
+        if g.height <= len(controls) + 2:
+            continue
+        x = np.column_stack([np.ones(g.height)] + [g[c].rank("average").to_numpy()
+                                                   for c in controls])
+        f = g[feature].rank("average").to_numpy()
+        resid = f - x @ np.linalg.lstsq(x, f, rcond=None)[0]
+        r = pl.DataFrame({"a": resid, "b": g[outcome]}).select(
+            pl.corr("a", "b", method="spearman"))[0, 0]
+        if r is not None and not math.isnan(r):
+            ics.append(float(r))
+    n = len(ics)
+    mean = sum(ics) / n if n else float("nan")
+    sd = math.sqrt(sum((v - mean) ** 2 for v in ics) / (n - 1)) if n > 1 else float("nan")
+    return {"feature": feature, "groups": n, "mean_ic": mean,
+            "t_stat": mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan"),
+            "hit_rate": sum(v > 0 for v in ics) / n if n else float("nan")}

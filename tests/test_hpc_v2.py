@@ -52,7 +52,13 @@ def fake_server(reply: str, seen: list[dict]) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handle))
 
 
-def test_backend_refuses_while_settings_pending() -> None:
+def test_backend_reads_approved_settings(register) -> None:  # noqa: ANN001
+    """llm_client.* approved 2026-12-07: temperature 0, seed 1234, max tokens 1024."""
+    seen: list[dict] = []
+    be = vllm_backend(fake_server("ok", seen), "http://localhost:8000/v1", SERVED, "r", 10)
+    be.complete([{"role": "user", "content": "x"}])
+    assert (seen[0]["temperature"], seen[0]["seed"], seen[0]["max_tokens"]) == (0.0, 1234, 1024)
+    register.make_pending("llm_client.seed")
     with pytest.raises(decisions.DecisionPending, match="llm_client"):
         vllm_backend(fake_server("{}", []), "http://localhost:8000/v1", SERVED, "r", 10)
 
@@ -113,10 +119,41 @@ def test_runner_stops_on_pending_base_book() -> None:
         m.base_book_nodes()
 
 
-def test_sbatch_placeholders_and_runner() -> None:
-    s = (ROOT / "hpc" / "v2_nodes.sbatch").read_text(encoding="utf-8")
-    assert "--partition=<PARTITION>" in s and "--gres=gpu:<NGPU>" in s
-    assert "scripts/run_v2_nodes.py" in s
+def test_runner_check_refuses_while_text_features_keys_pending() -> None:
+    m = _load("run_v2_nodes")
+    with pytest.raises(decisions.DecisionPending):
+        m.rules_for(["text_features"])  # gate_bypass is pending
+
+
+def test_bundle_skips_period_labels_only(tmp_path: Path) -> None:
+    m = _load("make_hpc_bundle")
+    f = tmp_path / "t.parquet"
+    pl.DataFrame({"filing_date": [date(2026, 2, 20)],
+                  "report_date": [date(2025, 12, 31)]}).write_parquet(f)
+    assert m.sealed_hits(f, 2025, m.PERIOD_COLUMNS) == []
+    assert m.sealed_hits(f, 2025) == ["report_date"]
+
+
+def test_sbatch_rendered_from_the_register(tmp_path: Path, register) -> None:  # noqa: ANN001
+    m = _load("render_sbatch")
+    out = m.render(out=tmp_path / "v2.sbatch")
+    s = out.read_bytes().decode()
+    assert chr(13) + chr(10) not in s and "{{" not in s and "scripts/run_v2_nodes.py --check" in s
+    for line in ("#SBATCH --account=torch_pr_1393_tandon_advanced",
+                 "#SBATCH --partition=h200_tandon", "#SBATCH --gres=gpu:h200:2",
+                 "#SBATCH --time=04:00:00"):
+        assert line in s
+    register.make_pending("hpc.partition")
+    with pytest.raises(decisions.DecisionPending, match="hpc.partition"):
+        m.render(out=tmp_path / "v2.sbatch")
+
+
+def test_committed_sbatch_matches_the_template(tmp_path: Path) -> None:
+    m = _load("render_sbatch")
+    from tests.conftest import SHIPPED_REGISTER  # the shipped values, not test ones
+    assert SHIPPED_REGISTER.exists()
+    fresh = m.render(out=tmp_path / "v2.sbatch").read_text(encoding="utf-8")
+    assert fresh == (ROOT / "hpc" / "v2_nodes.sbatch").read_text(encoding="utf-8")
 
 
 # --- bundle --------------------------------------------------------------------------------------

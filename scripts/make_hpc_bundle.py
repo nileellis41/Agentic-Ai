@@ -6,8 +6,9 @@ No secrets: `.env` files are never included. From `data/` only the tables listed
 
 The build fails if any data file in the bundle holds a date in the sealed year
 (evaluation.sealed_year): every date or datetime column of a parquet table, the date-like fields
-of a JSONL row, and the date-like columns of a CSV. Strict by design: a period-of-report date in
-the sealed year also fails (see evaluation.sealed_year_basis).
+of a JSONL row, and the date-like columns of a CSV. evaluation.sealed_year_basis = filing_date
+(Nile 2026-12-07): a period label (PERIOD_COLUMNS, e.g. a 2026-filed 10-K's fiscal-2025 period of
+report) is not a release date and is not checked; every release or decision date is.
 """
 
 from __future__ import annotations
@@ -33,9 +34,11 @@ GLOBS = (
 )
 DATA_TABLES = (
     "data/parquet/text_features/periodic_filings.parquet",
+    "data/parquet/text_features/trading_days.parquet",
     "data/parquet/event_classifier/trigger_8k.parquet",
 )
 DATA_SUFFIXES = (".parquet", ".jsonl", ".csv")
+PERIOD_COLUMNS = frozenset({"report_date"})  # period labels, not release dates
 DATE_KEY = re.compile(r"(^|_)(date|ts|et|asof|time|day)($|_)", re.I)
 ISO = re.compile(r"^(\d{4})-\d{2}-\d{2}")
 
@@ -44,11 +47,12 @@ class SealedDataError(SystemExit):
     pass
 
 
-def sealed_hits(path: Path, sealed: int) -> list[str]:
-    """Where a data file holds a date in the sealed year (empty = clean)."""
+def sealed_hits(path: Path, sealed: int, skip: frozenset[str] = frozenset()) -> list[str]:
+    """Where a data file holds a date in the sealed year (empty = clean); `skip` columns are
+    period labels, not release dates."""
     if path.suffix == ".parquet":
         df = pl.read_parquet(path)
-        return [c for c, t in df.schema.items() if t.is_temporal()
+        return [c for c, t in df.schema.items() if t.is_temporal() and c not in skip
                 and (df[c].dt.year() == sealed).any()]
     if path.suffix == ".jsonl":
         hits = set()
@@ -75,22 +79,26 @@ def collect(root: Path) -> list[Path]:
     return sorted(files)
 
 
-def check(root: Path, files: list[Path], sealed: int) -> None:
+def check(root: Path, files: list[Path], sealed: int,
+          skip: frozenset[str] = frozenset()) -> None:
     rel = [f.relative_to(root) for f in files]
     bad = [str(r) for r in rel if r.name.startswith(".env")
            or (r.parts[0] == "data" and r.as_posix() not in DATA_TABLES)]
     if bad:
         raise SystemExit(f"refusing to bundle {bad}")
     leaks = {str(r): h for f, r in zip(files, rel, strict=True)
-             if f.suffix in DATA_SUFFIXES and (h := sealed_hits(f, sealed))}
+             if f.suffix in DATA_SUFFIXES and (h := sealed_hits(f, sealed, skip))}
     if leaks:
         raise SealedDataError(f"sealed year {sealed} data in the bundle: {leaks}")
 
 
 def build(root: Path, out: Path) -> int:
     sealed = int(decisions.get("evaluation.sealed_year"))
+    basis = decisions.get("evaluation.sealed_year_basis")
+    if basis != "filing_date":
+        raise NotImplementedError(f"evaluation.sealed_year_basis {basis!r}: only filing_date built")
     files = collect(root)
-    check(root, files, sealed)
+    check(root, files, sealed, PERIOD_COLUMNS)
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
@@ -99,6 +107,12 @@ def build(root: Path, out: Path) -> int:
 
 
 def main() -> None:
+    import importlib.util  # render hpc/v2_nodes.sbatch from the register first (hpc.*)
+    spec = importlib.util.spec_from_file_location("render_sbatch",
+                                                  ROOT / "scripts" / "render_sbatch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    print(f"rendered {mod.render().relative_to(ROOT)}")
     out = ROOT / "hpc" / "agentic_hpc_bundle.zip"
     n = build(ROOT, out)
     print(f"{n} files, {out.stat().st_size / 1e6:.1f} MB -> {out.relative_to(ROOT)}")

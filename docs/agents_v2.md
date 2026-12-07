@@ -233,3 +233,12 @@ prompts are frozen (`frozen_C.json`) and unchanged. Open questions:
   bundle `scripts/make_hpc_bundle.py` (fails on any sealed-year date).
 - The section 8 LLM Risk Manager and its macro inputs are in `tc.agents.legacy`; their keys
   `llm_risk.*` are `retired`.
+
+**text_features score-only setup (Nile 2026-12-07):** Item 1A from 10-Ks and MD&A from 10-Ks and
+10-Qs, shown as sentences added and removed per section against the comparable filing
+(prior-year; for 2026 filings the one filed in 2024, `pair_gap = 2y`). Inputs over 60,000
+characters are skipped as `over_limit`. `action_map = score_only`: answers are logged, no book
+action. Control: TF-IDF cosine change per section (`tc.analysis.text_similarity`). Scoring:
+Spearman IC vs the SPY-relative forward return, monthly cross-sections, mean IC, t-stat, hit rate,
+and incremental IC (`tc.analysis.text_ic`). Events: `tc.agents.text_events`. event_classifier is a
+case study (decisions logged, not scored). APA maps to Apache Corp (CIK 6769) before 2021-03-01.

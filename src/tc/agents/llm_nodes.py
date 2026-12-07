@@ -99,7 +99,8 @@ class Template:
 
 class Doc(BaseModel):
     """One point-in-time document. `release_ts` is when it became public (ET, naive).
-    Fiscal period: a 10-K carries fiscal_quarter 4, the quarter its fiscal year ends in."""
+    A 10-K/10-Q carries its extracted `sections` (risk_factors, mdna) and the pointer to its
+    comparable filing (`prior_doc_id`, `pair_gap`), from the text_features filing table."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -111,6 +112,9 @@ class Doc(BaseModel):
     fiscal_year: int | None = None
     fiscal_quarter: int | None = None
     items: tuple[str, ...] = ()
+    sections: dict[str, str] = Field(default_factory=dict)
+    prior_doc_id: str | None = None
+    pair_gap: str | None = None
 
 
 class NodeInput(BaseModel):
@@ -173,55 +177,47 @@ def _choice(value: Any) -> str:  # noqa: ANN401
     return str(value).split(":", 1)[0].strip()
 
 
+# llm_roles.text_features.documents -> sections shown per form (Nile 2026-12-07)
 FEATURE_DOCS = {
-    "10-K/10-Q year-over-year changes": (True, False),
-    "call transcripts": (False, True),
-    "both": (True, True),
+    "Item 1A from 10-K only; MD&A from 10-K and 10-Q": {"10-K": ("risk_factors", "mdna"),
+                                                        "10-Q": ("mdna",)},
 }
+SECTION_LABEL = {"risk_factors": "Item 1A Risk Factors", "mdna": "MD&A"}
 
 
 def text_features_input(
     docs: Sequence[Doc], ticker: str, asof: datetime, *, documents: str, change_method: str,
     max_chars: int, sealed: int,
 ) -> tuple[NodeInput | None, str | None]:
-    """The latest 10-K/10-Q released before `asof`, shown as its change against the same form
-    one fiscal year earlier, plus the transcript of the same fiscal period when there is one.
-    Returns (input, None) or (None, skip reason): no filing, or no prior-year filing."""
+    """The latest 10-K/10-Q released before `asof` against its comparable filing (the table's
+    prior pointer), per section, as sentences added and removed, under section headers.
+    Returns (input, None) or (None, skip reason), each skip counted, nothing filled:
+    no_filing, missing_prior_year_filing, section_missing, over_limit (longer than max_chars)."""
     if documents not in FEATURE_DOCS:
         raise ValueError(f"llm_roles.text_features.documents: unknown value {documents!r}")
-    want_filing, want_transcript = FEATURE_DOCS[documents]
+    if _choice(change_method) != "sentence_diff":
+        raise ValueError(f"llm_roles.text_features.change_method: {change_method!r} not built")
     seen = point_in_time(docs, ticker, asof, sealed)
     filings = [d for d in seen if d.kind in ("10-K", "10-Q")]
     if not filings:
         return None, "no_filing"
     cur = filings[-1]
+    prior = [d for d in seen if d.doc_id == cur.prior_doc_id] if cur.prior_doc_id else []
+    if not prior:
+        return None, "missing_prior_year_filing"
+    p = prior[0]
     sections: list[tuple[str, str]] = []
-    if want_filing:
-        prior = [d for d in filings if d.kind == cur.kind and d.fiscal_quarter == cur.fiscal_quarter
-                 and cur.fiscal_year is not None and d.fiscal_year == cur.fiscal_year - 1]
-        if not prior:
-            return None, "missing_prior_year_filing"
-        p = prior[-1]
-        label = f"{cur.kind} FY{cur.fiscal_year} Q{cur.fiscal_quarter} vs FY{p.fiscal_year}"
-        method = _choice(change_method)
-        if method == "sentence_diff":
-            added, removed = sentence_diff(cur.text, p.text)
-            sections += [(f"{label}: added", _clip(added, max_chars)),
-                         (f"{label}: removed", _clip(removed, max_chars))]
-        elif method == "side_by_side":
-            sections += [(f"{cur.kind} FY{cur.fiscal_year}", _clip(cur.text, max_chars)),
-                         (f"{p.kind} FY{p.fiscal_year}", _clip(p.text, max_chars))]
-        else:
-            raise ValueError(f"llm_roles.text_features.change_method: unknown value {method!r}")
-    if want_transcript:
-        tr = [d for d in seen if d.kind == "transcript" and d.fiscal_year == cur.fiscal_year
-              and d.fiscal_quarter == cur.fiscal_quarter]
-        if tr:
-            sections.append((f"Call transcript FY{cur.fiscal_year} Q{cur.fiscal_quarter}",
-                             _clip(tr[-1].text, max_chars)))
-    if not sections:
-        return None, "no_transcript"
-    return NodeInput(ticker=ticker, asof=asof, sections=tuple(sections)), None
+    for name in FEATURE_DOCS[documents][cur.kind]:
+        if not cur.sections.get(name) or not p.sections.get(name):
+            return None, "section_missing"
+        added, removed = sentence_diff(cur.sections[name], p.sections[name])
+        head = (f"{SECTION_LABEL[name]}, {cur.kind} filed {cur.release_ts:%Y-%m-%d} vs "
+                f"{p.kind} filed {p.release_ts:%Y-%m-%d} ({cur.pair_gap} earlier)")
+        sections += [(f"{head}: sentences added", added), (f"{head}: sentences removed", removed)]
+    inp = NodeInput(ticker=ticker, asof=asof, sections=tuple(sections))
+    if len(inp.text()) > max_chars:
+        return None, "over_limit"
+    return inp, None
 
 
 ALERT_DOCS = {"8-K and news": ("8-K", "news"), "8-K only": ("8-K",), "news only": ("news",)}
@@ -404,11 +400,13 @@ def classifier_action(answer: Answer) -> Any:  # noqa: ANN401
     return map_action("event_classifier", answer.answer)  # type: ignore[attr-defined]
 
 
-def text_features_action(answer: Answer) -> dict[str, Any]:
+def text_features_action(answer: Answer) -> dict[str, Any] | None:
     """For each field the action map lists, its entry for the field's value. A field the map
     does not list has no book action (it is still in the feature table for IC scoring). The
     format for numeric fields is an open question (docs/open_questions.md): raises until set."""
     table = decisions.get("llm_roles.text_features.action_map")
+    if table == "score_only":  # no portfolio action until it passes; the output is logged only
+        return None
     if not isinstance(table, dict):
         raise ValueError("llm_roles.text_features.action_map must map field names to tables")
     out = {}
@@ -568,6 +566,9 @@ def node_positions(present: Sequence[str]) -> dict[str, str]:
         raise ValueError("graph.llm_node_position must map node names to pre_cases | pre_risk")
     out = {}
     for name in present:
+        if name not in pos:
+            raise decisions.DecisionPending(
+                f"graph.llm_node_position has no entry for {name}: see llm_roles.{name}.position")
         if pos.get(name) not in POSITIONS:
             raise ValueError(f"graph.llm_node_position.{name} must be one of {POSITIONS}")
         out[name] = pos[name]

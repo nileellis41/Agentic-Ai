@@ -73,6 +73,37 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                           ["spearman", "pearson"], "IC scoring", 2),
     "llm_roles.text_features.ic_grouping": ("text_features", "cross-section the IC is taken over",
                                             ["month", "date"], "IC scoring", 2),
+    "llm_roles.text_features.gate_bypass": ("text_features", "whether the graph's gate runs "
+                                            "before text_features in a score-only run",
+                                            ["every filing (gate applies to the book only)",
+                                             "gate first, as wired"],
+                                            "text_features HPC run (runner --check)", 8),
+    "llm_roles.text_features.decision_time": ("text_features", "when a filing's event is "
+                                              "decided; the forward return starts here",
+                                              ["first market close after acceptance",
+                                               "next market open after acceptance"],
+                                              "text_features events; IC outcome", 8),
+    "llm_roles.text_features.horizon_unit": ("text_features", "unit of horizon_days = 60",
+                                             ["trading days", "calendar days"],
+                                             "IC scoring (forward return)", 3),
+    "llm_roles.text_features.control_tfidf_fit": ("text_features", "what the TF-IDF weights of "
+                                                  "the similarity control are fit on",
+                                                  ["each pair alone",
+                                                   "all filings released before the current one"],
+                                                  "similarity control; incremental IC", 3),
+    "evaluation.text_features_ic_sign": ("evaluation", "how a feature's sign is set before the "
+                                         "IC > 0 pass rule", ["each feature as defined",
+                                                              "a sign per feature fixed before "
+                                                              "scoring"],
+                                         "text_features verdict", 3),
+    "llm_roles.event_classifier.position": ("event_classifier", "where the classifier sits in "
+                                            "the graph", ["pre_cases", "pre_risk"],
+                                            "event_classifier case-study run", 5),
+    "llm_roles.event_classifier.decision_time": ("event_classifier", "when an 8-K event is "
+                                                 "decided", ["first market close after "
+                                                             "acceptance", "next market open "
+                                                             "after acceptance"],
+                                                 "event_classifier case-study run", 5),
     "llm_roles.event_classifier.enabled": ("event_classifier", "turns the node on",
                                            ["true", "false"], "event_classifier node", 5),
     "llm_roles.event_classifier.max_input_chars": ("event_classifier",

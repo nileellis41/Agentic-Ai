@@ -49,9 +49,10 @@ EIGHT_K = ("Item 4.02 Non-Reliance on Previously Issued Financial Statements. "
 
 DOCS = (
     Doc(doc_id="q-2023", kind="10-Q", ticker="ACME", release_ts=datetime(2023, 5, 2, 8),
-        text=PRIOR_10Q, fiscal_year=2023, fiscal_quarter=1),
+        text=PRIOR_10Q, sections={"mdna": PRIOR_10Q}),
     Doc(doc_id="q-2024", kind="10-Q", ticker="ACME", release_ts=datetime(2024, 5, 1, 8),
-        text=CUR_10Q, fiscal_year=2024, fiscal_quarter=1),
+        text=CUR_10Q, sections={"mdna": CUR_10Q, "risk_factors": "Not shown for a 10-Q."},
+        prior_doc_id="q-2023", pair_gap="1y"),
     Doc(doc_id="tr-2024", kind="transcript", ticker="ACME", release_ts=datetime(2024, 4, 30, 17),
         text="On the call we said demand was soft in Europe.", fiscal_year=2024, fiscal_quarter=1),
     Doc(doc_id="news-1", kind="news", ticker="ACME", release_ts=datetime(2024, 5, 2, 12),
@@ -64,7 +65,7 @@ FILING = Doc(doc_id="8k-1", kind="8-K", ticker="ACME", release_ts=datetime(2024,
 
 TEST_VALUES = {
     "llm_roles.text_features.enabled": True,
-    "llm_roles.text_features.documents": "both",
+    "llm_roles.text_features.documents": "Item 1A from 10-K only; MD&A from 10-K and 10-Q",
     "llm_roles.text_features.fields": {
         "tone_change": {"type": "number", "min": -1, "max": 1},
         "control_issue": {"type": "enum", "values": ["yes", "no"]},
@@ -156,8 +157,12 @@ def _quant(seen: dict) -> EventNodes:
 # --- build time: pending keys raise ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("build", [build_text_features, build_alert_explainer,
-                                   build_event_classifier])
+def test_text_features_builds_from_the_shipped_register() -> None:
+    """Every text_features key was approved 2026-12-07 (score-only)."""
+    assert build_text_features(FakeLLM(), asof_col="asof", record=lambda r: None) is not None
+
+
+@pytest.mark.parametrize("build", [build_alert_explainer, build_event_classifier])
 def test_each_node_raises_while_its_keys_are_pending(build) -> None:  # noqa: ANN001
     with pytest.raises(decisions.DecisionPending):
         build(FakeLLM(), asof_col="asof", record=lambda r: None)
@@ -177,6 +182,19 @@ def test_any_single_pending_key_blocks_its_node(approved, key: str) -> None:  # 
 def test_node_position_pending_blocks_the_graph(approved) -> None:  # noqa: ANN001
     approved.make_pending("graph.llm_node_position")
     with pytest.raises(decisions.DecisionPending):
+        run_event(_quant({}), Rules(), _event(), _build(FakeLLM(), []))
+
+
+def test_score_only_logs_features_without_action(approved) -> None:  # noqa: ANN001
+    approved.set({"llm_roles.text_features.action_map": "score_only"})
+    log: list = []
+    res = build_text_features(FakeLLM(), asof_col="asof", record=log.append)(_event())
+    assert res["valid"] and res["answer"]["control_issue"] == "yes" and res["action"] is None
+
+
+def test_node_without_a_position_is_pending(approved) -> None:  # noqa: ANN001
+    approved.set({"graph.llm_node_position": {"text_features": "pre_cases"}})
+    with pytest.raises(decisions.DecisionPending, match="has no entry"):
         run_event(_quant({}), Rules(), _event(), _build(FakeLLM(), []))
 
 
@@ -369,19 +387,43 @@ def test_sentence_diff() -> None:
     assert "will retire" in removed and "Revenue grew" not in added + removed
 
 
-def test_text_features_input_point_in_time() -> None:
-    inp, why = text_features_input(DOCS, "ACME", ASOF, documents="both",
-                                   change_method="sentence_diff", max_chars=5000, sealed=2025)
+DOCS_RULE = "Item 1A from 10-K only; MD&A from 10-K and 10-Q"
+
+
+def _tf_input(docs=DOCS, asof=ASOF, max_chars=60000):  # noqa: ANN001, ANN202
+    return text_features_input(docs, "ACME", asof, documents=DOCS_RULE,
+                               change_method="sentence_diff", max_chars=max_chars, sealed=2025)
+
+
+def test_text_features_input_sections_and_pointer() -> None:
+    inp, why = _tf_input()
     assert why is None
     labels = [label for label, _ in inp.sections]
-    assert labels[0].endswith("added") and labels[1].endswith("removed")
-    assert labels[2].startswith("Call transcript")
-    early, why = text_features_input(DOCS, "ACME", datetime(2024, 4, 1), documents="both",
-                                     change_method="sentence_diff", max_chars=5000, sealed=2025)
-    # the 2024 10-Q was not public yet; the 2023 one has no prior-year filing: skipped, counted
-    assert early is None and why == "missing_prior_year_filing"
+    assert labels == [
+        "MD&A, 10-Q filed 2024-05-01 vs 10-Q filed 2023-05-02 (1y earlier): sentences added",
+        "MD&A, 10-Q filed 2024-05-01 vs 10-Q filed 2023-05-02 (1y earlier): sentences removed"]
+    assert "Not shown for a 10-Q" not in inp.text()  # Item 1A comes from 10-Ks only
     assert "after the decision" not in " ".join(
         d.text for d in point_in_time(DOCS, "ACME", ASOF, 2025))
+
+
+def test_text_features_skips_are_counted_never_filled() -> None:
+    early, why = _tf_input(asof=datetime(2024, 4, 1))  # 2024 10-Q not public; 2023 has no pair
+    assert early is None and why == "missing_prior_year_filing"
+    no_mdna = DOCS[1].model_copy(update={"sections": {}})
+    assert _tf_input(docs=(DOCS[0], no_mdna))[1] == "section_missing"
+    assert _tf_input(max_chars=50)[1] == "over_limit"  # longer than the limit: skipped, not cut
+
+
+def test_ten_k_shows_item_1a_and_mdna() -> None:
+    prior = Doc(doc_id="k1", kind="10-K", ticker="ACME", release_ts=datetime(2023, 2, 1),
+                text="", sections={"risk_factors": "Old risk.", "mdna": "Old mdna."})
+    cur = Doc(doc_id="k2", kind="10-K", ticker="ACME", release_ts=datetime(2024, 2, 1), text="",
+              sections={"risk_factors": "New risk.", "mdna": "New mdna."}, prior_doc_id="k1",
+              pair_gap="1y")
+    inp, _ = _tf_input(docs=(prior, cur))
+    heads = [label.split(",")[0] for label, _ in inp.sections]
+    assert heads == ["Item 1A Risk Factors"] * 2 + ["MD&A"] * 2
 
 
 def test_sealed_year_is_refused() -> None:

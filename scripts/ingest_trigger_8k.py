@@ -52,7 +52,7 @@ def main() -> None:
                           limiter=RateLimiter(cfg.edgar.max_rps),
                           max_retries=cfg.edgar.max_retries, refresh=False)
         edgar = EdgarClient(fetcher)
-        idx = (index_rows(root, edgar, syms, sealed, FORMS)
+        idx = (index_rows(root, edgar, syms, sealed, FORMS, decisions.get("data.cik_map"))
                .filter(pl.col("filing_date").dt.year().is_in(YEARS))
                .with_columns(pl.col("items").fill_null("").str.split(",")
                              .list.eval(pl.element().str.strip_chars()).alias("item_list"))

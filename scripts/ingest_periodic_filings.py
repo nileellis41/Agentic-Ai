@@ -2,12 +2,13 @@
 
     uv run --env-file=.env python scripts/ingest_periodic_filings.py
 
-Mechanical only (tc.data.periodic): filing timestamp, form, period of report, the prior-year
-comparable filing, and the raw text of Item 1A (Risk Factors) and MD&A. No change or diff is
-computed (that needs llm_roles.text_features.change_method). Missing values are counted with a
-status, never filled. Filings dated in the sealed year are dropped before anything else and their
-documents are never requested. 2015 filings that are the prior of a 2016 filing are extracted
-too (in_scope = false) so the pairs can be used later.
+Mechanical only (tc.data.periodic): filing timestamp, form, period of report, the comparable
+filing (prior-year; for 2026 filings the one filed in 2024, pair_gap = 2y), and the raw text of
+Item 1A (Risk Factors) and MD&A. No change or diff is computed here. Missing values are counted
+with a status, never filled. Filings dated in the sealed year are dropped before anything else
+and never requested. APA maps to Apache Corp's CIK before 2021-03-01 (register data.cik_map).
+2015 filings that are the prior of a 2016 filing are extracted too (in_scope = false).
+Sections extracted by an earlier run are reused (same documents, same rules).
 
 Writes data/parquet/text_features/periodic_filings.parquet and
 reports/text_features/periodic_coverage.md. Responses are cached on disk (rule 3).
@@ -44,6 +45,18 @@ OUT = ("parquet", "text_features", "periodic_filings.parquet")
 REPORT = Path("reports/text_features/periodic_coverage.md")
 
 
+EXTRACTED = ("doc_status", "risk_factors", "risk_factors_status", "mdna", "mdna_status")
+
+
+def previous(root: Path) -> dict[str, dict]:
+    """Sections already extracted by an earlier run, by accession (the rules have not changed)."""
+    path = root.joinpath(*OUT)
+    if not path.exists():
+        return {}
+    df = pl.read_parquet(path, columns=["accession", *EXTRACTED])
+    return {r["accession"]: {k: r[k] for k in EXTRACTED} for r in df.iter_rows(named=True)}
+
+
 def add_report_dates(fetcher: Fetcher, idx: pl.DataFrame) -> pl.DataFrame:
     """Period of report per accession, from the (cached) submissions JSON of each CIK."""
     want = set(idx["accession"].to_list())
@@ -77,8 +90,9 @@ def main() -> None:
                           limiter=RateLimiter(cfg.edgar.max_rps),
                           max_retries=cfg.edgar.max_retries, refresh=False)
         edgar = EdgarClient(fetcher)
-        idx = add_report_dates(fetcher, index_rows(root, edgar, syms, sealed, PERIODIC_FORMS)
-                               .drop("items"))
+        cik_map = decisions.get("data.cik_map")
+        idx = add_report_dates(fetcher, index_rows(root, edgar, syms, sealed, PERIODIC_FORMS,
+                                                   cik_map).drop("items"))
         rows = []
         for sym in syms:
             g = [{**r, "report_date": parse_report_date(r.pop("report_date_s"))}
@@ -89,8 +103,12 @@ def main() -> None:
         priors = set(tbl.filter(pl.col("in_scope"))["prior_accession"].drop_nulls().to_list())
         tbl = tbl.filter(pl.col("in_scope") | pl.col("accession").is_in(list(priors)))
         print(f"filings to extract: {tbl.height} ({tbl['in_scope'].sum()} in scope)", flush=True)
+        done = previous(root)
         out = []
         for i, r in enumerate(tbl.iter_rows(named=True), 1):
+            if r["accession"] in done:  # extracted by an earlier run: same document, same rules
+                out.append({**r, **done[r["accession"]]})
+                continue
             url = (f"{ARCHIVES_ROOT}/Archives/edgar/data/{r['cik']}/"
                    f"{r['accession'].replace('-', '')}/{r['primary_document']}")
             try:
@@ -127,7 +145,8 @@ def write_report(res: pl.DataFrame, syms: list[str]) -> None:
         pl.len().alias("filings"),
         (pl.col("form") == "10-K").sum().alias("10-K"),
         (pl.col("form") == "10-Q").sum().alias("10-Q"),
-        (pl.col("pair_status") == "paired").sum().alias("with_prior_year_pair"),
+        (pl.col("pair_status") == "paired").sum().alias("with_pair"),
+        (pl.col("pair_gap") == "2y").sum().alias("of_which_2y_gap"),
         (pl.col("doc_status") != "ok").sum().alias("document_failed"),
         (pl.col("risk_factors_status") != "ok").sum().alias("risk_factors_failed"),
         (pl.col("mdna_status") != "ok").sum().alias("mdna_failed"),

@@ -9,7 +9,6 @@ from tc.data.periodic import (
     IRREGULAR,
     NO_PRIOR,
     PAIRED,
-    PRIOR_SEALED,
     SECTIONS,
     extract_section,
     pair_prior,
@@ -46,11 +45,30 @@ def test_incomplete_prior_year_is_not_paired() -> None:
     assert out["q3-2016"]["pair_status"] == IRREGULAR and out["q3-2016"]["prior_accession"] is None
 
 
-def test_after_sealed_year_prior_is_sealed() -> None:
-    rows = _year(2023) + [_row("q1-2026", "10-Q", date(2026, 3, 31), date(2026, 5, 1))]
+def test_after_sealed_year_pairs_with_the_2024_filing_2y_gap() -> None:
+    rows = _year(2022) + _year(2023) + [
+        _row("k-2025", "10-K", date(2025, 12, 31), date(2026, 2, 15)),
+        _row("q1-2026", "10-Q", date(2026, 3, 31), date(2026, 5, 1)),
+        _row("q2-2026", "10-Q", date(2026, 6, 30), date(2026, 8, 1))]
     out = {r["accession"]: r for r in pair_prior(rows, sealed=2025)}
-    assert out["q1-2026"]["pair_status"] == PRIOR_SEALED
-    assert out["q1-2026"]["prior_accession"] is None
+    assert out["k-2025"]["prior_accession"] == "k-2023" and out["k-2025"]["pair_gap"] == "2y"
+    assert out["q2-2026"]["pair_status"] == NO_PRIOR  # no 10-Q filed in 2024 here
+    assert out["q2-2023"]["pair_gap"] == "1y"
+
+
+def test_after_sealed_year_quarters_count_back_before_the_first_10k() -> None:
+    """A September fiscal year: 10-Qs in Jan/Apr/Jul 2026 are Q1-Q3 of the year the Oct 10-K
+    closes; each pairs with the same quarter filed in 2024."""
+    def fy(y: int) -> list[dict]:
+        return [_row(f"q1-{y}", "10-Q", date(y - 1, 12, 31), date(y, 1, 30)),
+                _row(f"q2-{y}", "10-Q", date(y, 3, 31), date(y, 4, 30)),
+                _row(f"q3-{y}", "10-Q", date(y, 6, 30), date(y, 7, 30)),
+                _row(f"k-{y}", "10-K", date(y, 9, 30), date(y, 10, 30))]
+    rows = fy(2023) + fy(2024) + fy(2026)
+    out = {r["accession"]: r for r in pair_prior(rows, sealed=2025)}
+    for q in ("q1", "q2", "q3", "k"):
+        assert out[f"{q}-2026"]["prior_accession"] == f"{q}-2024"
+        assert out[f"{q}-2026"]["pair_gap"] == "2y" and out[f"{q}-2026"]["pair_status"] == PAIRED
 
 
 def test_report_dates_block() -> None:
