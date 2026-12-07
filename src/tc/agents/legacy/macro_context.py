@@ -1,4 +1,7 @@
-"""Point-in-time macro inputs for the LLM Risk Manager (docs/agents_v2.md section 8).
+"""LEGACY (retired 2026-12-07 with the LLM Risk Manager; its register keys llm_risk.macro_inputs.*
+are status: retired, so `MacroInputsCfg.from_register` refuses).
+
+Point-in-time macro inputs for the LLM Risk Manager (docs/agents_v2.md section 8).
 
 Reads the macro dashboard export (`data/reference/macro_overlay/`): Fed statements, minutes,
 press conferences and speeches; the weekly regime; daily VIX. Everything shown is released

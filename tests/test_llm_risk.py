@@ -23,7 +23,7 @@ from tc.agents.legacy.llm_risk import (
     require_ready,
     unset_decisions,
 )
-from tc.agents.macro_context import MacroInputsCfg, MacroSources, macro_fields, minutes_body
+from tc.agents.legacy.macro_context import MacroInputsCfg, MacroSources, macro_fields, minutes_body
 from tc.agents.messages import Case, Evidence, PMDecision
 from tc.control.event_graph import RISK_BULL_KEY, EventNodes, Rules, run_event
 from tc.llm.backend import Completion
@@ -75,7 +75,7 @@ def _reply(keep: float) -> str:
 
 def test_llm_risk_can_cut_and_sees_both_cases_and_macro() -> None:
     be, log = FakeBackend(_reply(0.5)), []
-    risk = make_llm_risk(be, _template(), _ctx, LEVELS, asof_col="asof", record=log.append)
+    risk = make_llm_risk(be, _template(), _ctx, LEVELS, invalid_keep=1.0, asof_col="asof", record=log.append)
     out = run_event(_nodes(risk), Rules(highvol_gate=False), {"asof": T0})
     assert out["trace"][-3:] == ["pm", "risk", "audit"]
     assert out["final_size"] == pytest.approx(0.5)
@@ -85,7 +85,7 @@ def test_llm_risk_can_cut_and_sees_both_cases_and_macro() -> None:
 
 
 def test_llm_risk_can_never_enlarge() -> None:
-    risk = make_llm_risk(FakeBackend(_reply(1.0)), _template(), _ctx, LEVELS, asof_col="asof",
+    risk = make_llm_risk(FakeBackend(_reply(1.0)), _template(), _ctx, LEVELS, invalid_keep=1.0, asof_col="asof",
                          record=lambda r: None)
     out = run_event(_nodes(risk), Rules(highvol_gate=False), {"asof": T0})
     assert out["final_size"] == pytest.approx(1.0)  # keep 1.0 = PM's size, no more
@@ -93,14 +93,14 @@ def test_llm_risk_can_never_enlarge() -> None:
 
 def test_invalid_answer_keeps_pm_size_and_is_logged() -> None:
     log: list = []
-    risk = make_llm_risk(FakeBackend("I think we should cut"), _template(), _ctx, LEVELS,
+    risk = make_llm_risk(FakeBackend("I think we should cut"), _template(), _ctx, LEVELS, invalid_keep=1.0,
                          asof_col="asof", record=log.append)
     out = run_event(_nodes(risk), Rules(highvol_gate=False), {"asof": T0})
     assert out["final_size"] == pytest.approx(1.0) and log[0]["parsed"] is None
 
 
 def test_full_cut_reports_reason() -> None:
-    risk = make_llm_risk(FakeBackend(_reply(0.0)), _template(), _ctx, LEVELS, asof_col="asof",
+    risk = make_llm_risk(FakeBackend(_reply(0.0)), _template(), _ctx, LEVELS, invalid_keep=1.0, asof_col="asof",
                          record=lambda r: None)
     out = run_event(_nodes(risk), Rules(highvol_gate=False), {"asof": T0})
     assert out["final_size"] == 0.0 and out["no_trade"].startswith("risk_llm")
@@ -149,16 +149,13 @@ def test_register_refuses_until_user_sets_rules() -> None:
                                     asof_col="asof", record=lambda r: None)
 
 
-def test_invalid_answer_rule_comes_from_register(register) -> None:  # noqa: ANN001
-    register.make_pending("llm_risk.invalid_answer_keep_fraction")
-    with pytest.raises(decisions.DecisionPending):
+def test_retired_keys_are_refused() -> None:
+    """llm_risk.* are status: retired (2026-12-07): the register gives nothing to this node."""
+    with pytest.raises(decisions.DecisionPending, match="retired"):
         make_llm_risk(FakeBackend("x"), _template(), _ctx, LEVELS, asof_col="asof",
                       record=lambda r: None)
-
-
-def test_macro_inputs_from_register() -> None:
-    c = MacroInputsCfg.from_register()
-    assert (c.fed_doc_max_days, c.fed_doc_chars, c.vix_change_weeks) == (60, 6000, 4)
+    with pytest.raises(decisions.DecisionPending, match="retired"):
+        MacroInputsCfg.from_register()
 
 
 def test_template_fields_match() -> None:

@@ -1,5 +1,6 @@
 # Decision register. Only Nile sets status: approved.
 # approved = Nile decided. pending = needs a decision. confirm = in use, written by Claude, needs sign-off.
+# retired = belongs to retired code (tc.agents.legacy); never read by live code.
 
 architecture:
   llm_runs_in_agent_graph:     {status: approved, value: true, by: nile, date: 2026-12-07}
@@ -109,17 +110,17 @@ cases:
 auditor:
   role_for_llm_cuts: {status: pending, value: null, note: "was config/agentic_risk.yaml auditor.role_for_llm_cuts (null)"}
 
-llm_risk:
-  invalid_answer_keep_fraction: {status: confirm, value: 1.0, note: "tc.agents.llm_risk: an invalid answer keeps the PM size (agents_v2 section 8)"}
+llm_risk:   # RETIRED 2026-12-07: read only by tc.agents.legacy; decisions.get refuses every key
+  invalid_answer_keep_fraction: {status: retired, value: 1.0, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was tc.agents.llm_risk: an invalid answer keeps the PM size (agents_v2 section 8)"}
   macro_inputs:
-    fed_doc_max_days:  {status: approved, value: 60, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, copied from config/overlay.yaml inputs (v1)"}
-    fed_doc_chars:     {status: approved, value: 6000, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
-    fed_speech_days:   {status: approved, value: 7, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
-    fed_speech_chars:  {status: approved, value: 3000, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
-    fed_speech_max:    {status: approved, value: 5, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
-    vix_change_weeks:  {status: approved, value: 4, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; tc.agents.macro_context.vix_line default (VIX and its 4-week change)"}
-  seed:              {status: confirm, value: 20261207, note: "config/agentic_risk.yaml models.*.seed, from v1 overlay"}
-  max_output_tokens: {status: confirm, value: 600, note: "config/agentic_risk.yaml models.*.max_output_tokens, from v1 overlay"}
+    fed_doc_max_days:  {status: retired, value: 60, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was v2 baseline, revisit; config/agentic_risk.yaml, copied from config/overlay.yaml inputs (v1)"}
+    fed_doc_chars:     {status: retired, value: 6000, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
+    fed_speech_days:   {status: retired, value: 7, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
+    fed_speech_chars:  {status: retired, value: 3000, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
+    fed_speech_max:    {status: retired, value: 5, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
+    vix_change_weeks:  {status: retired, value: 4, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was v2 baseline, revisit; tc.agents.macro_context.vix_line default (VIX and its 4-week change)"}
+  seed:              {status: retired, value: 20261207, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was config/agentic_risk.yaml models.*.seed, from v1 overlay"}
+  max_output_tokens: {status: retired, value: 600, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was config/agentic_risk.yaml models.*.max_output_tokens, from v1 overlay"}
 
 book_builder:   # tc.portfolio.engine (books E, O, H); values copied from config/portfolio.yaml on 2026-12-07
   E:

@@ -53,9 +53,18 @@ def test_no_entry_is_both_approved_and_written_by_claude() -> None:
         if isinstance(node, dict) and "status" in node:
             if node["status"] == "approved":
                 assert node.get("by") == "nile", path
-            assert node["status"] in ("approved", "pending", "confirm"), path
+            assert node["status"] in ("approved", "pending", "confirm", "retired"), path
             return
         if isinstance(node, dict):
             for k, v in node.items():
                 walk(v, f"{path}.{k}" if path else k)
     walk(_shipped(), "")
+
+
+def test_no_live_code_reads_retired_keys() -> None:
+    """Keys with status: retired (llm_risk.*) are read only under tc/agents/legacy."""
+    import re
+    src = SHIPPED_REGISTER.parents[1] / "src"
+    hits = [str(f.relative_to(src)) for f in src.rglob("*.py")
+            if "legacy" not in f.parts and re.search(r"llm_risk\.", f.read_text(encoding="utf-8"))]
+    assert hits == []
