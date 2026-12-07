@@ -118,8 +118,8 @@ llm_risk:
     fed_speech_chars:  {status: approved, value: 3000, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
     fed_speech_max:    {status: approved, value: 5, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml, from v1 overlay"}
     vix_change_weeks:  {status: approved, value: 4, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; tc.agents.macro_context.vix_line default (VIX and its 4-week change)"}
-  seed:              {status: approved, value: 20261207, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml models.*.seed, from v1 overlay"}
-  max_output_tokens: {status: approved, value: 600, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; config/agentic_risk.yaml models.*.max_output_tokens, from v1 overlay"}
+  seed:              {status: confirm, value: 20261207, note: "config/agentic_risk.yaml models.*.seed, from v1 overlay"}
+  max_output_tokens: {status: confirm, value: 600, note: "config/agentic_risk.yaml models.*.max_output_tokens, from v1 overlay"}
 
 book_builder:   # tc.portfolio.engine (books E, O, H); values copied from config/portfolio.yaml on 2026-12-07
   E:
