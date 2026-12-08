@@ -13,7 +13,7 @@ import argparse
 import json
 from pathlib import Path
 
-from tc.portfolio.alloc import AllocCtx, freeze, load_alloc_cfg, run
+from tc.portfolio.legacy.alloc import AllocCtx, freeze, load_alloc_cfg, run
 
 ROOT = Path(__file__).resolve().parents[1]
 

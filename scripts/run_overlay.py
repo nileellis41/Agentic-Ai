@@ -17,7 +17,7 @@
 LEGACY (2026-12-07, LLM role v2): this script is overlay v1, kept only so v1 can be reproduced.
 The weekly whole-book call and the pre- and post-earnings triggers are off: `inputs` and `call`
 drop those decisions unless `--legacy-v1` is given. The filing trigger is unchanged. New LLM work
-runs as nodes inside the agents v2 graph (tc.agents.llm_nodes). src/tc/portfolio/overlay.py and
+runs as nodes inside the agents v2 graph (tc.agents.llm_nodes). src/tc/portfolio/legacy/overlay.py and
 its prompts are frozen in reports/portfolio/frozen_C.json and are not edited.
 """
 
@@ -38,8 +38,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from tc.data.cache import DiskCache  # noqa: E402
 from tc.llm.backend import CachedBackend, OpenAICompatBackend  # noqa: E402
-from tc.portfolio import enhanced as en  # noqa: E402
-from tc.portfolio import overlay as ov  # noqa: E402
+from tc.portfolio.legacy import enhanced as en  # noqa: E402
+from tc.portfolio.legacy import overlay as ov  # noqa: E402
 
 # Overlay v1 triggers switched off by LLM role v2; run only with --legacy-v1 (v1 reproduction).
 LEGACY_V1_KINDS = ("weekly", "pre_earnings", "post_earnings")

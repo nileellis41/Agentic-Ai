@@ -1,4 +1,4 @@
-"""Stock-picking v2, enhanced index (tc.portfolio.enhanced): point-in-time, weights, buffer."""
+"""Stock-picking v2, enhanced index (tc.portfolio.legacy.enhanced): point-in-time, weights, buffer."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from tc.portfolio import enhanced as en
+from tc.portfolio.legacy import enhanced as en
 
 
 def _facts(rows: list[dict]) -> pl.DataFrame:

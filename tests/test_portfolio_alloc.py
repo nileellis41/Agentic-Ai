@@ -1,4 +1,4 @@
-"""Held books F and M (tc.portfolio.alloc): drift rebalancing, costs, no look-ahead, 2025 gap."""
+"""Held books F and M (tc.portfolio.legacy.alloc): drift rebalancing, costs, no look-ahead, 2025 gap."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 import yaml
 
-from tc.portfolio import alloc as al
+from tc.portfolio.legacy import alloc as al
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -112,7 +112,8 @@ def test_equal_weight_survives_the_gap_day() -> None:
 def _ctx(tmp: Path) -> al.AllocCtx:
     for f in (*al.FROZEN_CODE, "docs/portfolio_prereg.md", "config/alloc.yaml"):
         (tmp / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO / f, tmp / f)
+        src = REPO / f.replace("tc/portfolio/", "tc/portfolio/legacy/")  # moved 2026-12-08
+        shutil.copy(src if src.is_file() else REPO / f, tmp / f)
     return al.AllocCtx(root=tmp, cfg=al.load_alloc_cfg(tmp / "config" / "alloc.yaml"))
 
 

@@ -135,10 +135,10 @@ def post_cutoff_years(model: str, years: list[int], reader: Reader) -> list[int]
 
 def v1_panel(path: Path = CACHE / "v1_composite.parquet") -> pl.DataFrame:
     """date (month-end), ticker, v1_composite_z: V1's composite score per month-end
-    (tc.portfolio.enhanced.build_signals, 'base'). Built once and cached."""
+    (tc.portfolio.legacy.enhanced.build_signals, 'base'). Built once and cached."""
     if path.is_file():
         return pl.read_parquet(path)
-    from tc.portfolio.enhanced import Ctx, build_signals, load_data, load_enhanced_cfg
+    from tc.portfolio.legacy.enhanced import Ctx, build_signals, load_data, load_enhanced_cfg
     ctx = Ctx(root=ROOT, cfg=load_enhanced_cfg(ROOT / "config" / "enhanced.yaml"))
     data = load_data(ctx)
     d64 = data.dates.astype("datetime64[D]")

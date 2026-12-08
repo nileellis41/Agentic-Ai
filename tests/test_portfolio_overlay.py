@@ -1,4 +1,4 @@
-"""Version C overlay (tc.portfolio.overlay): timing, cuts only, parsing, base equivalence."""
+"""Version C overlay (tc.portfolio.legacy.overlay): timing, cuts only, parsing, base equivalence."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from tc.portfolio import enhanced as en
-from tc.portfolio import overlay as ov
+from tc.portfolio.legacy import enhanced as en
+from tc.portfolio.legacy import overlay as ov
 
 DAYS = np.array(["2024-03-04", "2024-03-05", "2024-03-06", "2024-03-07", "2024-03-08",
                  "2024-03-11"], dtype="datetime64[D]")

@@ -26,5 +26,6 @@ def test_v1_weekly_and_earnings_triggers_are_off_by_default() -> None:
 
 def test_frozen_v1_code_unchanged() -> None:
     frozen = json.loads((ROOT / "reports/portfolio/frozen_C.json").read_text(encoding="utf-8"))
-    path = "src/tc/portfolio/overlay.py"
-    assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == frozen["hashes"][path]
+    # moved to tc.portfolio.legacy on 2026-12-08 (Nile); the freeze names the old path
+    path, frozen_as = "src/tc/portfolio/legacy/overlay.py", "src/tc/portfolio/overlay.py"
+    assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == frozen["hashes"][frozen_as]

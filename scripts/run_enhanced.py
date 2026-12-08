@@ -12,7 +12,7 @@ import argparse
 import json
 from pathlib import Path
 
-from tc.portfolio.enhanced import Ctx, build_signals, freeze, load_data, load_enhanced_cfg, run
+from tc.portfolio.legacy.enhanced import Ctx, build_signals, freeze, load_data, load_enhanced_cfg, run
 
 ROOT = Path(__file__).resolve().parents[1]
 
