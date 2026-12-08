@@ -15,6 +15,8 @@ dependencies = [
     "pydantic>=2.7",
     "pyyaml>=6.0",  # approved 2026-10-28 for config/config.yaml
     "scikit-learn>=1.4",  # approved 2026-12-01 for event-vol baselines (pulls scipy)
+    "openpyxl>=3.1.5",
+    "fastexcel>=0.22.0",
 ]
 
 [project.optional-dependencies]

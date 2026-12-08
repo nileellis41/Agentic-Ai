@@ -108,6 +108,108 @@ class Sleeve:
         return self.returns(rules).select("date", "ret", "turnover")
 
 
+@dataclass
+class HYSleeve:
+    """HY version B (agents_v2 section 6): book H's quant nodes, one graph pass per week, the
+    HY weight carried from week to week; return = w x HY + (1 - w) x Treasury - cash
+    (sleeves.return_series.hy; Treasury leg sleeves.hy_treasury_leg)."""
+
+    name: str = "hy"
+    periods_per_year: int = 52
+    data: Path = DATA
+
+    def panel(self) -> pl.DataFrame:
+        f = self.data / "hy" / "panel.parquet"
+        if not f.is_file():
+            raise BookDataMissingError(f"sleeve hy: no data in {f.parent}")
+        return pl.read_parquet(f)
+
+    def windows(self) -> dict[str, tuple[date, date]]:
+        from tc.agents.sleeves import windows
+        return windows("hy")
+
+    def returns(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
+        from tc.agents.books import columns, make_highvol_gate, make_nodes, quant_risk  # noqa: F401
+        from tc.agents.cases import build_case, fit_scaler
+        from tc.agents.pm import PMParams, fit_band
+        from tc.agents.sleeves import _ts
+        from tc.control.event_graph import run_event
+        panel = self.panel().with_columns(pl.col("date").map_elements(
+            _ts, return_dtype=pl.Datetime).alias("decision_ts"))
+        a, b = self.windows()["fit"]
+        from tc.agents.books import specs
+        bull, bear = specs("hy")
+        cols = columns("hy")
+        pit = panel.drop("hy_ret_next", "ust_ret_next", "cash_next")
+        scaler = fit_scaler(pit, cols, ts_col="decision_ts", start=_ts(a), end=_ts(b))
+        fit_rows = pit.filter((pl.col("date") >= a) & (pl.col("date") <= b)).to_dicts()
+        band = fit_band(fit_rows, lambda r: build_case("bull", r, bull, scaler, r["decision_ts"]),
+                        lambda r: build_case("bear", r, bear, scaler, r["decision_ts"]))
+        nodes = make_nodes("hy", scaler, PMParams(book="hy", band=band), make_highvol_gate(0.0),
+                           asof_col="decision_ts")
+        rules = rules.model_copy(update={"highvol_gate": False})
+        held, out = 1.0, []
+        for e, r in zip(pit.to_dicts(), panel.iter_rows(named=True), strict=True):
+            e["prev_weight"] = held
+            st = run_event(nodes, rules, e)
+            d = st.get("decision")
+            w = float(st.get("final_size") or 0.0) if d is not None else held
+            out.append({"date": r["date"], "ret": w * r["hy_ret_next"] + (1 - w) *
+                        r["ust_ret_next"] - r["cash_next"], "turnover": abs(w - held),
+                        "net": d.net if d is not None else 0.0, "weight": w})
+            held = w
+        return pl.DataFrame(out)
+
+    def run(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
+        return self.returns(rules).select("date", "ret", "turnover")
+
+
+@dataclass
+class EquityStandIn:
+    """Equity sleeve stand-in (sleeves.equity.stand_in, confirm): 01_Returns_Regime_v2 and
+    02_Estimates_v2 fail the audit and SPXT was not returned, so version B cannot run; the
+    combined book holds SPY (Alpaca adjusted closes, data/parquet/core_bars, read only) in
+    excess of cash, monthly. Passive: no agents, no turnover."""
+
+    name: str = "equity"
+    periods_per_year: int = 12
+    data: Path = DATA
+
+    def windows(self) -> dict[str, tuple[date, date]]:
+        from tc.agents.sleeves import windows
+        return windows("other")
+
+    def returns(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
+        import decisions
+        sealed = int(decisions.get("evaluation.sealed_year"))
+        spy = (pl.read_parquet(ROOT / "data" / "parquet" / "core_bars" / "SPY.parquet")
+               .filter(pl.col("date").dt.year() != sealed).sort("date")
+               .with_columns(pl.col("date").dt.month_end().alias("me"))
+               .group_by("me", maintain_order=True).last().sort("me"))
+        cash = (pl.read_parquet(self.data / "hy" / "panel.parquet")
+                .with_columns(pl.col("date").dt.month_end().alias("me"))
+                .group_by("me").agg((pl.col("cash_next") * 52 / 12).last().alias("cash")))
+        df = spy.with_columns((pl.col("close").shift(-1) / pl.col("close") - 1).alias("r"),
+                              pl.col("me").shift(-1).alias("next"))
+        df = df.filter(pl.col("next") == pl.col("me").dt.offset_by("1mo").dt.month_end())
+        df = df.join(cash, on="me", how="left")
+        return df.select(pl.col("me").alias("date"),
+                         (pl.col("r") - pl.col("cash").fill_null(0.0)).alias("ret"),
+                         pl.lit(0.0).alias("turnover"), pl.lit(0.0).alias("net"))
+
+    def run(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
+        return self.returns(rules).select("date", "ret", "turnover")
+
+
+def monthly(df: pl.DataFrame) -> pl.DataFrame:
+    """A weekly sleeve's returns compounded to calendar months (month-end dates)."""
+    return (df.with_columns(pl.col("date").dt.month_end().alias("m"))
+            .group_by("m", maintain_order=True)
+            .agg(((pl.col("ret") + 1).product() - 1).alias("ret"),
+                 pl.col("turnover").sum(), pl.col("net").last())
+            .rename({"m": "date"}).sort("date"))
+
+
 def llm_names() -> set[str]:
     """The names the LLM covers: the tickers of the text_features filing table."""
     f = ROOT / "data" / "parquet" / "text_features" / "periodic_filings.parquet"
@@ -135,7 +237,7 @@ def equity_inputs(panel: pl.DataFrame) -> pl.DataFrame:
 class Combined:
     """The combined book over the sleeves whose data exists (sleeves.combined.*)."""
 
-    members: tuple[str, ...] = ("equity", "intl_bonds", "us_rates", "fx", "commodities")
+    members: tuple[str, ...] = ("equity", "hy", "us_rates", "fx", "commodities")
     name: str = "combined"
     periods_per_year: int = 12
     data: Path = DATA
@@ -146,7 +248,12 @@ class Combined:
 
     def run(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
         from tc.agents.sleeves import MACRO, combine
-        rets = {m: Sleeve(m, data=self.data).returns(rules) for m in self.members}
+        rets = {}
+        for m in self.members:
+            book = get_book(m)
+            r = book.returns(rules)
+            rets[m] = monthly(r) if book.periods_per_year == 52 else r.with_columns(
+                pl.col("date").dt.month_end())
         return combine(rets, scaled=tuple(m for m in self.members if m in MACRO)).select(
             "date", "ret", "turnover")
 
@@ -154,6 +261,11 @@ class Combined:
 def get_book(name: str) -> Book:
     if name == "synthetic_hy":
         return SyntheticHY()
+    if name == "hy":
+        return HYSleeve(data=DATA)
+    if name == "equity" and not (DATA / "equity" / "panel.parquet").is_file() \
+            and (DATA / "hy" / "panel.parquet").is_file():
+        return EquityStandIn(data=DATA)
     if name in SLEEVES:
         return Sleeve(name, data=DATA)
     if name == "combined":

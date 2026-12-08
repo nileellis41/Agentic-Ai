@@ -37,7 +37,7 @@ import yaml
 
 import decisions
 from tc.control.event_graph import Rules
-from tc.experiments.books import get_book
+from tc.experiments.books import BookDataMissingError, get_book
 from tc.experiments.metrics import deflated_sharpe, series_stats
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -105,9 +105,16 @@ def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFram
     ledger_path = runs / "ledger.jsonl"
     rows, new_trials = [], []
     results: dict[tuple[str, str], pl.DataFrame] = {}
+    blocked = {}
     for book_name in exp["books"]:
         book = get_book(book_name)
-        windows = book.windows()
+        try:
+            windows = book.windows()
+            if hasattr(book, "panel"):
+                book.panel()
+        except BookDataMissingError as exc:  # blocked: listed in the comparison, not run
+            blocked[book_name] = str(exc)
+            continue
         for v in variants:
             df = run_variant(book_name, v)
             results[(book_name, v["name"])] = df
@@ -148,7 +155,8 @@ def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFram
                                                        "sharpe", "max_drawdown",
                                                        "turnover_per_year", "trades")},
                              "deflated_sharpe": dsr, "trials": len(trials)})
-    table = pl.DataFrame(rows)
+    rows += [{"book": b, "variant": "blocked", "window": why} for b, why in blocked.items()]
+    table = pl.DataFrame(rows, infer_schema_length=None)
     table.write_csv(out / "comparison.csv")
     (out / "manifest.json").write_text(json.dumps({
         "experiment": exp["name"], "family": exp["family"], "run_id": run_id,
