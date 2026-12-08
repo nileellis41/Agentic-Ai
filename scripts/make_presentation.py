@@ -21,7 +21,22 @@ import matplotlib.pyplot as plt  # noqa: E402
 import polars as pl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "reports" / "presentation"
+OUT = ROOT / "reports" / "presentation"  # the substitute run's; another tag: presentation_<tag>
+
+
+def tag_dirs(tag: str) -> tuple[Path, Path, Path]:
+    """(output folder, data folder, reports/universe folder) for a run tag, so a swap test never
+    overwrites or reads the substitute run's files (Nile 2026-12-08, decision 6)."""
+    import os
+    out = OUT if tag == "substitute" else ROOT / "reports" / f"presentation_{tag}"
+    data = Path(os.environ["TC_UNIVERSE_DIR"]) if os.environ.get("TC_UNIVERSE_DIR") else None
+    if data is None:
+        sub = ROOT / "data" / "parquet" / "universe_substitute"  # kept by the real swap
+        data = sub if tag == "substitute" and sub.is_dir() else (
+            ROOT / "data" / "parquet" / ("universe" if tag in ("substitute", "bloomberg")
+                                         else f"universe_{tag}"))
+    rep = ROOT / "reports" / ("universe" if tag == "substitute" else f"universe_{tag}")
+    return out, data, rep
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 TEXT2, GRID = "#666666", "#e6e6e6"
 DIAGRAM = """```mermaid
@@ -62,7 +77,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--tag", default="substitute")
     a = p.parse_args(argv)
     src = ROOT / "reports" / "universe_report" / a.tag
-    OUT.mkdir(parents=True, exist_ok=True)
+    out, data, urep = tag_dirs(a.tag)
+    out.mkdir(parents=True, exist_ok=True)
     L = ["# Agentic AI: quant agent books on LangGraph, and the LLM harness", "",
          f"Data: **{a.tag}** run ({src}). Derived results only.", "",
          "## Architecture (every graph is a LangGraph StateGraph)", "", DIAGRAM, ""]
@@ -86,7 +102,7 @@ def main(argv: list[str] | None = None) -> None:
         fig.suptitle("A (benchmark) vs B (quant agents) per sleeve", x=0.01, ha="left",
                      fontsize=10)
         fig.tight_layout()
-        fig.savefig(OUT / "a_vs_b.png", dpi=150)
+        fig.savefig(out / "a_vs_b.png", dpi=150)
         plt.close(fig)
         L += ["## A vs B per sleeve", "", "![a vs b](a_vs_b.png)", ""]
         L += md(pl.read_csv(ab).filter(pl.col("cost") != "stress").select(
@@ -95,7 +111,7 @@ def main(argv: list[str] | None = None) -> None:
     else:
         missing.append("A vs B tables")
     cr = src / "combined_returns.parquet"
-    bench = ROOT / "data" / "parquet" / "universe" / "combined" / "benchmark.parquet"
+    bench = data / "combined" / "benchmark.parquet"
     if cr.is_file() and bench.is_file():
         c = pl.read_parquet(cr).select("date", "ret").join(pl.read_parquet(bench), on="date")
         fig, ax = plt.subplots(figsize=(7.5, 3.4))
@@ -109,15 +125,39 @@ def main(argv: list[str] | None = None) -> None:
         fig.suptitle("Combined book vs SPY and 60/40 (2025 sealed: the gap is not a return)",
                      x=0.01, ha="left", fontsize=10)
         fig.tight_layout()
-        fig.savefig(OUT / "combined.png", dpi=150)
+        fig.savefig(out / "combined.png", dpi=150)
         plt.close(fig)
         L += ["## Combined book vs SPY and 60/40", "", "![combined](combined.png)", ""]
         L += md(pl.read_csv(src / "combined.csv").filter(pl.col("cost") != "stress").select(
             "book", "window", "ann_return", "ann_vol", "sharpe", "max_drawdown")) + [""]
-        L += ["Pass/fail:", ""] + md(pl.read_csv(src / "pass_fail.csv")) + [""]
+        hyp = pl.read_csv(src / "pass_fail.csv").filter(pl.col("book") == "hy B vs A1")
+        if hyp.height:
+            L += ["HY B vs A1 (100% HY), block bootstrap of the Sharpe difference "
+                  "(book_builder.H.pass_test):", ""] + md(hyp.select(
+                      "window", "sharpe_diff", "p", "pass")) + [""]
     else:
         missing.append("combined book")
-    rs = sorted((ROOT / "reports" / "experiments" / "rule_study").glob("*/comparison.csv"))
+    pfa = src / "pass_fail_all.csv"
+    if pfa.is_file():
+        d = pl.read_csv(pfa, infer_schema_length=None)
+        base = d.filter(pl.col("cost") == "base")
+        stress = d.filter(pl.col("cost") == "stress").select(
+            "book", "window", pl.col("beats_spy").alias("beats_spy_20bp"),
+            pl.col("beats_6040").alias("beats_6040_20bp"))
+        t = base.join(stress, on=["book", "window"], how="left").select(
+            "book", "window", "months", "B_ann_return", "B_sharpe", "spy_ann_return",
+            "spy_sharpe", "beats_spy", "6040_ann_return", "6040_sharpe", "beats_6040",
+            "beats_spy_20bp", "beats_6040_20bp", "months_without_benchmark")
+        L += ["## Pass/fail: every sleeve and the combined book vs SPY and 60/40", "",
+              "Rule base_book.must_beat_spy_return_and_sharpe (beat the benchmark on annualized "
+              "return AND Sharpe), applied to SPY and to 60/40 SPY/AGG. Version B at 10 bp "
+              "(beats_*) and 20 bp (beats_*_20bp); benchmarks gross; monthly, on the months "
+              "the book and the benchmark both have (HY's weekly returns compounded to "
+              "months).", ""] + md(t) + [""]
+    else:
+        missing.append("pass/fail for every sleeve")
+    rs = [f for f in [ROOT / "reports" / "experiments" / "rule_study" / a.tag / "comparison.csv"]
+          if f.is_file()]
     if rs:
         t = pl.read_csv(rs[-1], infer_schema_length=0).filter(
             (pl.col("window") == "test") & (pl.col("cost") == "base_cost"))
@@ -136,14 +176,36 @@ def main(argv: list[str] | None = None) -> None:
         L += ["## Placebo (evidence shuffled across dates)", ""] + md(pdf) + [""]
     else:
         missing.append("placebo")
-    cov = ROOT / "reports" / "universe" / "equity_coverage.csv"
+    if ab.is_file() and pl.read_csv(ab).filter(pl.col("sleeve") == "equity").height:
+        e = pl.read_csv(ab).filter(pl.col("sleeve") == "equity")
+        L += ["## Equity: version A vs version B", "",
+              "Version B: the quant agents' long-only tilt of each name's index weight "
+              "(sleeves.equity.tilt), name cap pm.equity.name_cap, monthly. Version A: equal "
+              "weight over the same investable names each month (stand-in: the register's "
+              "version A is SPXT, which was not pulled; index weights are equal because no "
+              "market cap was pulled, so A is B with every tilt at 1). B at 10 bp (base) and "
+              "20 bp (stress); A gross.", ""]
+        L += md(e.select("version", "window", "cost", "ann_return", "ann_vol", "sharpe",
+                         "max_drawdown", "turnover_per_year")) + [""]
+    else:
+        missing.append("equity A vs B")
+    cov = urep / "equity_coverage.csv"
     if cov.is_file():
         c = pl.read_csv(cov)
+        by_year = (c.group_by(pl.col("date").str.slice(0, 4).alias("year")).agg(
+            pl.len().alias("months"), pl.col("members").mean().round(1).alias("members_mean"),
+            pl.col("investable").mean().round(1).alias("investable_mean"),
+            pl.col("share").min().alias("share_min"),
+            pl.col("share").median().alias("share_median")).sort("year"))
         L += ["## Equity coverage (point-in-time S&P 500)", "",
               f"Investable share of members per month: min {c['share'].min():.3f}, median "
               f"{c['share'].median():.3f}, max {c['share'].max():.3f} over {c.height} months. "
               "Names without a return that month drop out (survivorship limitation: mostly "
-              "delisted names under Bloomberg codes that no other source carries).", ""]
+              "delisted names under Bloomberg codes that no other source carries). Months "
+              "before the fit window (2017) have little coverage: momentum 12-1 needs a year of "
+              "returns. The last month in the file has no next-month return yet (investable "
+              "0); 2024 has 11 months because December 2024's next-month return falls in the "
+              "sealed year.", ""] + md(by_year) + [""]
     else:
         missing.append("equity coverage")
     L += ["## Limitations", "",
@@ -152,14 +214,19 @@ def main(argv: list[str] | None = None) -> None:
           "bonds; DTB3 short rate; ETF benchmarks (SPY, AGG, BNDX). scripts/swap_bloomberg.py "
           "replaces each when the Bloomberg file passes the audit.",
           "- Equity index weights are equal (no market cap pulled).",
+          "- Open issue (2026-12-08): HY's weekly returns are compounded into months by "
+          "decision date (tc.experiments.books.monthly), one month earlier than every other "
+          "monthly series (a month-end row holds the next month's return). The combined book, "
+          "its correlations and contributions, and HY's monthly pass/fail row mix HY's month "
+          "t with the others' month t+1 until this is fixed (docs/open_questions.md).",
           "- 2025 is sealed: no 2025 data is read; 2026 is reported separately.",
           "- LLM results pending: no Torch run yet; the equity B vs C harness is tested on stub "
           "answers only.",
           "- International bonds and FX use 9 G10 pairs; Mexico unhedged with 26 months.", ""]
     if missing:
         L += ["Not yet available: " + ", ".join(missing) + ".", ""]
-    (OUT / "README.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    print(f"-> {OUT / 'README.md'} (missing: {missing})")
+    (out / "README.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    print(f"-> {out / 'README.md'} (missing: {missing})")
 
 
 if __name__ == "__main__":

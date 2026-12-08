@@ -9,6 +9,7 @@ sleeve's version A daily or monthly series (benchmark.parquet). Prints derived c
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +20,8 @@ from tc.data import universe as u
 from tc.data.rates import dv01_ladder_weights
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data" / "parquet" / "universe"
+OUT = Path(os.environ.get("TC_UNIVERSE_DIR") or ROOT / "data" / "parquet" / "universe")
+REPORTS = Path(os.environ.get("TC_UNIVERSE_REPORTS") or ROOT / "reports" / "universe")
 
 
 def write(name: str, panel: pl.DataFrame, bench: pl.DataFrame, sealed: int) -> None:
@@ -84,7 +86,8 @@ def main() -> None:
             (pl.col("ret_next") - pl.col("cash").fill_null(0.0)).alias("ret_next")).drop("cash")
         bench = eq.group_by("date").agg(pl.col("ret_next").mean().alias("ret")).sort("date")
         write("equity", eq.rename({"ticker": "ticker"}), bench, sealed)
-        rep = ROOT / "reports" / "universe"
+        rep = REPORTS
+        rep.mkdir(parents=True, exist_ok=True)
         src.write_csv(rep / "equity_sources.csv")
         cov.write_csv(rep / "equity_coverage.csv")
         print(src.group_by("source").len().sort("source"))

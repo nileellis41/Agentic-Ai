@@ -117,12 +117,14 @@ def _stub_answers(tmp_path: Path, names: list[str]) -> Path:
              "valid": True, "answer": sample_answer(schema, rng, "q")}
             for d in month_ends()[::3] for t in names]
     (run / "node_records.jsonl").write_text("\n".join(json.dumps(r) for r in recs))
+    (run / "run_summary.json").write_text(json.dumps({"model": "stub"}))
     return run
 
 
 def test_equity_llm_harness_runs_on_stub_answers(data: Path, tmp_path: Path) -> None:
     run = _stub_answers(tmp_path, sorted(books.llm_names()))
     exp = yaml.safe_load((runner.ROOT / "experiments" / "equity_llm.yaml").read_text())
+    exp["family"] += runner.STUB_FAMILY_SUFFIX  # stub answers: never the real family
     for v in exp["variants"]:
         v["overrides"]["sleeves.equity.llm_answers"] = [str(run)]
     p = tmp_path / "eq.yaml"
@@ -134,6 +136,25 @@ def test_equity_llm_harness_runs_on_stub_answers(data: Path, tmp_path: Path) -> 
     assert b["date"].equals(c["date"]) and not b["ret"].equals(c["ret"])
     assert not full["ret"].equals(b["ret"])  # the 95-name subset differs from the full book
     assert set(t["variant"]) == {"base", "B-95", "C-95"}
+    ledger = [json.loads(x) for x in (tmp_path / "runs" / "ledger.jsonl").read_text().splitlines()]
+    assert {x["family"] for x in ledger} == {"equity_llm_stub"}
+
+
+def test_stub_runs_never_write_to_a_real_family(tmp_path: Path) -> None:
+    run = tmp_path / "stub_run"
+    run.mkdir()
+    (run / "run_summary.json").write_text(json.dumps({"model": "stub"}))
+    exp = yaml.safe_load((runner.ROOT / "experiments" / "equity_llm.yaml").read_text())
+    for v in exp["variants"]:
+        v["overrides"]["sleeves.equity.llm_answers"] = [str(run)]
+    p = tmp_path / "eq.yaml"
+    p.write_text(yaml.safe_dump(exp))
+    with pytest.raises(runner.ExperimentError, match="real family"):
+        runner.run(p, tmp_path / "runs", "r")
+    assert not (tmp_path / "runs" / "ledger.jsonl").exists()
+    (run / "run_summary.json").unlink()  # unknown origin: refused too
+    with pytest.raises(runner.ExperimentError, match="run_summary"):
+        runner.run(p, tmp_path / "runs", "r2")
 
 
 def test_version_c_refuses_without_a_real_run(data: Path) -> None:

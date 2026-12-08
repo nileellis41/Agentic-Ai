@@ -12,7 +12,7 @@ import yaml
 import decisions
 from tc.control.event_graph import Rules
 from tc.experiments import runner
-from tc.experiments.books import BookDataMissingError, get_book
+from tc.experiments.books import BookDataMissingError
 from tc.experiments.metrics import deflated_sharpe
 
 ALL_ON = {k: True for k in Rules.model_fields}
@@ -77,9 +77,15 @@ def test_every_decision_rule_is_switchable(tmp_path: Path) -> None:
         assert runner.rules_for({"name": "x", "rules": {k: False}}).off() == (k,)
 
 
-def test_sleeves_refuse_without_data() -> None:
-    with pytest.raises(BookDataMissingError, match="Bloomberg"):
-        get_book("fx").run(Rules())
+def test_sleeves_refuse_without_data(tmp_path: Path) -> None:
+    from tc.experiments.books import HYSleeve, Sleeve
+    empty = tmp_path / "universe"  # an empty data directory, whatever this machine holds
+    empty.mkdir()
+    for name in ("fx", "us_rates", "intl_bonds", "commodities", "equity"):
+        with pytest.raises(BookDataMissingError, match="Bloomberg"):
+            Sleeve(name, data=empty).run(Rules())
+    with pytest.raises(BookDataMissingError):
+        HYSleeve(data=empty).run(Rules())
 
 
 def test_shipped_rule_study_is_valid() -> None:

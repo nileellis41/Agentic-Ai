@@ -14,7 +14,7 @@ uses Neumaier compensation, reproduced in py_sum. `exact_check` runs the real (u
 evidence, and draw 0, through both paths and requires identical decisions and Sharpe ratios;
 the caller falls back to graph passes when it fails.
 
-Built for the macro sleeves and HY (the sleeves with placebos left to run); equity raises.
+Built for every sleeve: macro, equity (the tilt) and HY (the weight carried week to week).
 """
 
 from __future__ import annotations
@@ -74,13 +74,14 @@ def _scaler_arrays(scalers: list, cols: list[str]) -> tuple[dict, dict]:
 
 # ---------------------------------------------------------------------------------- macro
 
-def macro_decisions(panels: list[pl.DataFrame], sleeve: str, rules: Rules,
-                    fits: list[tuple[Any, float]]) -> list[pl.DataFrame]:
-    """tc.agents.sleeves.decide for many panels (one per draw) at once: date, instrument, net,
-    position per row, in each panel's row order."""
+def sleeve_decisions(panels: list[pl.DataFrame], sleeve: str, rules: Rules,
+                     fits: list[tuple[Any, float]]) -> list[pl.DataFrame]:
+    """tc.agents.sleeves.decide for many panels (one per draw) at once: date, key, net,
+    position per row, in each panel's row order. Macro: direction from net vs band, request 1.
+    Equity: long-only tilt m = max(0, 1 + clip(net / band, -1, 1)) (1 if band = 0)."""
     from tc.agents.sleeves import MACRO, _dry, evidence
-    if sleeve not in MACRO:
-        raise ValueError(f"macro_decisions: {sleeve} is not a macro sleeve")
+    if sleeve not in (*MACRO, "equity"):
+        raise ValueError(f"sleeve_decisions: {sleeve} is not a macro or equity sleeve")
     rules = rules.model_copy(update={"highvol_gate": False})  # as decide(): no gate
     bull, bear = evidence(sleeve)
     cols = sorted({s.column for s in bull + bear})
@@ -91,18 +92,27 @@ def macro_decisions(panels: list[pl.DataFrame], sleeve: str, rules: Rules,
     ss, anys = case_scores(X, bear, mean, std)
     none = ~anyb & ~anys
     net = np.where(none, 0.0, sb - ss)                   # PM: all evidence null -> flat, net 0
-    trade = ~none & ~(np.abs(net) <= band)               # |net| <= band -> flat
-    size = np.full(net.shape, 1.0)                       # PM requests exactly 1
+    if sleeve == "equity":
+        with np.errstate(divide="ignore", invalid="ignore"):
+            req = np.where(band > 0, np.maximum(0.0, 1.0 + np.clip(net / band, -1, 1)), 1.0)
+        trade = ~none & (req > 0)                        # m = 0 -> flat
+        sign = np.ones_like(net)                         # long only
+        limit_key = "sleeves.equity.max_tilt"
+    else:
+        trade = ~none & ~(np.abs(net) <= band)           # |net| <= band -> flat
+        req = np.full(net.shape, 1.0)                    # PM requests exactly 1
+        sign = np.where(net > 0, 1.0, -1.0)
+        limit_key = "sleeves.macro.max_position"
+    size = req
     if rules.pm_limits:                                  # Risk Manager bound
-        size = np.minimum(size, float(decisions.get("sleeves.macro.max_position",
-                                                    dry_run=_dry())))
+        size = np.minimum(size, float(decisions.get(limit_key, dry_run=_dry())))
     if rules.size_only_shrinks:
-        size = np.minimum(size, 1.0)
+        size = np.minimum(size, req)
     final = size * 1.0                                   # Auditor inactive: multiplier 1
-    position = np.where(trade, np.where(net > 0, 1.0, -1.0) * final, 0.0)
-    return [pl.DataFrame({"date": p["date"], "instrument": p["instrument"],
-                          "net": net[k], "position": position[k]})
-            for k, p in enumerate(panels)]
+    position = np.where(trade, sign * final, 0.0)
+    key = "ticker" if sleeve == "equity" else "instrument"
+    return [pl.DataFrame({"date": p["date"], key: p[key], "net": net[k],
+                          "position": position[k]}) for k, p in enumerate(panels)]
 
 
 def macro_sharpes(panels: list[pl.DataFrame], sleeve: str, rules: Rules, windows: dict,
@@ -112,7 +122,7 @@ def macro_sharpes(panels: list[pl.DataFrame], sleeve: str, rules: Rules, windows
     from tc.agents.sleeves import fit, sleeve_returns
     fits = [fit(p, sleeve) for p in panels]
     out = []
-    for p, dec in zip(panels, macro_decisions(panels, sleeve, rules, fits), strict=True):
+    for p, dec in zip(panels, sleeve_decisions(panels, sleeve, rules, fits), strict=True):
         r = sleeve_returns(p, dec, sleeve)
         out.append(_window_sharpes(r, windows, periods))
     return out
@@ -244,9 +254,10 @@ def exact_check(panel: pl.DataFrame, sleeve: str, windows: dict, periods: int
         else:
             from tc.agents.sleeves import fit
             g = decide(p, sleeve, Rules())
-            f = macro_decisions([p], sleeve, Rules(), [fit(p, sleeve)])[0]
-            same = g.select("date", "instrument", "net", "position").equals(
-                f.select("date", "instrument", "net", "position"))
+            key = "ticker" if sleeve == "equity" else "instrument"
+            f = sleeve_decisions([p], sleeve, Rules(), [fit(p, sleeve)])[0]
+            same = g.select("date", key, "net", "position").equals(
+                f.select("date", key, "net", "position"))
         sg = sharpes_graph([p], sleeve, windows, periods)[0]
         sf = sharpes_fast([p], sleeve, windows, periods)[0]
         detail[label] = {"decisions_identical": bool(same), "sharpe_graph": sg,

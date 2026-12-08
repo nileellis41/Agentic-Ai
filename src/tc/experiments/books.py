@@ -11,6 +11,7 @@ Registered books:
 
 from __future__ import annotations
 
+import os
 import random
 from dataclasses import dataclass
 from datetime import date
@@ -67,7 +68,8 @@ class SyntheticHY:
 
 
 SLEEVES = ("equity", "hy", "intl_bonds", "us_rates", "fx", "commodities")
-DATA = ROOT / "data" / "parquet" / "universe"
+# TC_UNIVERSE_DIR: another data directory (a swap test builds into its own; Nile 2026-12-08, 6)
+DATA = Path(os.environ.get("TC_UNIVERSE_DIR") or ROOT / "data" / "parquet" / "universe")
 
 
 @dataclass

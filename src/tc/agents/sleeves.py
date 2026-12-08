@@ -200,7 +200,9 @@ def sleeve_returns(panel: pl.DataFrame, dec: pl.DataFrame, sleeve: str) -> pl.Da
             w = g["position"].to_numpy() * inv / inv.sum()
         names = g[key].to_list()
         cur = dict(zip(names, w, strict=True))
-        turn = sum(abs(cur.get(n, 0.0) - prev.get(n, 0.0)) for n in set(cur) | set(prev))
+        # sorted: a fixed summation order, so turnover is identical across processes (a set's
+        # order follows the per-process string hash seed)
+        turn = sum(abs(cur.get(n, 0.0) - prev.get(n, 0.0)) for n in sorted(set(cur) | set(prev)))
         out.append({"date": d[0], "ret": float(np.nansum(w * g["ret_next"].to_numpy())),
                     "turnover": turn, "net": float(g["net"].mean())})
         prev = cur

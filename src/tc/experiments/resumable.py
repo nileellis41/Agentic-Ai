@@ -37,8 +37,10 @@ import polars as pl
 
 ROOT = Path(__file__).resolve().parents[3]
 EXPERIMENT = ROOT / "experiments" / "rule_study.yaml"
-PLACEBO_SLEEVES = ("hy", "us_rates", "intl_bonds", "fx", "commodities")
+PLACEBO_SLEEVES = ("hy", "us_rates", "intl_bonds", "fx", "commodities", "equity")
 BATCH = 50  # draws per placebo batch (work split only; Claude's choice, not a register value)
+
+FAMILY_SUFFIX_ENV = "TC_FAMILY_SUFFIX"  # e.g. _bloomberg_test: a swap test's own trial family
 
 _LOG: Path | None = None
 _CACHE: dict[str, Any] = {}
@@ -62,6 +64,15 @@ def atomic_json(path: Path, obj: Any) -> None:  # noqa: ANN401
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(obj, indent=1, default=str), encoding="utf-8")
     os.replace(tmp, path)
+
+
+def load_exp() -> dict[str, Any]:
+    """The rule study, its family suffixed by TC_FAMILY_SUFFIX (set by run_queue.py
+    --family-suffix; inherited by the workers)."""
+    from tc.experiments import runner
+    exp = runner.load(EXPERIMENT)
+    exp["family"] += os.environ.get(FAMILY_SUFFIX_ENV, "")
+    return exp
 
 
 # ------------------------------------------------------------------------- paths
@@ -96,7 +107,7 @@ def _placebo_panel(sleeve: str) -> pl.DataFrame:
     if key not in _CACHE:
         from tc.experiments import fast_placebo as fp
         from tc.experiments.books import get_book
-        _CACHE[key] = fp.hy_panel() if sleeve == "hy" else get_book(sleeve).panel()
+        _CACHE[key] = fp.hy_panel() if sleeve == "hy" else get_book(sleeve).prepared_panel()
     return _CACHE[key]
 
 
@@ -164,7 +175,7 @@ def _rule_returns(book_name: str, v: dict) -> pl.DataFrame:
 def job_rule(tag: str, book_name: str, v: dict, reg: str) -> dict:
     from tc.experiments import runner
     t = time.time()
-    exp = runner.load(EXPERIMENT)
+    exp = load_exp()
     out = Paths(tag).rule
     full = _rule_returns(book_name, v)
     d = out / book_name / v["name"]
@@ -218,7 +229,7 @@ def job_combined(tag: str, v: dict, reg: str) -> dict:
     from tc.experiments.books import get_book
     t = time.time()
     p = Paths(tag)
-    exp = runner.load(EXPERIMENT)
+    exp = load_exp()
     rules = runner.rules_for(v)
     df = combined_from_saved(p.rule, v["name"], rules)
     how = "from saved sleeve series"
@@ -247,7 +258,7 @@ class Queue:
         self.tag = tag
         self.workers = workers
         self.n_draws = int(decisions.get("evaluation.placebo_draws"))
-        self.exp = runner.load(EXPERIMENT)
+        self.exp = load_exp()
         self.reg = runner.register_hash()
         self.variants = [{"name": "base"}, *self.exp["variants"]]
         self.times: dict[str, list[float]] = {}
@@ -417,7 +428,8 @@ def main(tag: str, workers: int | None) -> None:
     lock.write_text(str(os.getpid()))
     try:
         w = workers or max(1, (os.cpu_count() or 2) - 1)
-        log(f"queue start pid={os.getpid()} tag={tag} workers={w}")
+        log(f"queue start pid={os.getpid()} tag={tag} workers={w} "
+            f"family={load_exp()['family']}")
         Queue(tag, w).run()
     finally:
         lock.unlink(missing_ok=True)

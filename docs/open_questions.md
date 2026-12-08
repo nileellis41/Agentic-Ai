@@ -315,3 +315,20 @@ Version C's active Auditor needs llm_roles.auditor and auditor.role_for_llm_cuts
   sleeves.macro.us_rates_carry, sleeves.benchmarks.us_rates (approved). Blocked like the others
   (no USGG/SOFR OIS file on this machine). The ladder's DV01 comes from par-bond duration; the
   futures' DV01 is unavailable.
+
+## 2026-12-08: HY's weekly returns in monthly series (bug found by Claude; not Nile's choice)
+
+`tc.experiments.books.monthly` compounds HY's weekly returns into months by decision date, so
+HY's month-end row holds that month's realized return, while every other monthly series (the
+macro and equity sleeves, SPY, 60/40) holds the next month's return. Check: HY's correlation
+with SPY is -0.06 on the same label and 0.66 with HY shifted one month; HY's March 2020 loss sits
+under 2020-03-31, SPY's under 2020-02-29. Affected: the combined book (each month adds HY's month
+t to the others' month t+1, and its trailing-vol weights), its correlations and contributions,
+and HY's monthly pass/fail row. Not affected: the HY sleeve's own weekly decisions and returns,
+the HY placebo, HY B vs A1 (weekly). Pending key: sleeves.combined.hy_month (pending).
+Options for which month a weekly return belongs to (each then labelled at the previous
+month-end, as the monthly series are):
+1. the month in which its holding week ends (decision date + 7 days); a week that would end in
+   the sealed year keeps its decision month
+2. the month of the holding week's first trading day (decision date + 3 days)
+3. split across months pro rata by the holding week's trading days

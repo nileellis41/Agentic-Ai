@@ -16,5 +16,12 @@ if __name__ == "__main__":
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--tag", default="substitute")
     p.add_argument("--workers", type=int)
+    p.add_argument("--family-suffix", default="",
+                   help="appended to the rule study's trial family (a swap test: _<tag>)")
     a = p.parse_args()
+    if a.family_suffix:
+        import os
+
+        from tc.experiments.resumable import FAMILY_SUFFIX_ENV
+        os.environ[FAMILY_SUFFIX_ENV] = a.family_suffix
     main(a.tag, a.workers)

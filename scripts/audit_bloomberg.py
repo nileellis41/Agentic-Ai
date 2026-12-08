@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -20,7 +21,7 @@ import decisions
 from tc.data.bloomberg import read_blocks, sheet_names
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "reports" / "universe"
+OUT = Path(os.environ.get("TC_UNIVERSE_REPORTS") or ROOT / "reports" / "universe")
 SKIP = {"Instructions", "Settings", "Tickers", "Checklist", "Snap_Test", "Test_2015"}
 FILES = ["01_Returns_Regime_v2.xlsx", "02_Estimates_v2.xlsx", "03_Earnings_v2.xlsx",
          "04_Options_IV_v2.xlsx", "05_Sentiment_v2.xlsx", "06_HY_Index_Inputs.xlsx",

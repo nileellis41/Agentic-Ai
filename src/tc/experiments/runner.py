@@ -77,6 +77,32 @@ def rules_for(variant: dict[str, Any]) -> Rules:
     return Rules(**sw)
 
 
+STUB_MODEL = "stub"          # tc.analysis.scoring.STUB: the stub backend's model name
+STUB_FAMILY_SUFFIX = "_stub"  # stub runs write only to <family>_stub (Nile 2026-12-08, decision 4)
+
+
+def llm_answer_runs(exp: dict[str, Any]) -> list[Path]:
+    return [Path(r) for v in exp["variants"]
+            for r in (v.get("overrides") or {}).get("sleeves.equity.llm_answers") or []]
+
+
+def check_family(exp: dict[str, Any]) -> None:
+    """A run whose LLM answers come from the stub backend never writes to a real experiment
+    family: its family must end in _stub. An answers folder without run_summary.json cannot be
+    told apart and is refused."""
+    stub = []
+    for run in llm_answer_runs(exp):
+        f = run / "run_summary.json"
+        if not f.is_file():
+            raise ExperimentError(f"{run}: no run_summary.json (cannot tell a stub run from a "
+                                  "real one)")
+        if json.loads(f.read_text(encoding="utf-8")).get("model") == STUB_MODEL:
+            stub.append(str(run))
+    if stub and not exp["family"].endswith(STUB_FAMILY_SUFFIX):
+        raise ExperimentError(f"stub runs {stub} cannot write to the real family "
+                              f"{exp['family']!r}: use {exp['family'] + STUB_FAMILY_SUFFIX!r}")
+
+
 def register_hash() -> str:
     return hashlib.sha256(Path(decisions.REGISTER).read_bytes()).hexdigest()
 
@@ -122,6 +148,7 @@ def finalize(path: Path, exp: dict[str, Any], out: Path, runs: Path, run_id: str
              ) -> pl.DataFrame:
     """Ledger (every variant ever run counts as a trial) and the comparison table. Resumable:
     the ledger append is recorded in <out>/ledger_appended, so a restart never appends twice."""
+    check_family(exp)
     costs = bps()
     ledger_path = runs / "ledger.jsonl"
     marker = out / "ledger_appended"
@@ -175,6 +202,7 @@ def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFram
     """Serial run in one call (tc.experiments.resumable runs the same items in parallel and
     resumes)."""
     exp = load(path)
+    check_family(exp)  # before anything runs
     run_id = run_id or datetime.now().strftime("%Y%m%d-%H%M%S")
     out = runs / exp["name"] / run_id
     out.mkdir(parents=True, exist_ok=False)  # never overwrite a run
