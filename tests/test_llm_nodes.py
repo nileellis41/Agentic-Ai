@@ -28,8 +28,14 @@ from tc.agents.llm_nodes import (
     missing_quotes,
     parse_answer,
     phrase_paragraphs,
+    NEAR_DUP_MEASURE,
+    PromptNotCountedError,
+    TokenTable,
+    cleaned_sentence_diff,
+    number_table_span,
     point_in_time,
     sentence_diff,
+    served_models,
     text_features_input,
 )
 from tc.agents.messages import Case, Evidence, PMDecision
@@ -72,7 +78,6 @@ TEST_VALUES = {
         "control_issue": {"type": "enum", "values": ["yes", "no"]},
     },
     "llm_roles.text_features.change_method": "sentence_diff",
-    "llm_roles.text_features.max_input_chars": 5000,
     "llm_roles.text_features.max_input_tokens": 100_000,
     "llm_roles.text_features.action_map": {"control_issue": {"yes": "flag", "no": "none"}},
     "llm_roles.alert_explainer.enabled": True,
@@ -92,7 +97,6 @@ TEST_VALUES = {
     "llm_roles.event_classifier.missing_header_label": "Section unknown",
     "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
     "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
-    "llm_roles.event_classifier.max_input_chars": 5000,
     "llm_roles.event_classifier.max_input_tokens": 100_000,
     "llm_roles.event_classifier.excerpt_label": "<form> filed <YYYY-MM-DD>: going-concern language",
     "graph.llm_node_position": {"text_features": "pre_cases", "alert_explainer": "pre_risk",
@@ -106,6 +110,25 @@ REPLIES = {
     "which class": {"answer": "restatement",
                     "evidence": ["Non-Reliance on Previously Issued Financial Statements"]},
 }
+
+
+class CountingTable:
+    """Token counts for any prompt: one token per 4 characters, the served models offset by
+    their position (the last model counts the most)."""
+
+    def __init__(self, extra: int = 0) -> None:
+        self.extra = extra
+
+    @property
+    def models(self) -> tuple[str, ...]:
+        return served_models()
+
+    def counts(self, messages):  # noqa: ANN001, ANN201
+        n = sum(len(m["content"]) for m in messages) // 4
+        return {m: n + i * self.extra for i, m in enumerate(self.models)}
+
+
+TOKENS = CountingTable()
 
 
 class FakeLLM:
@@ -143,7 +166,7 @@ def _event(**extra: object) -> dict:
 
 
 def _build(llm: FakeLLM, log: list) -> LLMNodes:
-    kw = {"asof_col": "asof", "record": log.append}
+    kw = {"asof_col": "asof", "record": log.append, "tokens": TOKENS}
     return LLMNodes(text_features=build_text_features(llm, **kw),
                     alert_explainer=build_alert_explainer(llm, **kw),
                     event_classifier=build_event_classifier(llm, **kw))
@@ -168,21 +191,23 @@ def _quant(seen: dict) -> EventNodes:
 # --- build time: pending keys raise ------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("build", "node"), [(build_text_features, "text_features"),
-                                             (build_event_classifier, "event_classifier")])
-def test_node_builds_from_the_shipped_register(register, build, node) -> None:  # noqa: ANN001
-    """Every text_features and event_classifier key was approved 2026-12-07, except the token
-    limit (llm_roles.<node>.max_input_tokens, pending since 2026-12-08): it alone blocks."""
-    with pytest.raises(decisions.DecisionPending, match=f"{node}.max_input_tokens"):
-        build(FakeLLM(), asof_col="asof", record=lambda r: None)
-    register.set({f"llm_roles.{node}.max_input_tokens": 100_000})
-    assert build(FakeLLM(), asof_col="asof", record=lambda r: None) is not None
+@pytest.mark.parametrize("build", [build_text_features, build_event_classifier])
+def test_node_builds_from_the_shipped_register(build) -> None:  # noqa: ANN001
+    """Every text_features and event_classifier key is approved (token limit 31,488 since
+    2026-12-08): the nodes build from the shipped register."""
+    assert build(FakeLLM(), asof_col="asof", record=lambda r: None, tokens=TOKENS) is not None
+
+
+def test_token_counts_must_cover_every_served_model(approved) -> None:  # noqa: ANN001
+    partial = TokenTable(table={}, models=served_models()[:1])
+    with pytest.raises(ValueError, match="every served model"):
+        build_text_features(FakeLLM(), asof_col="asof", record=lambda r: None, tokens=partial)
 
 
 @pytest.mark.parametrize("build", [build_alert_explainer])
 def test_each_node_raises_while_its_keys_are_pending(build) -> None:  # noqa: ANN001
     with pytest.raises(decisions.DecisionPending):
-        build(FakeLLM(), asof_col="asof", record=lambda r: None)
+        build(FakeLLM(), asof_col="asof", record=lambda r: None, tokens=TOKENS)
 
 
 @pytest.mark.parametrize("key", [k for k in TEST_VALUES if k.startswith("llm_roles.")]
@@ -193,7 +218,7 @@ def test_any_single_pending_key_blocks_its_node(approved, key: str) -> None:  # 
     build = {"text_features": build_text_features, "alert_explainer": build_alert_explainer,
              "event_classifier": build_event_classifier}[node]
     with pytest.raises(decisions.DecisionPending):
-        build(FakeLLM(), asof_col="asof", record=lambda r: None)
+        build(FakeLLM(), asof_col="asof", record=lambda r: None, tokens=TOKENS)
 
 
 def test_node_position_pending_blocks_the_graph(approved) -> None:  # noqa: ANN001
@@ -205,7 +230,7 @@ def test_node_position_pending_blocks_the_graph(approved) -> None:  # noqa: ANN0
 def test_score_only_logs_features_without_action(approved) -> None:  # noqa: ANN001
     approved.set({"llm_roles.text_features.action_map": "score_only"})
     log: list = []
-    res = build_text_features(FakeLLM(), asof_col="asof", record=log.append)(_event())
+    res = build_text_features(FakeLLM(), asof_col="asof", record=log.append, tokens=TOKENS)(_event())
     assert res["valid"] and res["answer"]["control_issue"] == "yes" and res["action"] is None
 
 
@@ -217,7 +242,7 @@ def test_node_without_a_position_is_pending(approved) -> None:  # noqa: ANN001
 
 def test_disabled_node_is_not_built(approved) -> None:  # noqa: ANN001
     approved.set({"llm_roles.alert_explainer.enabled": False})
-    assert build_alert_explainer(FakeLLM(), asof_col="asof", record=lambda r: None) is None
+    assert build_alert_explainer(FakeLLM(), asof_col="asof", record=lambda r: None, tokens=TOKENS) is None
 
 
 # --- wiring -------------------------------------------------------------------------------------
@@ -267,7 +292,7 @@ def test_quant_graph_unchanged_without_llm_nodes() -> None:
 
 def test_alert_explainer_runs_only_when_its_signal_fired(approved) -> None:  # noqa: ANN001
     llm, log = FakeLLM(), []
-    node = build_alert_explainer(llm, asof_col="asof", record=log.append)
+    node = build_alert_explainer(llm, asof_col="asof", record=log.append, tokens=TOKENS)
     res = node(_event(signals_fired=("other_signal",)))
     assert not res["ran"] and res["skip_reason"] == "gate_signal_not_fired" and llm.seen == []
     assert node(_event())["ran"] and len(llm.seen) == 1
@@ -275,7 +300,7 @@ def test_alert_explainer_runs_only_when_its_signal_fired(approved) -> None:  # n
 
 def test_event_classifier_runs_only_on_listed_items(approved) -> None:  # noqa: ANN001
     llm = FakeLLM()
-    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
+    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None, tokens=TOKENS)
     other = FILING.model_copy(update={"items": ("8.01",)})
     assert node(_event(filing=other))["skip_reason"] == "no_listed_item" and llm.seen == []
     assert node(_event())["answer"]["answer"] == "restatement"
@@ -291,7 +316,7 @@ def test_filing_items() -> None:
 
 def test_event_classifier_going_concern_phrase_in_10q(approved) -> None:  # noqa: ANN001
     llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
-    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
+    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None, tokens=TOKENS)
     q = DOCS[1].model_copy(update={"text": "Item 1. Financial Statements\n\nSales rose.\n\n"
                                            "Note 2. Liquidity\n\nThere is substantial doubt "
                                            "about our ability to continue as a going concern."
@@ -382,7 +407,7 @@ def test_evidence_quotes_must_appear_in_input() -> None:
 def test_invalid_answer_has_no_action_and_is_recorded(approved) -> None:  # noqa: ANN001
     log: list = []
     llm = FakeLLM({"risk alert": {"answer": "one_off", "evidence": ["not in the text"]}})
-    res = build_alert_explainer(llm, asof_col="asof", record=log.append)(_event())
+    res = build_alert_explainer(llm, asof_col="asof", record=log.append, tokens=TOKENS)(_event())
     assert res["ran"] and not res["valid"] and res["action"] is None
     assert log == [res] and res["prompt_hash"] and res["raw"]
 
@@ -415,9 +440,9 @@ def test_sentence_diff() -> None:
 DOCS_RULE = "Item 1A from 10-K only; MD&A from 10-K and 10-Q"
 
 
-def _tf_input(docs=DOCS, asof=ASOF, max_chars=60000):  # noqa: ANN001, ANN202
-    return text_features_input(docs, "ACME", asof, documents=DOCS_RULE,
-                               change_method="sentence_diff", max_chars=max_chars, sealed=2025)
+def _tf_input(docs=DOCS, asof=ASOF, method="sentence_diff"):  # noqa: ANN001, ANN202
+    return text_features_input(docs, "ACME", asof, documents=DOCS_RULE, change_method=method,
+                               sealed=2025, near_duplicate=(NEAR_DUP_MEASURE, 0.9))
 
 
 def test_text_features_input_sections_and_pointer() -> None:
@@ -437,7 +462,6 @@ def test_text_features_skips_are_counted_never_filled() -> None:
     assert early is None and why == "missing_prior_year_filing"
     no_mdna = DOCS[1].model_copy(update={"sections": {}})
     assert _tf_input(docs=(DOCS[0], no_mdna))[1] == "section_missing"
-    assert _tf_input(max_chars=50)[1] == "over_limit"  # longer than the limit: skipped, not cut
 
 
 def test_ten_k_shows_item_1a_and_mdna() -> None:
@@ -461,7 +485,7 @@ def test_sealed_year_is_refused() -> None:
 
 def test_feature_table_for_ic(approved) -> None:  # noqa: ANN001
     log: list = []
-    build_text_features(FakeLLM(), asof_col="asof", record=log.append)(_event())
+    build_text_features(FakeLLM(), asof_col="asof", record=log.append, tokens=TOKENS)(_event())
     tbl = feature_table(log)
     assert tbl.columns == ["date", "ticker", "tone_change", "control_issue"]
     assert tbl.row(0) == (ASOF.date(), "ACME", -0.5, "yes")
@@ -509,7 +533,7 @@ def test_score_only_path_logs_and_passes_through(approved) -> None:  # noqa: ANN
                   "graph.llm_node_position": {"text_features": "pre_cases"}})
     log: list = []
     llm = LLMNodes(text_features=build_text_features(FakeLLM(), asof_col="asof",
-                                                     record=log.append))
+                                                     record=log.append, tokens=TOKENS))
     out = run_event(score_only_nodes(), Rules(highvol_gate=False), _event(), llm)
     assert out["trace"][0] == "text_features" and out["final_size"] == 0.0
     assert log[0]["valid"] and log[0]["action"] is None
@@ -530,7 +554,7 @@ def test_classifier_missing_header_is_kept_and_flagged(approved) -> None:  # noq
     """No Item heading: shown under "Section unknown", run, flagged (Nile 2026-12-07)."""
     llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
     log: list = []
-    node = build_event_classifier(llm, asof_col="asof", record=log.append)
+    node = build_event_classifier(llm, asof_col="asof", record=log.append, tokens=TOKENS)
     bare = DOCS[1].model_copy(update={"text": "There is substantial doubt about our ability "
                                               "to continue as a going concern."})
     res = node(_event(filing=bare))
@@ -545,44 +569,104 @@ def test_classifier_identical_paragraphs_shown_once() -> None:
     assert phrase_paragraphs(text, rule) == [("Item 1A. Risk Factors", p)]
 
 
-def test_classifier_over_limit_is_skipped_not_cut(approved) -> None:  # noqa: ANN001
-    """Over max_input_chars: skipped and counted as over_limit, never cut (Nile 2026-12-07)."""
+def test_no_character_limit_remains(approved) -> None:  # noqa: ANN001
+    """max_input_chars is retired (Nile 2026-12-08): a long input runs when its prompt is
+    within the token limit."""
     llm = FakeLLM()
-    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
-    long_8k = FILING.model_copy(update={"text": EIGHT_K + " x" * 5000})
-    assert node(_event(filing=long_8k))["skip_reason"] == "over_limit" and llm.seen == []
+    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None, tokens=TOKENS)
+    long_8k = FILING.model_copy(update={"text": EIGHT_K + " x" * 70000})
+    assert node(_event(filing=long_8k))["ran"]
 
 
 # --- token limit (item 30, Nile 2026-12-08) ------------------------------------------------
 
 
 def test_prompt_over_the_token_limit_is_skipped_before_sending(approved) -> None:  # noqa: ANN001
-    """The rendered prompt is counted in the model's tokenizer; over the limit: skipped, counted
-    as over_limit, never sent and never cut."""
+    """The rendered prompt's highest count over the served models decides; over the limit:
+    skipped, counted as over_limit, never sent and never cut."""
     llm = FakeLLM()
     records: list[dict] = []
     approved.set({"llm_roles.event_classifier.max_input_tokens": 10})
-    node = build_event_classifier(llm, asof_col="asof", record=records.append)
+    node = build_event_classifier(llm, asof_col="asof", record=records.append, tokens=TOKENS)
     res = node(_event())
     assert res["skip_reason"] == "over_limit" and not res["ran"] and llm.seen == []
-    assert res["prompt_tokens_counted"] > 10 and res["max_input_tokens"] == 10
+    assert res["prompt_tokens_max"] > 10 and res["max_input_tokens"] == 10
+    assert set(res["prompt_tokens"]) == set(served_models())
     assert records == [res]
 
 
-def test_prompt_within_the_token_limit_runs_and_records_the_count(approved) -> None:  # noqa: ANN001
+def test_the_highest_count_over_the_models_decides_for_every_model(approved) -> None:  # noqa: ANN001
+    """One model over the limit skips the event on every model (Nile 2026-12-08, item 36)."""
     llm = FakeLLM()
-    res = build_event_classifier(llm, asof_col="asof", record=lambda r: None)(_event())
-    assert res["ran"] and res["prompt_tokens_counted"] == llm.count_prompt_tokens(llm.seen[0])
+    base = TOKENS.counts(  # counts of the prompt the node will render
+        [{"role": "system", "content": ""}, {"role": "user", "content": ""}])
+    assert base  # every served model counted
+    res0 = build_event_classifier(llm, asof_col="asof", record=lambda r: None,
+                                  tokens=TOKENS)(_event())
+    n = res0["prompt_tokens_max"]
+    approved.set({"llm_roles.event_classifier.max_input_tokens": n + 5})
+    over = CountingTable(extra=10)  # the last served model counts n + 10 * (models - 1)
+    res = build_event_classifier(FakeLLM(), asof_col="asof", record=lambda r: None,
+                                 tokens=over)(_event())
+    assert not res["ran"] and res["skip_reason"] == "over_limit"
+    assert res["prompt_tokens_max_model"] == served_models()[-1]
+
+
+def test_prompt_within_the_token_limit_runs_and_records_both_counts(approved) -> None:  # noqa: ANN001
+    llm = FakeLLM()
+    res = build_event_classifier(llm, asof_col="asof", record=lambda r: None,
+                                 tokens=TOKENS)(_event())
+    assert res["ran"] and res["prompt_tokens_server"] == llm.count_prompt_tokens(llm.seen[0])
+    assert res["prompt_tokens_max"] == max(TOKENS.counts(llm.seen[0]).values())
     assert "model_version" in res
 
 
-def test_a_backend_that_cannot_count_tokens_is_refused(approved) -> None:  # noqa: ANN001
-    class NoTokenizer(FakeLLM):
-        count_prompt_tokens = None
-
-    node = build_event_classifier(NoTokenizer(), asof_col="asof", record=lambda r: None)
-    with pytest.raises(TypeError, match="max_input_tokens"):
+def test_an_uncounted_prompt_stops_the_run(approved) -> None:  # noqa: ANN001
+    stale = TokenTable(table={}, models=served_models())
+    node = build_event_classifier(FakeLLM(), asof_col="asof", record=lambda r: None,
+                                  tokens=stale)
+    with pytest.raises(PromptNotCountedError):
         node(_event())
+
+
+# --- cleaned sentence diff (item 35, Nile 2026-12-08) --------------------------------------
+
+
+def test_cleaned_diff_drops_moved_reformatted_and_number_tables() -> None:
+    prior = ("Alpha is first. Beta comes second. Our  products are sold widely. "
+             "| | 2023 | 2022 | | Sales | 1,200 | 1,100 | We rely on suppliers.")
+    cur = ("Beta comes second. Alpha is first. Our products are sold widely. "
+           "| | 2024 | 2023 | | Sales | 1,300 | 1,200 | We rely on suppliers.")
+    assert cleaned_sentence_diff(cur, prior, threshold=0.9) == ([], [], [])
+
+
+def test_cleaned_diff_keeps_bullet_prose_and_number_only_changes() -> None:
+    prior = "Revenue was $5.0 billion in 2023. Other text stays."
+    cur = ("Revenue was $6.1 billion in 2024. Other text stays. "
+           "| | • | We may be unable to hire staff in key markets.")
+    added, removed, edited = cleaned_sentence_diff(cur, prior, threshold=0.9)
+    assert added == ["Revenue was $6.1 billion in 2024.",
+                     "We may be unable to hire staff in key markets."]
+    assert removed == ["Revenue was $5.0 billion in 2023."] and edited == []
+    assert number_table_span("| | • | some prose here") == (0, 7)  # bullet marker only
+    assert number_table_span("| Sales | grew strongly | in Asia |") is None  # text cells
+
+
+def test_cleaned_diff_collapses_near_duplicates_into_edited_lines() -> None:
+    prior = "We face competition from many companies in our markets. A risk ended."
+    cur = "We face intense competition from many companies in our markets. A new risk emerged."
+    added, removed, edited = cleaned_sentence_diff(cur, prior, threshold=0.9)
+    assert edited == ['edited: We face intense competition from many companies in our markets. '
+                      '(changed: "" -> "intense")']
+    assert added == ["A new risk emerged."] and removed == ["A risk ended."]
+    assert cleaned_sentence_diff(cur, prior, threshold=0.99)[2] == []  # below the threshold
+
+
+def test_text_features_input_with_the_cleaned_diff_has_an_edited_block() -> None:
+    inp, why = _tf_input(method="cleaned_sentence_diff")
+    assert why is None
+    assert [label.rsplit(": ", 1)[1] for label, _ in inp.sections] == [
+        "sentences added", "sentences removed", "sentences edited"]
 
 
 # --- excerpt label from the register (item 23, Nile 2026-12-08) ----------------------------
@@ -592,10 +676,10 @@ def test_going_concern_excerpt_label_is_read_from_the_register(approved) -> None
     q = DOCS[1].model_copy(update={"text": "Item 7. MD&A\n\nThere is substantial doubt about our "
                                            "ability to continue as a going concern."})
     llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
-    build_event_classifier(llm, asof_col="asof", record=lambda r: None)(_event(filing=q))
+    build_event_classifier(llm, asof_col="asof", record=lambda r: None, tokens=TOKENS)(_event(filing=q))
     assert f"[10-Q filed {q.release_ts:%Y-%m-%d}: going-concern language (1 of 1)]" in \
         llm.seen[0][1]["content"]
     approved.set({"llm_roles.event_classifier.excerpt_label": "<form>: going-concern language"})
     llm2 = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
-    build_event_classifier(llm2, asof_col="asof", record=lambda r: None)(_event(filing=q))
+    build_event_classifier(llm2, asof_col="asof", record=lambda r: None, tokens=TOKENS)(_event(filing=q))
     assert "[10-Q: going-concern language (1 of 1)]" in llm2.seen[0][1]["content"]

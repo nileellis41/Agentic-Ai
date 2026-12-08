@@ -85,13 +85,14 @@ def test_backend_sends_register_settings(register) -> None:  # noqa: ANN001
 
 def test_graph_node_runs_on_the_vllm_backend(register) -> None:  # noqa: ANN001
     """A v2 node built on the vLLM backend, answered by the fake server."""
-    from tests.test_llm_nodes import TEST_VALUES, _event
+    from tests.test_llm_nodes import TEST_VALUES, TOKENS, _event
     register.set({**TEST_VALUES, **SETTINGS})
     reply = json.dumps({"answer": "restatement",
                         "evidence": ["Non-Reliance on Previously Issued Financial Statements"]})
     seen: list[dict] = []
     be = vllm_backend(fake_server(reply, seen), "http://localhost:8000/v1", SERVED, "r", 10)
-    res = build_event_classifier(be, asof_col="asof", record=lambda r: None)(_event())
+    res = build_event_classifier(be, asof_col="asof", record=lambda r: None,
+                                 tokens=TOKENS)(_event())
     assert res["valid"] and res["action"] == "X" and len(seen) == 1
     assert RISK_LLM_KEY  # the node's result is what the graph hands the Risk Manager
 
@@ -140,26 +141,45 @@ def test_bundle_skips_period_labels_only(tmp_path: Path) -> None:
     assert m.sealed_hits(f, 2025) == ["report_date"]
 
 
-def test_sbatch_rendered_from_the_register(tmp_path: Path, register) -> None:  # noqa: ANN001
+def test_sbatch_rendered_per_model_from_the_register(tmp_path: Path, register) -> None:  # noqa: ANN001
+    """One job file per served model; GPUs, dtype and weight precision from hpc.serving.<model>
+    (Nile 2026-12-08, step 7); a model whose serving key is not approved gets no file."""
     m = _load("render_sbatch")
-    out = m.render(out=tmp_path / "v2.sbatch")
-    s = out.read_bytes().decode()
-    assert chr(13) + chr(10) not in s and "{{" not in s and "scripts/run_v2_nodes.py --check" in s
+    register.make_pending("hpc.serving.llama4_scout")  # shipped: confirm (not approved)
+    done, waiting = m.render(out_dir=tmp_path)
+    assert waiting == ["llama-4-scout"]
+    names = sorted(p.name for p in done)
+    assert names == sorted(f"v2_nodes_{j}.sbatch" for j in
+                           ("llama", "qwen", "gptoss", "llama31_8b", "llama33_70b"))
+    s8 = (tmp_path / "v2_nodes_llama31_8b.sbatch").read_bytes().decode()
+    assert chr(13) + chr(10) not in s8 and "{{" not in s8
     for line in ("#SBATCH --account=torch_pr_1393_tandon_advanced",
-                 "#SBATCH --partition=h200_tandon", "#SBATCH --gres=gpu:h200:2",
-                 "#SBATCH --time=04:00:00"):
-        assert line in s
+                 "#SBATCH --partition=h200_tandon", "#SBATCH --gres=gpu:h200:1",
+                 "#SBATCH --time=04:00:00", "HF_ID=meta-llama/Llama-3.1-8B-Instruct",
+                 "--dtype bfloat16", 'LABEL="hf-$REVISION-bf16"'):
+        assert line in s8
+    oss = (tmp_path / "v2_nodes_gptoss.sbatch").read_text(encoding="utf-8")
+    assert "#SBATCH --gres=gpu:h200:2" in oss and 'LABEL="hf-$REVISION-mxfp4"' in oss
+    assert "quantization" not in oss.replace("no quantization at load", "")
+    register.set({"hpc.serving.llama4_scout": {"gres": "gpu:h200:4", "dtype": "bfloat16",
+                                                "weights": "bf16"}})
+    done, waiting = m.render(out_dir=tmp_path)
+    assert waiting == [] and "#SBATCH --gres=gpu:h200:4" in (
+        tmp_path / "v2_nodes_llama4_scout.sbatch").read_text(encoding="utf-8")
     register.make_pending("hpc.partition")
     with pytest.raises(decisions.DecisionPending, match="hpc.partition"):
-        m.render(out=tmp_path / "v2.sbatch")
+        m.render(out_dir=tmp_path)
 
 
 def test_committed_sbatch_matches_the_template(tmp_path: Path) -> None:
     m = _load("render_sbatch")
     from tests.conftest import SHIPPED_REGISTER  # the shipped values, not test ones
     assert SHIPPED_REGISTER.exists()
-    fresh = m.render(out=tmp_path / "v2.sbatch").read_text(encoding="utf-8")
-    assert fresh == (ROOT / "hpc" / "v2_nodes.sbatch").read_text(encoding="utf-8")
+    m.render(out_dir=tmp_path)
+    committed = sorted((ROOT / "hpc").glob("v2_nodes_*.sbatch"))
+    assert len(committed) == 5  # llama4_scout waits for its serving key (confirm)
+    for f in committed:
+        assert f.read_text(encoding="utf-8") == (tmp_path / f.name).read_text(encoding="utf-8")
 
 
 # --- bundle --------------------------------------------------------------------------------------
@@ -265,14 +285,15 @@ def test_runner_summary_reports_throughput_and_invalid_rate() -> None:
             n["invalid_reasons"]) == (4, 1, 0.25, 1, {"not_json": 1})
 
 
-def test_sbatch_cap_and_gptoss(tmp_path: Path) -> None:
-    """MAX_EVENTS is passed to both runner calls only when set; gpt-oss is a MODEL choice."""
-    s = (ROOT / "hpc" / "v2_nodes.sbatch").read_text(encoding="utf-8")
-    assert "CAP=${MAX_EVENTS:+--max-events $MAX_EVENTS}" in s
-    assert s.count("run_v2_nodes.py --check --nodes $NODES $CAP") == 1
-    assert s.count("run_v2_nodes.py --nodes $NODES $CAP") == 1
-    assert "--max-model-len \"$MAXLEN\"" in s and "16384" not in s
-    assert "gptoss) HF_ID=openai/gpt-oss-120b" in s
+def test_sbatch_test_job_and_resume() -> None:
+    """TEST=1 runs the test sample, MAX_EVENTS=N overrides it; each run has its own folder named
+    by the job ID; the count table is passed to every runner call."""
+    s = (ROOT / "hpc" / "v2_nodes_gptoss.sbatch").read_text(encoding="utf-8")
+    assert '[ -n "${TEST:-}" ] && CAP="--max-events"' in s
+    assert 'CAP="--max-events $MAX_EVENTS"' in s
+    assert '--prompt-tokens "$PROMPTS/prompt_tokens.csv"' in s
+    assert s.count('scripts/run_v2_nodes.py --check "${ARGS[@]}"') == 1
+    assert '--run-id "$SLURM_JOB_ID"' in s and "--max-model-len \"$MAXLEN\"" in s
 
 
 def test_gpt_oss_sends_the_register_reasoning_effort(register) -> None:  # noqa: ANN001
@@ -320,20 +341,46 @@ def test_vllm_counts_prompt_tokens_on_the_server(register) -> None:  # noqa: ANN
     assert be.count_prompt_tokens([{"role": "user", "content": "x" * 40}]) == 10
 
 
-def test_max_model_len_is_the_token_limit_plus_the_output_limit(register) -> None:  # noqa: ANN001
-    from tc.llm.vllm import max_model_len
+def _counts(rows: list[tuple[str, str, int]]) -> pl.DataFrame:
+    """rows: (node, event_id, base count); every served model counted, the last one +3."""
+    from tc.agents.llm_nodes import served_models
+    models = served_models()
+    return pl.DataFrame([{"node": n, "event_id": e, "prompt_hash": f"h{e}", "model": m,
+                          "tokens": t + (3 if m == models[-1] else 0), "tokenizer": "x"}
+                         for n, e, t in rows for m in models])
 
-    with pytest.raises(decisions.DecisionPending, match="max_input_tokens"):
-        max_model_len(["text_features"])
-    register.set({"llm_roles.text_features.max_input_tokens": 12000,
-                  "llm_roles.event_classifier.max_input_tokens": 3000})
-    assert max_model_len(["text_features"]) == 12000 + 1024
-    assert max_model_len(["text_features", "event_classifier"]) == 12000 + 1024
+
+def test_run_set_and_max_model_len_from_the_counts(register) -> None:  # noqa: ANN001
+    """Run or skip on the highest count over the models (Nile 2026-12-08, item 36); each model's
+    max_model_len = its own highest count over the run set + its output limit (step 3)."""
+    from tc.agents.token_counts import max_model_len, with_run_flag
+    from tc.llm.vllm import output_limit
+    register.set({"llm_roles.text_features.max_input_tokens": 100})
+    c = _counts([("text_features", "a", 90), ("text_features", "b", 98),
+                 ("text_features", "c", 150)])
+    flag = with_run_flag(c).sort("event_id")
+    assert flag["runs"].to_list() == [True, False, False]  # b: 98 + 3 > 100 on one model
+    assert flag["max_model"][0] == "llama-4-scout"
+    assert output_limit("gpt-oss-120b") == 4096 and output_limit("qwen2.5-72b") == 1024
+    assert max_model_len(c, ["text_features"], "qwen2.5-72b", 1024) == 90 + 1024
+    assert max_model_len(c, ["text_features"], "gpt-oss-120b",
+                         output_limit("gpt-oss-120b")) == 90 + 4096
+
+
+def test_vllm_backend_uses_the_per_model_output_limit(register) -> None:  # noqa: ANN001
+    seen: list[dict] = []
+    oss = vllm_backend(fake_server("ok", seen), "http://localhost:8000/v1", "openai/gpt-oss-120b",
+                       "hf-abc-mxfp4", 10)
+    oss.complete([{"role": "user", "content": "x"}])
+    qwen = vllm_backend(fake_server("ok", seen), "http://localhost:8000/v1",
+                        "qwen/qwen-2.5-72b-instruct", "hf-abc-bf16", 10)
+    qwen.complete([{"role": "user", "content": "x"}])
+    assert [b["max_tokens"] for b in seen] == [4096, 1024]
 
 
 def test_test_sample_even_spacing_plus_longest() -> None:
-    """hpc.test_sample (Nile 2026-12-08): N events evenly spaced in filing-date order, plus the
-    5 longest inputs within the limit not already taken; returned in filing-date order."""
+    """hpc.test_sample (Nile 2026-12-08, item 39): from the run set only, N events evenly spaced
+    in filing-date order, plus the 5 longest not already taken; filing-date order."""
     from tc.agents.llm_nodes import Doc
 
     m = _load("run_v2_nodes")
@@ -344,12 +391,24 @@ def test_test_sample_even_spacing_plus_longest() -> None:
         return {"event_id": d.doc_id, "ticker": d.ticker, "docs": (d,)}
 
     events = [ev(i) for i in range(100)][::-1]  # reversed: the sample sorts by filing date
-    lengths = {f"a{i:03d}": (None if i % 10 == 1 else i) for i in range(100)}
-    picked = m.test_sample(events, 5, lambda e: lengths[e["event_id"]])
+    picked = m.test_sample(events, 5, lambda e: int(e["event_id"][1:]))
     ids = [e["event_id"] for e in picked]
     spaced = ["a000", "a025", "a050", "a074", "a099"]  # round(k * 99 / 4)
-    longest = ["a098", "a097", "a096", "a095", "a094"]  # a099 taken already; a091 is None
+    longest = ["a098", "a097", "a096", "a095", "a094"]  # a099 taken already
     assert ids == sorted(spaced + longest)
     assert m.test_sample(events, 500, lambda e: 1) == sorted(events, key=lambda e: e["event_id"])
-    s = m.sample_spread(picked, lambda e: lengths[e["event_id"]])
-    assert s["events"] == 10 and s["forms"] == {"10-Q": 10} and s["input_chars"]["max"] == 99
+    s = m.sample_spread(picked, lambda e: int(e["event_id"][1:]))
+    assert s["events"] == 10 and s["forms"] == {"10-Q": 10}
+    assert s["max_prompt_tokens"]["max"] == 99 and s["companies"] == len({e["ticker"] for e in picked})
+
+
+def test_run_set_drops_over_limit_events(register) -> None:  # noqa: ANN001
+    from tc.agents.llm_nodes import Doc
+    m = _load("run_v2_nodes")
+    register.set({"llm_roles.text_features.max_input_tokens": 100})
+    c = _counts([("text_features", "a", 50), ("text_features", "b", 120)])
+    evs = [{"event_id": i, "ticker": "T", "docs": (Doc(doc_id=i, kind="10-K", ticker="T",
+                                                        release_ts=datetime(2020, 1, 1),
+                                                        text=""),)} for i in "abz"]
+    runs, top = m.run_set(evs, c)
+    assert [e["event_id"] for e in runs] == ["a"] and top == {("text_features", "a"): 53}

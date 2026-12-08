@@ -160,8 +160,7 @@ def sentences(text: str) -> list[str]:
     return [s.strip() for s in _SENTENCE.split(" ".join(text.split())) if s.strip()]
 
 
-def sentence_diff(current: str, prior: str) -> tuple[str, str]:
-    """(sentences added in `current`, sentences removed from `prior`), in document order."""
+def _diff_lists(current: str, prior: str) -> tuple[list[str], list[str]]:
     a, b = sentences(prior), sentences(current)
     added, removed = [], []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
@@ -169,7 +168,135 @@ def sentence_diff(current: str, prior: str) -> tuple[str, str]:
             removed += a[i1:i2]
         if tag in ("replace", "insert"):
             added += b[j1:j2]
+    return added, removed
+
+
+def sentence_diff(current: str, prior: str) -> tuple[str, str]:
+    """(sentences added in `current`, sentences removed from `prior`), in document order."""
+    added, removed = _diff_lists(current, prior)
     return "\n".join(added), "\n".join(removed)
+
+
+# --- cleaned sentence diff (llm_roles.text_features.change_method, Nile 2026-12-08, item 35) ----
+# Definitions are those of the item-29 diagnosis of the over-limit diffs.
+
+CLEANED_DIFF = "cleaned_sentence_diff"
+# llm_roles.text_features.near_duplicate_measure: the measure of difflib.get_close_matches
+NEAR_DUP_MEASURE = ("difflib.SequenceMatcher(None, removed, added).ratio(): characters, Python "
+                    "difflib defaults (autojunk on), as difflib.get_close_matches")
+_MONTHS = (r"\b(january|february|march|april|may|june|july|august|september|october|november|"
+           r"december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b\.?")
+_NUMBER = re.compile(r"\$?\(?\d[\d,]*(\.\d+)?\)?%?|" + _MONTHS, re.I)  # numbers, dates, months
+_NUMCELL = re.compile(r"^[\s$()\d,.%—–-]+$")
+_BULLET = "•"
+
+
+def _nows(s: str) -> str:
+    return re.sub(r"\s+", "", s)
+
+
+def _mask(s: str) -> str:
+    return _NUMBER.sub("#", s)
+
+
+def number_table_span(s: str) -> tuple[int, int] | None:
+    """(start, end) of a number table in a sentence, else None. A sentence with at least three
+    '|' holds a table from its first to its last '|'; the table is a number table when at least
+    half of its non-empty cells (a bullet cell '•' is not counted) are numbers ($, parentheses,
+    digits, commas, points, %, dashes), or when it has no such cell. Bullet lists rendered as
+    '| | • | text' have text cells: prose, kept."""
+    if s.count("|") < 3:
+        return None
+    a, b = s.index("|"), s.rindex("|") + 1
+    cells = [c.strip() for c in s[a:b].split("|") if c.strip() and c.strip() != _BULLET]
+    if cells and sum(bool(_NUMCELL.match(c)) for c in cells) / len(cells) < 0.5:
+        return None
+    return a, b
+
+
+def changed_words(old: str, new: str) -> str:
+    """The words that differ between two sentences: '"old words" -> "new words"', '; '-joined."""
+    o, n = old.split(), new.split()
+    parts = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=o, b=n, autojunk=False).get_opcodes():
+        if tag != "equal":
+            parts.append(f'"{" ".join(o[i1:i2])}" -> "{" ".join(n[j1:j2])}"')
+    return "; ".join(parts)
+
+
+def edited_line(old: str, new: str) -> str:
+    """One line for a near-duplicate pair: the new sentence plus the words that changed."""
+    return f"edited: {new} (changed: {changed_words(old, new)})"
+
+
+def _close(sm: difflib.SequenceMatcher, threshold: float) -> float | None:
+    """The pair's ratio if at least `threshold` (upper bounds first, as get_close_matches)."""
+    if sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold:
+        r = sm.ratio()
+        if r >= threshold:
+            return r
+    return None
+
+
+def cleaned_sentence_diff(current: str, prior: str, *, threshold: float
+                          ) -> tuple[list[str], list[str], list[str]]:
+    """(added, removed, edited) after the item-35 cleanup of the sentence diff, per section:
+    1. moved: a sentence identical to one on the other side's full text is dropped
+    2. reformatting only: a sentence whose text without whitespace occurs in the other side's
+       full text without whitespace is dropped
+    3. number tables (`number_table_span`) are cut out of a sentence; nothing left: dropped
+    4. number-only changes (same sentence once numbers, dates and month names are masked as on
+       the other side's list) are kept as they are, added and removed
+    5. near-duplicates: each added sentence is paired with the most similar removed sentence not
+       yet paired (ratio >= threshold, NEAR_DUP_MEASURE; ties: the earlier one); each pair becomes
+       one `edited_line` and leaves both lists.
+    Lists keep document order; edited lines follow the added sentences' order."""
+    a_raw, r_raw = _diff_lists(current, prior)
+    cur_s, pri_s = sentences(current), sentences(prior)
+
+    def keep(side: list[str], other_full: list[str]) -> list[str]:
+        other_set, other_nows = set(other_full), _nows(" ".join(other_full))
+        out = []
+        for s in side:
+            if s in other_set:
+                continue  # moved
+            if _nows(s) and _nows(s) in other_nows:
+                continue  # reformatting only
+            span = number_table_span(s)
+            if span is not None:
+                s = " ".join(p for p in (s[:span[0]].strip(), s[span[1]:].strip()) if p)
+            if s:
+                out.append(s)
+        return out
+
+    added, removed = keep(a_raw, pri_s), keep(r_raw, cur_s)
+    masked_r, masked_a = {_mask(x) for x in removed}, {_mask(x) for x in added}
+    num_a = {i for i, s in enumerate(added) if _mask(s) != s and _mask(s) in masked_r}
+    num_r = {j for j, s in enumerate(removed) if _mask(s) != s and _mask(s) in masked_a}
+    used: set[int] = set()
+    pairs: dict[int, int] = {}
+    free_r = [j for j in range(len(removed)) if j not in num_r]
+    sm = difflib.SequenceMatcher(None)
+    for i, s in enumerate(added):
+        if i in num_a:
+            continue
+        sm.set_seq2(s)
+        best, best_j = None, None
+        for j in free_r:
+            if j in used:
+                continue
+            sm.set_seq1(removed[j])
+            r = _close(sm, threshold)
+            if r is not None and (best is None or r > best):
+                best, best_j = r, j
+        if best_j is not None:
+            used.add(best_j)
+            pairs[i] = best_j
+    # identical once number tables are cut out: the change was inside the table, dropped
+    edited = [edited_line(removed[j], added[i]) for i, j in pairs.items()
+              if removed[j] != added[i]]
+    return ([s for i, s in enumerate(added) if i not in pairs],
+            [s for j, s in enumerate(removed) if j not in used], edited)
 
 
 def _choice(value: Any) -> str:  # noqa: ANN401
@@ -187,16 +314,23 @@ SECTION_LABEL = {"risk_factors": "Item 1A Risk Factors", "mdna": "MD&A"}
 
 def text_features_input(
     docs: Sequence[Doc], ticker: str, asof: datetime, *, documents: str, change_method: str,
-    max_chars: int, sealed: int,
+    sealed: int, near_duplicate: tuple[str, float] | None = None,
 ) -> tuple[NodeInput | None, str | None]:
     """The latest 10-K/10-Q released before `asof` against its comparable filing (the table's
-    prior pointer), per section, as sentences added and removed, under section headers.
-    Returns (input, None) or (None, skip reason), each skip counted, nothing filled:
-    no_filing, missing_prior_year_filing, section_missing, over_limit (longer than max_chars)."""
+    prior pointer), per section, as sentences added and removed, under section headers; with
+    cleaned_sentence_diff also the near-duplicate pairs as edited lines (`near_duplicate` =
+    (measure, threshold) from the register). Returns (input, None) or (None, skip reason), each
+    skip counted, nothing filled: no_filing, missing_prior_year_filing, section_missing. The
+    length limit is applied to the rendered prompt (llm_roles.text_features.max_input_tokens)."""
     if documents not in FEATURE_DOCS:
         raise ValueError(f"llm_roles.text_features.documents: unknown value {documents!r}")
-    if _choice(change_method) != "sentence_diff":
+    method = _choice(change_method)
+    if method not in ("sentence_diff", CLEANED_DIFF):
         raise ValueError(f"llm_roles.text_features.change_method: {change_method!r} not built")
+    if method == CLEANED_DIFF:
+        if near_duplicate is None or near_duplicate[0] != NEAR_DUP_MEASURE:
+            raise ValueError(f"near-duplicate measure must be {NEAR_DUP_MEASURE!r}, "
+                             f"got {near_duplicate!r}")
     seen = point_in_time(docs, ticker, asof, sealed)
     filings = [d for d in seen if d.kind in ("10-K", "10-Q")]
     if not filings:
@@ -210,14 +344,19 @@ def text_features_input(
     for name in FEATURE_DOCS[documents][cur.kind]:
         if not cur.sections.get(name) or not p.sections.get(name):
             return None, "section_missing"
-        added, removed = sentence_diff(cur.sections[name], p.sections[name])
         head = (f"{SECTION_LABEL[name]}, {cur.kind} filed {cur.release_ts:%Y-%m-%d} vs "
                 f"{p.kind} filed {p.release_ts:%Y-%m-%d} ({cur.pair_gap} earlier)")
-        sections += [(f"{head}: sentences added", added), (f"{head}: sentences removed", removed)]
-    inp = NodeInput(ticker=ticker, asof=asof, sections=tuple(sections))
-    if len(inp.text()) > max_chars:
-        return None, "over_limit"
-    return inp, None
+        if method == CLEANED_DIFF:
+            add, rem, edit = cleaned_sentence_diff(cur.sections[name], p.sections[name],
+                                                   threshold=float(near_duplicate[1]))
+            sections += [(f"{head}: sentences added", "\n".join(add)),
+                         (f"{head}: sentences removed", "\n".join(rem)),
+                         (f"{head}: sentences edited", "\n".join(edit))]
+        else:
+            added, removed = sentence_diff(cur.sections[name], p.sections[name])
+            sections += [(f"{head}: sentences added", added),
+                         (f"{head}: sentences removed", removed)]
+    return NodeInput(ticker=ticker, asof=asof, sections=tuple(sections)), None
 
 
 ALERT_DOCS = {"8-K and news": ("8-K", "news"), "8-K only": ("8-K",), "news only": ("news",)}
@@ -304,15 +443,15 @@ def render_excerpt_label(label: str, filing: Doc) -> str:
 def classifier_input(
     filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str],
     going_concern: bool, phrases: dict[str, Any] | None, excerpt: str | None,
-    missing_header: str | None, max_chars: int, sealed: int, excerpt_label: str | None = None,
+    missing_header: str | None, sealed: int, excerpt_label: str | None = None,
 ) -> tuple[NodeInput | None, str | None, tuple[str, ...]]:
     """The event's filing, if public before `asof` and either an 8-K carrying one of the items,
     or (going-concern trigger on) a 10-K/10-Q with a sentence matching the phrases: then each
     matching paragraph under its section header (llm_roles.event_classifier.missing_header_label
     when no Item heading precedes it: kept, flagged section_header_missing), each excerpt headed
     by llm_roles.event_classifier.excerpt_label (<form> and <YYYY-MM-DD> filled in).
-    Returns (input, None, flags) or (None, skip reason, ()): no_listed_item, over_limit (longer
-    than max_chars: skipped, never cut, the same rule as text_features)."""
+    Returns (input, None, flags) or (None, skip reason, ()): no_listed_item. The length limit is
+    applied to the rendered prompt (llm_roles.event_classifier.max_input_tokens): never cut."""
     if filing is None or not point_in_time([filing], ticker, asof, sealed):
         return None, "no_listed_item", ()
     flags: tuple[str, ...] = ()
@@ -338,8 +477,6 @@ def classifier_input(
             for i, (h, para) in enumerate(paras, 1)))
     else:
         return None, "no_listed_item", ()
-    if len(inp.text()) > max_chars:
-        return None, "over_limit", ()
     return inp, None, flags
 
 
@@ -472,50 +609,97 @@ def text_features_action(answer: Answer) -> dict[str, Any] | None:
 # --- nodes ------------------------------------------------------------------------------------
 
 
+class PromptNotCountedError(KeyError):
+    """A rendered prompt has no token count for every served model (count table stale)."""
+
+
+def served_models() -> tuple[str, ...]:
+    """Every served model (models.primary + models.additional): the run-or-skip decision takes
+    the highest count over all of them (Nile 2026-12-08, item 36)."""
+    return tuple(decisions.get("models.primary")) + tuple(decisions.get("models.additional"))
+
+
+@dataclass(frozen=True)
+class TokenTable:
+    """Token counts of rendered prompts: prompt_hash -> {served model: tokens}, each counted with
+    that model's own tokenizer and chat template (system + user message, generation prompt), as
+    written by hpc/count_prompt_tokens.py."""
+
+    table: dict[str, dict[str, int]]
+    models: tuple[str, ...]
+
+    def counts(self, messages: list[dict[str, str]]) -> dict[str, int]:
+        row = self.table.get(prompt_hash(messages))
+        if row is None or set(row) != set(self.models):
+            raise PromptNotCountedError(
+                f"prompt {prompt_hash(messages)[:12]} is not counted for every served model "
+                f"{list(self.models)}: render and count the prompts again (hpc/README.md)")
+        return dict(row)
+
+
+def run_or_skip(counts: dict[str, int], limit: int) -> tuple[bool, int, str]:
+    """(runs, highest count, model with the highest count). One decision per event: the prompt
+    runs on every model when the highest count over the served models is within the limit."""
+    model = max(sorted(counts), key=lambda m: counts[m])
+    return counts[model] <= limit, counts[model], model
+
+
+@dataclass(frozen=True)
+class PromptSpec:
+    """A node's prompt, built from the register without its token limit: `prepare` turns an
+    event into (input, skip reason, extra template fields, flags); `messages` renders it."""
+
+    node: str
+    template: Template
+    schema: type[Answer]
+    action: Callable[[Answer], Any]
+    prepare: Callable[[dict[str, Any]], tuple[NodeInput | None, str | None, dict[str, str],
+                                                tuple[str, ...]]]
+
+    def messages(self, inp: NodeInput, extra: dict[str, str]) -> list[dict[str, str]]:
+        fields = {"ticker": inp.ticker, "decision_date": f"{inp.asof:%Y-%m-%d}",
+                  "documents": inp.text(), **extra}
+        check_text_only(fields)
+        return self.template.render(fields)
+
+    def render(self, event: dict[str, Any]) -> tuple[list[dict[str, str]] | None, str | None]:
+        inp, why, extra, _ = self.prepare(event)
+        return (None, why) if inp is None else (self.messages(inp, extra), None)
+
+
 def _call(
-    node: str, backend: Backend, template: Template, inp: NodeInput, extra: dict[str, str],
-    schema: type[Answer], action: Callable[[Answer], Any], record: Recorder,
-    flags: tuple[str, ...] = (), max_tokens: int | None = None,
+    spec: PromptSpec, backend: Backend, inp: NodeInput, extra: dict[str, str], record: Recorder,
+    flags: tuple[str, ...], limit: int, tokens: TokenTable,
 ) -> dict[str, Any]:
-    """`max_tokens` (llm_roles.<node>.max_input_tokens): the rendered prompt is counted in the
-    model's own tokenizer before it is sent; over the limit it is skipped and counted as
-    over_limit, never cut."""
-    fields = {"ticker": inp.ticker, "decision_date": f"{inp.asof:%Y-%m-%d}",
-              "documents": inp.text(), **extra}
-    check_text_only(fields)
-    messages = template.render(fields)
-    counted = None
-    if max_tokens is not None:
-        counted = prompt_tokens(backend, messages)
-        if counted > max_tokens:
-            res = {"node": node, "ticker": inp.ticker, "asof": inp.asof.isoformat(),
-                   "ran": False, "skip_reason": "over_limit", "valid": False, "answer": None,
-                   "action": None, "prompt_tokens_counted": counted, "max_input_tokens": max_tokens}
-            record(res)
-            return res
+    """`limit` (llm_roles.<node>.max_input_tokens): the rendered prompt's highest token count
+    over every served model (`tokens`) decides, once per event, whether it runs; over the limit
+    it is skipped and counted as over_limit on every model, never cut. When the backend can
+    count (vLLM /tokenize), its own count is recorded next to the table's."""
+    messages = spec.messages(inp, extra)
+    counts = tokens.counts(messages)
+    runs, top, top_model = run_or_skip(counts, limit)
+    base = {"node": spec.node, "ticker": inp.ticker, "asof": inp.asof.isoformat(),
+            "prompt_tokens": counts, "prompt_tokens_max": top, "prompt_tokens_max_model": top_model,
+            "max_input_tokens": limit}
+    if not runs:
+        res = {**base, "ran": False, "skip_reason": "over_limit", "valid": False, "answer": None,
+               "action": None}
+        record(res)
+        return res
+    count = getattr(backend, "count_prompt_tokens", None)
     out = backend.complete(messages)
-    ans, why = parse_answer(out.text, schema, inp.text())
+    ans, why = parse_answer(out.text, spec.schema, inp.text())
     res = {
-        "node": node, "ticker": inp.ticker, "asof": inp.asof.isoformat(), "ran": True,
-        "skip_reason": None, "model": backend.model, "prompt_hash": prompt_hash(messages),
-        "model_version": out.model_version, "prompt_tokens_counted": counted,
+        **base, "ran": True, "skip_reason": None, "model": backend.model,
+        "prompt_hash": prompt_hash(messages), "model_version": out.model_version,
+        "prompt_tokens_server": None if count is None else int(count(messages)),
         "raw": out.text, "finish_reason": out.finish_reason, "input_tokens": out.input_tokens,
         "output_tokens": out.output_tokens, "valid": ans is not None, "invalid_reason": why,
         "answer": None if ans is None else ans.model_dump(),
-        "action": None if ans is None else action(ans), "flags": list(flags),
+        "action": None if ans is None else spec.action(ans), "flags": list(flags),
     }
     record(res)
     return res
-
-
-def prompt_tokens(backend: Backend, messages: list[dict[str, str]]) -> int:
-    """The prompt's length in the backend model's own tokenizer. A backend that cannot count
-    raises: a token limit is never skipped silently."""
-    count = getattr(backend, "count_prompt_tokens", None)
-    if count is None:
-        raise TypeError(f"{type(backend).__name__} cannot count tokens; a token limit "
-                        "(llm_roles.<node>.max_input_tokens) needs the model's tokenizer")
-    return int(count(messages))
 
 
 def _skip(node: str, ticker: str, asof: datetime, why: str, record: Recorder) -> dict[str, Any]:
@@ -532,42 +716,105 @@ def _enabled(node: str) -> bool:
     return on
 
 
-def build_text_features(backend: Backend, *, asof_col: str, record: Recorder) -> NodeFn | None:
-    """None when llm_roles.text_features.enabled is false. Raises DecisionPending while pending."""
+def text_features_spec(asof_col: str) -> PromptSpec | None:
+    """The text_features prompt from the register (everything but the token limit). None when
+    the node is off. Raises DecisionPending while a key it reads is pending."""
     if not _enabled("text_features"):
         return None
     fields = decisions.get("llm_roles.text_features.fields")
     documents = decisions.get("llm_roles.text_features.documents")
     change_method = decisions.get("llm_roles.text_features.change_method")
-    max_chars = int(decisions.get("llm_roles.text_features.max_input_chars"))
-    max_tokens = int(decisions.get("llm_roles.text_features.max_input_tokens"))
+    near = None
+    if _choice(change_method) == CLEANED_DIFF:
+        near = (str(decisions.get("llm_roles.text_features.near_duplicate_measure")),
+                float(decisions.get("llm_roles.text_features.near_duplicate_threshold")))
     decisions.get("llm_roles.text_features.action_map")
     if decisions.get("llm_roles.text_features.skip_without_prior_year") is not True:
         raise NotImplementedError("only the approved skip rule is built: no prior-year filing "
                                   "means skip and count as missing")
     sealed = _sealed()
-    schema = features_schema(fields)
-    template = Template.load(PROMPTS / "llm_text_features.md")
     extra = {"field_spec": field_spec_text(fields),
              "answer_format": json.dumps({**{k: f"<{k}>" for k in fields},
                                           "evidence": ["exact quote", "..."]})}
 
+    def prepare(event: dict[str, Any]) -> tuple[NodeInput | None, str | None, dict[str, str],
+                                                tuple[str, ...]]:
+        inp, why = text_features_input(event.get(DOCS_KEY, ()), event[TICKER_KEY],
+                                       event[asof_col], documents=documents,
+                                       change_method=change_method, sealed=sealed,
+                                       near_duplicate=near)
+        return inp, why, extra, ()
+
+    return PromptSpec("text_features", Template.load(PROMPTS / "llm_text_features.md"),
+                      features_schema(fields), text_features_action, prepare)
+
+
+def event_classifier_spec(asof_col: str) -> PromptSpec | None:
+    """The event_classifier prompt from the register (everything but the token limit)."""
+    if not _enabled("event_classifier"):
+        return None
+    items, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
+    phrases: dict[str, Any] | None = None
+    excerpt = missing_header = excerpt_label = None
+    if going_concern:
+        phrases = decisions.get("llm_roles.event_classifier.going_concern_phrases")
+        gc_match("", phrases)  # format check at build time
+        excerpt = decisions.get("llm_roles.event_classifier.going_concern_excerpt")
+        missing_header = str(decisions.get("llm_roles.event_classifier.missing_header_label"))
+        excerpt_label = str(decisions.get("llm_roles.event_classifier.excerpt_label"))
+    values = enum_values(decisions.get("llm_roles.event_classifier.answer_enum"))
+    decisions.get("llm_roles.event_classifier.action_map")
+    sealed = _sealed()
+
+    def prepare(event: dict[str, Any]) -> tuple[NodeInput | None, str | None, dict[str, str],
+                                                tuple[str, ...]]:
+        filing = event.get(FILING_KEY)
+        inp, why, flags = classifier_input(
+            filing, event[TICKER_KEY], event[asof_col], items=items, going_concern=going_concern,
+            phrases=phrases, excerpt=excerpt, missing_header=missing_header, sealed=sealed,
+            excerpt_label=excerpt_label)
+        if inp is None:
+            return None, why, {}, ()
+        shown = ", ".join(filing.items) if filing.kind == "8-K" else GOING_CONCERN
+        return inp, None, {"answer_enum": ", ".join(str(v) for v in values),
+                           "items": shown}, flags
+
+    return PromptSpec("event_classifier", Template.load(PROMPTS / "llm_event_classifier.md"),
+                      enum_schema("EventClass", values), classifier_action, prepare)
+
+
+SPECS = {"text_features": text_features_spec, "event_classifier": event_classifier_spec}
+
+
+def _limited_node(spec: PromptSpec, backend: Backend, record: Recorder, asof_col: str,
+                  tokens: TokenTable) -> NodeFn:
+    limit = int(decisions.get(f"llm_roles.{spec.node}.max_input_tokens"))
+    served = served_models()
+    if set(tokens.models) != set(served):
+        raise ValueError(f"token counts are for {sorted(tokens.models)}, the served models are "
+                         f"{sorted(served)}: count the prompts for every served model")
+
     def node(event: dict[str, Any]) -> dict[str, Any]:
         ticker, asof = event[TICKER_KEY], event[asof_col]
-        inp, why = text_features_input(event.get(DOCS_KEY, ()), ticker, asof,
-                                       documents=documents, change_method=change_method,
-                                       max_chars=max_chars, sealed=sealed)
+        inp, why, extra, flags = spec.prepare(event)
         if inp is None:
-            return _skip("text_features", ticker, asof, why, record)  # counted as missing
-        return _call("text_features", backend, template, inp, extra, schema,
-                     text_features_action, record, max_tokens=max_tokens)
+            return _skip(spec.node, ticker, asof, why, record)  # counted as missing
+        return _call(spec, backend, inp, extra, record, flags, limit, tokens)
 
     return node
 
 
-def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder) -> NodeFn | None:
+def build_text_features(backend: Backend, *, asof_col: str, record: Recorder,
+                        tokens: TokenTable) -> NodeFn | None:
+    """None when llm_roles.text_features.enabled is false. Raises DecisionPending while pending."""
+    spec = text_features_spec(asof_col)
+    return None if spec is None else _limited_node(spec, backend, record, asof_col, tokens)
+
+
+def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder,
+                          tokens: TokenTable | None = None) -> NodeFn | None:
     """Runs only when the graph's gate signal (graph.gate.signal: one gate, Nile 2026-12-07) is
-    among the event's fired signals."""
+    among the event's fired signals. It has no token limit yet (`tokens` is not used)."""
     if not _enabled("alert_explainer"):
         return None
     gate_signal = decisions.get("graph.gate.signal")
@@ -589,49 +836,32 @@ def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder) 
                           lookback_days=lookback, max_chars=max_chars, sealed=sealed)
         if inp is None:
             return _skip("alert_explainer", ticker, asof, "no_text", record)
-        return _call("alert_explainer", backend, template, inp, extra, schema, alert_action,
-                     record)
+        fields = {"ticker": inp.ticker, "decision_date": f"{inp.asof:%Y-%m-%d}",
+                  "documents": inp.text(), **extra}
+        check_text_only(fields)
+        messages = template.render(fields)
+        out = backend.complete(messages)
+        ans, why = parse_answer(out.text, schema, inp.text())
+        res = {"node": "alert_explainer", "ticker": ticker, "asof": asof.isoformat(),
+               "ran": True, "skip_reason": None, "model": backend.model,
+               "prompt_hash": prompt_hash(messages), "model_version": out.model_version,
+               "raw": out.text, "finish_reason": out.finish_reason,
+               "input_tokens": out.input_tokens, "output_tokens": out.output_tokens,
+               "valid": ans is not None, "invalid_reason": why,
+               "answer": None if ans is None else ans.model_dump(),
+               "action": None if ans is None else alert_action(ans), "flags": []}
+        record(res)
+        return res
 
     return node
 
 
-def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder) -> NodeFn | None:
+def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder,
+                           tokens: TokenTable) -> NodeFn | None:
     """Runs only on an 8-K carrying one of the register's items, or on a 10-K/10-Q with
     going-concern language when the register lists it."""
-    if not _enabled("event_classifier"):
-        return None
-    items, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
-    phrases: dict[str, Any] | None = None
-    excerpt = missing_header = excerpt_label = None
-    if going_concern:
-        phrases = decisions.get("llm_roles.event_classifier.going_concern_phrases")
-        gc_match("", phrases)  # format check at build time
-        excerpt = decisions.get("llm_roles.event_classifier.going_concern_excerpt")
-        missing_header = str(decisions.get("llm_roles.event_classifier.missing_header_label"))
-        excerpt_label = str(decisions.get("llm_roles.event_classifier.excerpt_label"))
-    values = enum_values(decisions.get("llm_roles.event_classifier.answer_enum"))
-    max_chars = int(decisions.get("llm_roles.event_classifier.max_input_chars"))
-    max_tokens = int(decisions.get("llm_roles.event_classifier.max_input_tokens"))
-    decisions.get("llm_roles.event_classifier.action_map")
-    sealed = _sealed()
-    schema = enum_schema("EventClass", values)
-    template = Template.load(PROMPTS / "llm_event_classifier.md")
-
-    def node(event: dict[str, Any]) -> dict[str, Any]:
-        ticker, asof = event[TICKER_KEY], event[asof_col]
-        filing = event.get(FILING_KEY)
-        inp, why, flags = classifier_input(
-            filing, ticker, asof, items=items, going_concern=going_concern, phrases=phrases,
-            excerpt=excerpt, missing_header=missing_header, max_chars=max_chars, sealed=sealed,
-            excerpt_label=excerpt_label)
-        if inp is None:
-            return _skip("event_classifier", ticker, asof, why, record)
-        shown = ", ".join(filing.items) if filing.kind == "8-K" else GOING_CONCERN
-        extra = {"answer_enum": ", ".join(str(v) for v in values), "items": shown}
-        return _call("event_classifier", backend, template, inp, extra, schema,
-                     classifier_action, record, flags, max_tokens=max_tokens)
-
-    return node
+    spec = event_classifier_spec(asof_col)
+    return None if spec is None else _limited_node(spec, backend, record, asof_col, tokens)
 
 
 def node_positions(present: Sequence[str]) -> dict[str, str]:

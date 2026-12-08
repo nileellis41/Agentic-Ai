@@ -18,7 +18,7 @@ REGISTER = ROOT / "config" / "decisions.yaml"
 OUT = ROOT / "docs" / "decision_sheet.md"
 
 GROUPS = ("base book", "graph/gate", "text_features", "event_classifier", "alert_explainer",
-          "Auditor", "Risk Manager", "LLM client", "book builder", "evaluation")
+          "Auditor", "Risk Manager", "LLM client", "book builder", "evaluation", "HPC")
 
 ALL_NODES = "all three LLM nodes (graph placement)"
 BB = "book builder (books E, O, H load)"
@@ -213,6 +213,9 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
     "evaluation.pass_rule": ("evaluation", "pass rule for the Risk Manager",
                              ["keep current wording", "add a placebo condition"],
                              "Risk Manager verdict", 3),
+    "hpc.serving.llama4_scout": ("HPC", "GPUs for Llama 4 Scout (4 x H200 if sbatch "
+                                 "--test-only accepts gpu:h200:4, else 2)",
+                                 [], "the llama4_scout job file (not rendered until approved)", 2),
     "cases.scaler_min_obs": ("book builder", "fewest fit-window rows per evidence column",
                              ["keep current (20)", "another minimum"],
                              "scaler fit for every book", 4),

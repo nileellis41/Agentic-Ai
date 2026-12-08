@@ -1,13 +1,14 @@
 """vLLM backend for the LLM role v2 graph nodes (HPC): an OpenAI-compatible server on localhost.
 
 Sampling settings come only from the decision register: llm_client.temperature, llm_client.seed,
-llm_client.max_output_tokens, and for gpt-oss models.gpt_oss_reasoning_effort (sent explicitly
+the output limit (`output_limit`: llm_client.max_output_tokens_by_model, else
+llm_client.max_output_tokens), and for gpt-oss models.gpt_oss_reasoning_effort (sent explicitly
 as reasoning_effort). Building the backend raises DecisionPending while any is pending.
 Only a localhost server is accepted (the HPC job serves the model on its own node).
 
 `count_prompt_tokens` asks the server's /tokenize for the prompt's length in the served model's
-own tokenizer, chat template applied, so a node can skip an input over its token limit
-(llm_roles.<node>.max_input_tokens) before sending it.
+own tokenizer, chat template applied. The run-or-skip decision uses the counts of every served
+model (tc.agents.token_counts); the server's count is recorded next to them as a check.
 
 `runtime_fingerprint` records what produced the answers: the GPUs (nvidia-smi), the vLLM version
 (the server's /version) and a fingerprint of the weights. For a Hugging Face snapshot the weight
@@ -32,6 +33,7 @@ import httpx
 
 import decisions
 from tc.llm.backend import Message, OpenAICompatBackend
+from tc.llm.served import by_served_name
 
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".gguf")
@@ -95,18 +97,19 @@ def vllm_backend(client: httpx.Client, base_url: str, model: str, revision: str,
     return VLLMBackend(
         client=client, base_url=base_url, model=model, timeout_s=timeout_s, revision=revision,
         seed=int(decisions.get("llm_client.seed")),
-        max_output_tokens=int(decisions.get("llm_client.max_output_tokens")),
+        max_output_tokens=output_limit(by_served_name(model)),
         temperature=float(decisions.get("llm_client.temperature")),
         reasoning_effort=effort,
     )
 
 
-def max_model_len(nodes: list[str]) -> int:
-    """vLLM --max-model-len for a job running `nodes`: the largest token limit on a prompt
-    (llm_roles.<node>.max_input_tokens) plus llm_client.max_output_tokens, so a prompt within its
-    limit plus the full output always fits and the server never refuses a request."""
-    limits = [int(decisions.get(f"llm_roles.{n}.max_input_tokens")) for n in nodes]
-    return max(limits) + int(decisions.get("llm_client.max_output_tokens"))
+def output_limit(model: str) -> int:
+    """Output token limit of a served model (register name): its entry in
+    llm_client.max_output_tokens_by_model, else llm_client.max_output_tokens."""
+    by_model = decisions.get("llm_client.max_output_tokens_by_model")
+    if model in by_model:
+        return int(by_model[model])
+    return int(decisions.get("llm_client.max_output_tokens"))
 
 
 Runner = Callable[[list[str]], str]

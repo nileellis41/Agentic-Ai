@@ -31,6 +31,7 @@ GLOBS = (
     "reports/portfolio/frozen_F2.json", "reports/portfolio/frozen_C.json",
     "reports/portfolio/overlay/inputs/inputs_y2024.jsonl",
     "reports/portfolio/overlay/inputs/inputs_y2026.jsonl", "hpc/*.sbatch", "hpc/README.md",
+    "hpc/count_prompt_tokens.py", "hpc/*.sh",
 )
 DATA_TABLES = (
     "data/parquet/text_features/periodic_filings.parquet",
@@ -93,6 +94,17 @@ def check(root: Path, files: list[Path], sealed: int,
         raise SealedDataError(f"sealed year {sealed} data in the bundle: {leaks}")
 
 
+def bundle_info(root: Path) -> dict:
+    """The commit the bundle is built from (with -dirty when the working tree has changes): the
+    runner records it in each run's manifest.json (no .git on the cluster)."""
+    import subprocess
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+                          text=True, check=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
+                           text=True, check=True).stdout.strip()
+    return {"commit": head + ("-dirty" if dirty else "")}
+
+
 def build(root: Path, out: Path) -> int:
     sealed = int(decisions.get("evaluation.sealed_year"))
     basis = decisions.get("evaluation.sealed_year_basis")
@@ -104,6 +116,8 @@ def build(root: Path, out: Path) -> int:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             z.write(f, f"agentic/{f.relative_to(root).as_posix()}")
+        if (root / ".git").exists():
+            z.writestr("agentic/BUNDLE.json", json.dumps(bundle_info(root)))
     return len(files)
 
 
@@ -113,7 +127,10 @@ def main() -> None:
                                                   ROOT / "scripts" / "render_sbatch.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    print(f"rendered {mod.render().relative_to(ROOT)}")
+    done, waiting = mod.render()
+    print("rendered " + ", ".join(p.name for p in done))
+    for m in waiting:
+        print(f"no job file for {m}: its hpc.serving key is not approved")
     out = ROOT / "hpc" / "agentic_hpc_bundle.zip"
     n = build(ROOT, out)
     print(f"{n} files, {out.stat().st_size / 1e6:.1f} MB -> {out.relative_to(ROOT)}")
