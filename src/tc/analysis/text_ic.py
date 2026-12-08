@@ -61,9 +61,17 @@ def outcome_column() -> str:
     return f"fwd_ret_{int(decisions.get('llm_roles.text_features.horizon_days'))}d"
 
 
+def min_cross_section() -> int:
+    """llm_roles.text_features.ic_min_cross_section (Nile 2026-12-08: 10): a month with fewer
+    scored events is skipped from the IC series and counted."""
+    return int(decisions.get("llm_roles.text_features.ic_min_cross_section"))
+
+
 def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
     """One row per numeric feature: groups with a defined IC, mean IC, std, t-stat, hit rate
-    (share of groups with IC > 0). Each feature is multiplied by its declared sign first."""
+    (share of groups with IC > 0), and groups_below_min (months with fewer than
+    ic_min_cross_section events, skipped). Each feature is multiplied by its declared sign
+    first."""
     method = decisions.get("llm_roles.text_features.ic_method")
     grouping = decisions.get("llm_roles.text_features.ic_grouping")
     sealed = int(decisions.get("evaluation.sealed_year"))
@@ -84,10 +92,14 @@ def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
                           if features.schema[c] == pl.Boolean])  # true/false fields as 1/0
     signs = feature_signs(feats)
     df = df.with_columns([(pl.col(c).cast(pl.Float64) * signs[c]).alias(c) for c in feats])
+    minimum = min_cross_section()
     out = []
     for f in feats:
-        ics = []
+        ics, below = [], 0
         for _, g in df.drop_nulls([f, y]).group_by("_g"):
+            if g.height < minimum:
+                below += 1
+                continue
             a, b = g[f], g[y]
             if method == "spearman":
                 a, b = a.rank("average"), b.rank("average")
@@ -99,8 +111,9 @@ def score_ic(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
         sd = (math.sqrt(sum((x - mean) ** 2 for x in ics) / (n - 1)) if n > 1 else float("nan"))
         t = mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan")
         hit = sum(x > 0 for x in ics) / n if n else float("nan")
-        out.append({"feature": f, "groups": n, "mean_ic": mean, "std_ic": sd, "t_stat": t,
-                    "hit_rate": hit, "method": method, "grouping": grouping, "outcome": y})
+        out.append({"feature": f, "groups": n, "groups_below_min": below, "mean_ic": mean,
+                    "std_ic": sd, "t_stat": t, "hit_rate": hit, "method": method,
+                    "grouping": grouping, "outcome": y})
     return pl.DataFrame(out)
 
 
@@ -116,8 +129,12 @@ def incremental_ic(df: pl.DataFrame, feature: str, controls: list[str], outcome:
     sign = feature_signs([feature])[feature]  # signed IC, as the pass rule asks
     d = (df.drop_nulls([feature, *controls, outcome])
          .with_columns(pl.col("date").dt.truncate("1mo").alias("_g")))
-    ics = []
+    ics, below = [], 0
+    minimum = min_cross_section()
     for _, g in d.group_by("_g"):
+        if g.height < minimum:
+            below += 1
+            continue
         if g.height <= len(controls) + 2:
             continue
         x = np.column_stack([np.ones(g.height)] + [g[c].rank("average").to_numpy()
@@ -131,7 +148,7 @@ def incremental_ic(df: pl.DataFrame, feature: str, controls: list[str], outcome:
     n = len(ics)
     mean = sum(ics) / n if n else float("nan")
     sd = math.sqrt(sum((v - mean) ** 2 for v in ics) / (n - 1)) if n > 1 else float("nan")
-    return {"feature": feature, "groups": n, "mean_ic": mean,
+    return {"feature": feature, "groups": n, "groups_below_min": below, "mean_ic": mean,
             "t_stat": mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan"),
             "hit_rate": sum(v > 0 for v in ics) / n if n else float("nan")}
 
@@ -157,3 +174,50 @@ def baseline_table(ic: pl.DataFrame) -> pl.DataFrame:
             rec.update({f"{c}_{k}": rows[c][k] for k in stats})
         out.append(rec)
     return pl.DataFrame(out)
+
+
+def control_features(control: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
+    """The TF-IDF control table (accession, sim_change_*) keyed like the LLM features: the
+    decision day of the filing's outcome row (event_id = accession) and the ticker."""
+    cols = [c for c in CONTROL_COLUMNS if c in control.columns]
+    return (control.select("accession", *cols)
+            .join(outcomes.select(pl.col("event_id").alias("accession"), "date", "ticker"),
+                  on="accession", how="inner")
+            .select("date", "ticker", *cols))
+
+
+def score_ic_by_year(features: pl.DataFrame, outcomes: pl.DataFrame) -> pl.DataFrame:
+    """score_ic per calendar year of the decision date, plus all years ("all")."""
+    out = []
+    years = sorted(features["date"].dt.year().unique().to_list()) if features.height else []
+    for y in years:
+        f = features.filter(pl.col("date").dt.year() == y)
+        out.append(score_ic(f, outcomes).with_columns(pl.lit(str(y)).alias("year")))
+    if features.height:
+        out.append(score_ic(features, outcomes).with_columns(pl.lit("all").alias("year")))
+    return pl.concat(out, how="diagonal_relaxed") if out else pl.DataFrame()
+
+
+SKIPPED_TAIL = ("the TF-IDF control's IC on filings that run vs filings skipped over the token "
+                "limit, same sign and method as the control")
+
+
+def skipped_tail_control_ic(control: pl.DataFrame, outcomes: pl.DataFrame,
+                            runs: pl.DataFrame) -> pl.DataFrame:
+    """evaluation.skipped_tail_control_ic (Nile 2026-12-08): the control's signed IC (score_ic:
+    same sign, method, grouping and monthly minimum) on the filings that run and on the filings
+    skipped over the token limit. runs: event_id, runs (bool), from tc.agents.token_counts. One
+    row per (subset, control column)."""
+    if decisions.get("evaluation.skipped_tail_control_ic") != SKIPPED_TAIL:
+        raise ValueError("evaluation.skipped_tail_control_ic: only the approved rule is built")
+    feats = control_features(control, outcomes)
+    flag = outcomes.select("event_id", "date", "ticker").join(runs.select("event_id", "runs"),
+                                                             on="event_id", how="inner")
+    out = []
+    for name, want in (("runs", True), ("skipped_over_limit", False)):
+        keys = flag.filter(pl.col("runs") == want).select("date", "ticker")
+        sub = feats.join(keys, on=["date", "ticker"], how="semi")
+        ic = score_ic(sub, outcomes)
+        out.append(ic.with_columns(pl.lit(name).alias("subset"),
+                                   pl.lit(sub.height).alias("filings")))
+    return pl.concat(out, how="diagonal_relaxed")
