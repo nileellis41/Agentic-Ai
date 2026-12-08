@@ -122,8 +122,25 @@ def fit(panel: pl.DataFrame, sleeve: str) -> tuple[Scaler, float]:
     return scaler, band
 
 
+MACRO_SIZINGS = ("all_or_nothing", "graded")
+
+
+def macro_size(net: float, band: float, sizing: str) -> float:
+    """The macro PM's requested size once |net| > band (sleeves.macro.sizing): all_or_nothing
+    (the approved base rule) = 1; graded (experiment variant, Nile 2026-12-08) =
+    min(1, |net| / (2 x band))."""
+    if sizing == "all_or_nothing":
+        return 1.0
+    if sizing == "graded":
+        return min(1.0, abs(net) / (2 * band))
+    raise ValueError(f"sleeves.macro.sizing: {sizing!r} not in {MACRO_SIZINGS}")
+
+
 def nodes(sleeve: str, scaler: Scaler, band: float) -> EventNodes:
     bull_specs, bear_specs = evidence(sleeve)
+    sizing = str(decisions.get("sleeves.macro.sizing")) if sleeve in MACRO else None
+    if sizing is not None and sizing not in MACRO_SIZINGS:
+        raise ValueError(f"sleeves.macro.sizing: {sizing!r} not in {MACRO_SIZINGS}")
 
     def pm(event: dict[str, Any], bull: Case, bear: Case, rules: Rules) -> PMDecision:
         net = bull.score - bear.score
@@ -137,8 +154,9 @@ def nodes(sleeve: str, scaler: Scaler, band: float) -> EventNodes:
         if abs(net) <= band:
             return PMDecision(direction="flat", net=net, requested_size=0.0,
                               reason=f"|net| <= band {band:.3f}")
+        size = macro_size(net, band, sizing)
         return PMDecision(direction="long" if net > 0 else "short", net=net,
-                          requested_size=1.0, reason=f"net vs band {band:.3f}")
+                          requested_size=size, reason=f"net vs band {band:.3f} ({sizing})")
 
     def risk(event: dict[str, Any], d: PMDecision, rules: Rules) -> tuple[float, str | None]:
         size = d.requested_size

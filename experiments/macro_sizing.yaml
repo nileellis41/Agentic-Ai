@@ -1,0 +1,11 @@
+# Nile 2026-12-08 (decision 2): graded macro PM sizing as an experiment variant, next to the
+# approved base rule (sleeves.macro.sizing: all_or_nothing). It does not replace the base rule.
+# graded: size = 0 if |net| <= band; else sign(net) x min(1, |net| / (2 x band)).
+# Counted in the ledger under its own family (base + graded per book and window).
+name: macro_sizing
+family: macro_sizing
+description: macro PM sizing, all-or-nothing (base) vs graded
+books: [us_rates, intl_bonds, fx, commodities, combined]
+variants:
+  - name: graded
+    overrides: {sleeves.macro.sizing: graded}

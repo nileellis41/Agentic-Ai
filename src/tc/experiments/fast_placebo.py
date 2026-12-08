@@ -83,6 +83,8 @@ def sleeve_decisions(panels: list[pl.DataFrame], sleeve: str, rules: Rules,
     if sleeve not in (*MACRO, "equity"):
         raise ValueError(f"sleeve_decisions: {sleeve} is not a macro or equity sleeve")
     rules = rules.model_copy(update={"highvol_gate": False})  # as decide(): no gate
+    if sleeve in MACRO and decisions.get("sleeves.macro.sizing") != "all_or_nothing":
+        raise NotImplementedError("vectorized path: all_or_nothing macro sizing only")
     bull, bear = evidence(sleeve)
     cols = sorted({s.column for s in bull + bear})
     X = _stack(panels, cols)
