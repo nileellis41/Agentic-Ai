@@ -94,6 +94,21 @@ def check(root: Path, files: list[Path], sealed: int,
         raise SealedDataError(f"sealed year {sealed} data in the bundle: {leaks}")
 
 
+GRAPH_PACKAGES = ("langgraph", "langchain_core")
+
+
+def graph_versions() -> dict[str, str]:
+    """The pinned graph packages must import (A1, 2026-12-08); their versions go into
+    BUNDLE.json and each run's manifest."""
+    import importlib
+    import importlib.metadata as md
+    out = {}
+    for name in GRAPH_PACKAGES:
+        importlib.import_module(name)
+        out[name] = md.version(name.replace("_", "-"))
+    return out
+
+
 def bundle_info(root: Path) -> dict:
     """The commit the bundle is built from (with -dirty when the working tree has changes): the
     runner records it in each run's manifest.json (no .git on the cluster)."""
@@ -102,7 +117,7 @@ def bundle_info(root: Path) -> dict:
                           text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
                            text=True, check=True).stdout.strip()
-    return {"commit": head + ("-dirty" if dirty else "")}
+    return {"commit": head + ("-dirty" if dirty else ""), "packages": graph_versions()}
 
 
 def build(root: Path, out: Path) -> int:
@@ -110,6 +125,7 @@ def build(root: Path, out: Path) -> int:
     basis = decisions.get("evaluation.sealed_year_basis")
     if basis != "filing_date":
         raise NotImplementedError(f"evaluation.sealed_year_basis {basis!r}: only filing_date built")
+    graph_versions()  # langgraph and langchain-core must import
     files = collect(root)
     check(root, files, sealed, PERIOD_COLUMNS)
     out.parent.mkdir(parents=True, exist_ok=True)

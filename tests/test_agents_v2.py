@@ -201,3 +201,23 @@ def test_nodes_refuse_mismatched_params() -> None:
     with pytest.raises(ValueError, match="not equity"):
         make_nodes("equity", UNIT, PMParams(book="hy", band=0.1), make_highvol_gate(0.0),
                    asof_col="decision_ts")
+
+
+def test_book_node_records_position_and_turnover_without_changing_size() -> None:
+    """A1 (2026-12-08): the book node is the last node of every pass; it records the signed
+    position and the turnover against the previous position and never changes a size."""
+    nodes = _equity_nodes()
+    long_ = run_event(nodes, Rules(), {**_equity_event(1.5), "prev_position": -0.05})
+    assert long_["book"] == {"position": pytest.approx(0.10), "turnover": pytest.approx(0.15)}
+    short = run_event(nodes, Rules(), _equity_event(-1.5))
+    assert short["book"]["position"] == pytest.approx(-short["final_size"])
+    assert "turnover" not in short["book"]  # no previous position given
+    calm = run_event(nodes, Rules(), _equity_event(1.5, vix=12.0))
+    assert "book" not in calm  # the gate's no_trade branch ends before the book
+    hy = make_nodes("hy", _unit(columns("hy")), PMParams(book="hy", band=0.5),
+                    make_highvol_gate(0.0), asof_col="decision_ts")
+    week = {"decision_ts": T, "vix": 30.0, "prev_weight": 1.0, "spread_level": 0.0,
+            "spread_chg_4w": 2.0, "hy_trend": -2.0, "vix_chg_4w": 2.0, "vix_level": 2.0,
+            "move_level": 2.0}
+    out = run_event(hy, Rules(highvol_gate=False), week)
+    assert out["book"] == {"position": pytest.approx(0.5), "turnover": pytest.approx(0.5)}

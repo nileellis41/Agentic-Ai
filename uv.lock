@@ -2808,6 +2808,7 @@ source = { editable = "." }
 dependencies = [
     { name = "duckdb" },
     { name = "httpx" },
+    { name = "langchain-core" },
     { name = "langgraph" },
     { name = "lightgbm" },
     { name = "matplotlib" },
@@ -2834,6 +2835,7 @@ dev = [
 requires-dist = [
     { name = "duckdb", specifier = ">=1.0" },
     { name = "httpx", specifier = ">=0.27" },
+    { name = "langchain-core", specifier = ">=1.9,<1.10" },
     { name = "langgraph", specifier = ">=1.1,<1.2" },
     { name = "lightgbm", specifier = ">=4.0" },
     { name = "matplotlib", specifier = ">=3.8" },

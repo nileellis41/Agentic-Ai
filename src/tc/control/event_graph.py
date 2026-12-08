@@ -1,4 +1,12 @@
-"""Agents v2 event graph (docs/agents_v2.md section 3): gate -> Bull || Bear -> PM -> Risk -> Audit.
+"""Agents v2 event graph (docs/agents_v2.md section 3): gate -> Bull || Bear -> PM -> Risk -> Audit
+-> book.
+
+The book node (A1, 2026-12-08) is the last node of every pass: a pure function of the pass's
+final size and the PM's direction that records the signed position and the turnover against the
+event's previous position (`prev_weight` / `prev_position`). Book construction across passes (vol
+target, gross cap, costs over a window) needs every pass and stays in tc.portfolio.engine; the
+book node never changes a size. It writes its own field (`book`), not the trace, so the
+decision path in `trace` is unchanged.
 
 LLM role v2: the text nodes of `tc.agents.llm_nodes` are optional graph nodes, placed where the
 register says (graph.llm_node_position): `log_only` on its own branch from the start (logged,
@@ -61,6 +69,7 @@ class EventState(TypedDict, total=False):
     m_contam: float
     final_size: float
     no_trade: str | None
+    book: dict[str, float]
     llm_results: Annotated[list[dict[str, Any]], operator.add]
     trace: Annotated[list[str], operator.add]
 
@@ -112,6 +121,22 @@ def _llm_node(name: str, fn: LLMNodeFn):  # noqa: ANN202
     return run
 
 
+SIGN = {"long": 1.0, "short": -1.0, "flat": 0.0, "risk_on": 1.0, "risk_off": 1.0, "hold": 1.0}
+PREV_KEYS = ("prev_position", "prev_weight")
+
+
+def book_entry(event: dict[str, Any], decision: PMDecision | None, size: float
+               ) -> dict[str, float]:
+    """The book node's output: signed position (equity: + long, - short; HY: the HY weight,
+    unsigned) and turnover = |position - previous position| when the event carries one."""
+    pos = 0.0 if decision is None else SIGN[decision.direction] * size
+    prev = next((event[k] for k in PREV_KEYS if event.get(k) is not None), None)
+    out = {"position": pos}
+    if prev is not None:
+        out["turnover"] = abs(pos - float(prev))
+    return out
+
+
 def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = None):  # noqa: ANN201
     def gate(s: EventState) -> EventState:
         ok, reason = nodes.gate(s["event"])
@@ -156,6 +181,9 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
             raise RuleViolationError(f"contamination multiplier {m} outside [0, 1]")
         return {"m_contam": m, "final_size": s["risk_size"] * m, "trace": ["audit"]}
 
+    def book(s: EventState) -> EventState:
+        return {"book": book_entry(s["event"], s.get("decision"), float(s["final_size"]))}
+
     def no_trade(s: EventState) -> EventState:
         return {"final_size": 0.0, "no_trade": f"gate:{s['gate_reason']}", "trace": ["no_trade"]}
 
@@ -173,7 +201,8 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
     def after_gate(s: EventState) -> list[str] | Literal["no_trade"]:
         return cases_entry if s["gate_passed"] else "no_trade"
 
-    for name, fn in (("bull", bull), ("bear", bear), ("pm", pm), ("risk", risk), ("audit", audit)):
+    for name, fn in (("bull", bull), ("bear", bear), ("pm", pm), ("risk", risk), ("audit", audit),
+                     ("book", book)):
         g.add_node(name, fn)
     if rules.highvol_gate:
         g.add_node("gate", gate)
@@ -193,7 +222,8 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
     for a, b in zip(["pm", *pre_risk], [*pre_risk, "risk"], strict=False):
         g.add_edge(a, b)
     g.add_edge("risk", "audit")
-    g.add_edge("audit", END)
+    g.add_edge("audit", "book")
+    g.add_edge("book", END)
     for n in log_only:  # its own branch: runs whatever the gate says, feeds nothing downstream
         g.add_edge(START, n)
         g.add_edge(n, END)

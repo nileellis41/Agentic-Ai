@@ -7,6 +7,7 @@ dependencies = [
     "duckdb>=1.0",
     "httpx>=0.27",
     "langgraph>=1.1,<1.2",  # approved 2026-12-06 for the agents v2 control flow (docs/agents_v2.md)
+    "langchain-core>=1.9,<1.10",  # pinned 2026-12-08 (A1): langgraph's runtime dependency
     "lightgbm>=4.0",  # approved 2026-12-01 for event-vol baselines
     "matplotlib>=3.8",  # approved 2026-12-08 (Nile): PNG charts of the v2 report
     "polars>=1.0",

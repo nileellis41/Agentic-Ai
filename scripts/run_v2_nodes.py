@@ -186,6 +186,15 @@ def events_for(nodes: list[str]) -> list[dict[str, Any]]:
     return out
 
 
+def graph_packages() -> dict[str, str]:
+    """langgraph and langchain-core versions (they must import: the graph runs on them)."""
+    import importlib.metadata as md
+
+    import langchain_core  # noqa: F401
+    import langgraph  # noqa: F401
+    return {n: md.version(n) for n in ("langgraph", "langchain-core")}
+
+
 def register_hash() -> str:
     return hashlib.sha256(Path(decisions.REGISTER).read_bytes()).hexdigest()
 
@@ -443,6 +452,7 @@ def manifest(*, model: str, label: str, nodes: list[str], events: list[dict[str,
     return {
         "created": datetime.now().isoformat(timespec="seconds"),
         "git_commit": git_commit(), "register_hash": register_hash(),
+        "packages": graph_packages(),
         "model": model, "label": label, "backend_pin": backend_pin, "serving": serving,
         "nodes": nodes,
         "max_input_tokens": {n: int(decisions.get(f"llm_roles.{n}.max_input_tokens"))
@@ -533,7 +543,7 @@ def main() -> None:
             if test:
                 print(f"test sample: {json.dumps(test)}")
             print(f"check passed: nodes {a.nodes}, {len(events)} events, model {model}, "
-                  f"max_model_len {max_len}")
+                  f"max_model_len {max_len}, packages {graph_packages()}")
             for k, v in event_breakdown(events).items():
                 print(f"  {k}: {v}")
             return
