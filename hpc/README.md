@@ -38,8 +38,7 @@ Copy it to the cluster (PowerShell; use the login address you normally SSH to):
     uv run --with huggingface_hub huggingface-cli download meta-llama/Llama-3.1-70B-Instruct \
         --exclude "original/*"                            # after Meta approves your access
 
-For the v2 nodes job (`hpc/v2_nodes.sbatch`, MODEL=llama | qwen | gptoss | llama31_8b |
-llama33_70b | llama4_scout), the other models, each one job, served the same way:
+For the v2 nodes (section 5), every served model, each in its own job:
 
     uv run --with huggingface_hub huggingface-cli download openai/gpt-oss-120b --exclude "original/*" "metal/*"
     uv run --with huggingface_hub huggingface-cli download meta-llama/Llama-3.1-8B-Instruct --exclude "original/*"
@@ -78,3 +77,57 @@ records the GPU, the vLLM version and the weights commit.
 
 Note: /scratch is not backed up and is cleaned after a period of inactivity; copy the decisions
 back soon after the jobs finish.
+
+## 5. LLM role v2 nodes (text_features + event_classifier), all models
+
+Every step below is a command to paste; nothing here is run by Claude. Keep exactly one
+snapshot per model under `$SCRATCH/hf` (the submit scripts use the only one; with two they skip
+that model).
+
+### 5.1 On the laptop: build and copy the bundle (PowerShell)
+
+    cd "C:\dev\NYU\VIP\Agentic Ai"
+    uv run python scripts/make_hpc_bundle.py
+    scp hpc\agentic_hpc_bundle.zip ne2420@<torch login address>:/scratch/ne2420/
+
+### 5.2 On the login node: unpack (each new bundle)
+
+    cd $SCRATCH && unzip -o agentic_hpc_bundle.zip && cd agentic && uv sync
+
+`data/cache` (the answered prompts) and `reports/v2_nodes/` survive an unzip: a rerun replays
+every prompt already answered.
+
+### 5.3 Submit the test job (all models)
+
+    bash $SCRATCH/agentic/hpc/submit_test.sh
+
+The first time for a bundle it renders every prompt and counts it with every served model's
+tokenizer inside the vLLM container (`hpc/prepare_prompts.sh`, CPU, on the login node; it takes
+a while), then submits one job per model with TEST=1 and prints the job IDs. Llama 4 Scout is
+not submitted until `hpc.serving.llama4_scout` is approved.
+
+### 5.4 Check
+
+    squeue -u $USER
+    tail -f $SCRATCH/agentic/v2nodes-v2-<job>-<job id>.out
+    cat $SCRATCH/agentic/reports/v2_nodes/runs/<job>_<job id>/run_summary.json
+    cat $SCRATCH/agentic/reports/v2_nodes/runs/<job>_<job id>/test_sample.json
+
+A job that stops (time limit, node failure) is resubmitted by running the same submit script
+again: it gets a new run folder, and every prompt already answered comes from the cache.
+
+### 5.5 Full run (after the test jobs look right)
+
+    bash $SCRATCH/agentic/hpc/submit_full.sh
+
+### 5.6 Bring the results back and score (laptop, PowerShell)
+
+    scp -r "ne2420@<torch login address>:/scratch/ne2420/agentic/reports/v2_nodes/runs" `
+        "C:\dev\NYU\VIP\Agentic Ai\reports\v2_nodes\"
+    scp "ne2420@<torch login address>:/scratch/ne2420/agentic/reports/v2_nodes/prompts/prompt_tokens.csv" `
+        "C:\dev\NYU\VIP\Agentic Ai\reports\v2_nodes\prompts\"
+    uv run python scripts/score_run.py reports/v2_nodes/runs/<job>_<id> [...] `
+        --prompt-tokens reports/v2_nodes/prompts/prompt_tokens.csv --out reports/scores/<name>
+    uv run python scripts/make_report.py reports/scores/<name>
+
+Also copy back the `v2nodes-*.out` and `vllm-*.log` files of each job.

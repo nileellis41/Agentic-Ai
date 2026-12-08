@@ -412,3 +412,21 @@ def test_run_set_drops_over_limit_events(register) -> None:  # noqa: ANN001
                                                         text=""),)} for i in "abz"]
     runs, top = m.run_set(evs, c)
     assert [e["event_id"] for e in runs] == ["a"] and top == {("text_features", "a"): 53}
+
+
+def test_submit_scripts_prepare_then_submit_every_model() -> None:
+    """Step 9: one command each; the test job passes TEST=1; prompts are rendered and counted
+    once per bundle before any job; the bundle ships the scripts."""
+    test = (ROOT / "hpc" / "submit_test.sh").read_text(encoding="utf-8")
+    full = (ROOT / "hpc" / "submit_full.sh").read_text(encoding="utf-8")
+    jobs = (ROOT / "hpc" / "submit_jobs.sh").read_text(encoding="utf-8")
+    prep = (ROOT / "hpc" / "prepare_prompts.sh").read_text(encoding="utf-8")
+    assert 'submit_jobs.sh" "TEST=1"' in test and "TEST=1" not in full
+    assert all("prepare_prompts.sh" in s for s in (test, full))
+    assert "sbatch --parsable" in jobs and "hpc/v2_nodes_*.sbatch" in jobs
+    assert "--render-prompts" in prep and "count_prompt_tokens.py" in prep
+    assert chr(13) not in test + full + jobs + prep
+    m = _load("make_hpc_bundle")
+    names = {p.relative_to(ROOT).as_posix() for p in m.collect(ROOT)}
+    assert {"hpc/submit_test.sh", "hpc/submit_full.sh", "hpc/submit_jobs.sh",
+            "hpc/prepare_prompts.sh", "hpc/count_prompt_tokens.py"} <= names
