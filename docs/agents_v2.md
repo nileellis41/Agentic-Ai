@@ -307,7 +307,7 @@ Code: `tc.agents.sleeves`, runner books `tc.experiments.books`, evaluation
 
 | Sleeve | Frequency | Bull evidence (Bear = negated) | PM | Version A |
 |---|---|---|---|---|
-| Equity | monthly | momentum 12-1, 3-month BEST_EPS revision, latest surprise after its release (`base_book.bull_evidence`) | long-only tilt of the index weight by net vs a fit-window band (`sleeves.equity.tilt`, confirm), name cap 10% | SPXT |
+| Equity | monthly | momentum 12-1, 3-month BEST_EPS revision, latest surprise after its release (`base_book.bull_evidence`) | long-only tilt of the index weight by net vs a fit-window band (`sleeves.equity.tilt`, confirm), name cap 10% | equal-weight (market cap pending): equal weight over the same investable set until CUR_MKT_CAP arrives from Bloomberg (Nile 2026-12-08) |
 | HY (section 6) | weekly | book H's lists | HY weight 0..1, rest Treasuries, max weekly change | 100% HY; 60/40 HY/Treasury |
 | International bonds | monthly | momentum over vol; carry 10Y-2Y | direction from net vs band, inverse-vol weights | LEGATRUH |
 | US rates (Nile 2026-12-08) | monthly | momentum over vol; carry = tenor yield - 3M SOFR OIS (or the shortest available rate) | same | equal-DV01 ladder 2/5/10/30Y |

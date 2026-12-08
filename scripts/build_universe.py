@@ -93,7 +93,8 @@ def main() -> None:
     # international bonds (FRED OECD yields, 09_FX hedges); version A = BNDX
     intl = u.intl_bonds(u.FRED_DIR, a.folder, sealed)
     write("intl_bonds", intl, etf_excess("BNDX", cash), sealed)
-    # equity: point-in-time S&P 500 (01 -> Alpaca -> FMP); version A = equal weight, same set
+    # equity: point-in-time S&P 500 (01 -> Alpaca -> FMP); version A = "equal-weight (market cap
+    # pending)": equal weight over the same set until CUR_MKT_CAP arrives (Nile 2026-12-08)
     if not a.skip_equity:
         from tc.data.equity_universe import build_panel
         tol = float(decisions.get("sleeves.equity.overlap_tolerance", allow_confirm=True))

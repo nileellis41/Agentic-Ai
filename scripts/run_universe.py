@@ -5,7 +5,8 @@ correlations,contributions}.csv and run.json.
     uv run python scripts/run_universe.py [--tag substitute]
 
 Version B: each sleeve's quant agents through the LangGraph graph (base rules). Version A: the
-sleeve's benchmark (sleeves.benchmarks.*; equity: equal weight over the same investable set).
+sleeve's benchmark (sleeves.benchmarks.*; equity: "equal-weight (market cap pending)", equal
+weight over the same investable set until CUR_MKT_CAP arrives from Bloomberg).
 Metrics per window (fit, test, final) at evaluation.costs_bp and costs_bp_stress for B; A is
 reported gross (benchmark rebalancing costs not modelled). Pass/fail: equity and the combined
 book by base_book.must_beat_spy_return_and_sharpe against SPY; HY by book_builder.H.pass_test
@@ -32,6 +33,8 @@ from tc.portfolio.engine import block_bootstrap_p
 
 ROOT = Path(__file__).resolve().parents[1]
 SLEEVES = ("equity", "hy", "us_rates", "intl_bonds", "fx", "commodities")
+# Nile 2026-12-08 (decision 3): equity version A is equal weight until CUR_MKT_CAP arrives
+A_LABEL = {"equity": "equal-weight (market cap pending)"}
 KEEP = ("ann_return", "ann_vol", "sharpe", "max_drawdown", "turnover_per_year", "trades")
 
 
@@ -69,7 +72,8 @@ def main() -> None:
             for cost, c in (("base", bp), ("stress", bp_s)):
                 rows.append({"sleeve": s, "version": "B", "window": wname, "cost": cost,
                              **stats(win(rb, w), book.periods_per_year, c)})
-            rows.append({"sleeve": s, "version": "A", "window": wname, "cost": "gross",
+            rows.append({"sleeve": s, "version": "A", "a_label": A_LABEL.get(s),
+                         "window": wname, "cost": "gross",
                          **stats(win(ra, w), book.periods_per_year, 0.0)})
             if s == "hy":
                 rows.append({"sleeve": s, "version": "A 60/40", "window": wname,

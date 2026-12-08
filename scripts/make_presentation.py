@@ -105,9 +105,14 @@ def main(argv: list[str] | None = None) -> None:
         fig.savefig(out / "a_vs_b.png", dpi=150)
         plt.close(fig)
         L += ["## A vs B per sleeve", "", "![a vs b](a_vs_b.png)", ""]
-        L += md(pl.read_csv(ab).filter(pl.col("cost") != "stress").select(
-            "sleeve", "version", "window", "ann_return", "ann_vol", "sharpe", "max_drawdown",
-            "turnover_per_year")) + [""]
+        t = pl.read_csv(ab).filter(pl.col("cost") != "stress")
+        if "a_label" in t.columns:  # equity A: "equal-weight (market cap pending)"
+            t = t.with_columns(pl.when(pl.col("a_label").is_not_null())
+                               .then(pl.concat_str(pl.col("version"), pl.lit(": "),
+                                                   pl.col("a_label")))
+                               .otherwise(pl.col("version")).alias("version"))
+        L += md(t.select("sleeve", "version", "window", "ann_return", "ann_vol", "sharpe",
+                         "max_drawdown", "turnover_per_year")) + [""]
     else:
         missing.append("A vs B tables")
     cr = src / "combined_returns.parquet"
@@ -178,13 +183,16 @@ def main(argv: list[str] | None = None) -> None:
         missing.append("placebo")
     if ab.is_file() and pl.read_csv(ab).filter(pl.col("sleeve") == "equity").height:
         e = pl.read_csv(ab).filter(pl.col("sleeve") == "equity")
-        L += ["## Equity: version A vs version B", "",
+        L += ["## Equity: version A, equal-weight (market cap pending), vs version B", "",
               "Version B: the quant agents' long-only tilt of each name's index weight "
-              "(sleeves.equity.tilt), name cap pm.equity.name_cap, monthly. Version A: equal "
-              "weight over the same investable names each month (stand-in: the register's "
-              "version A is SPXT, which was not pulled; index weights are equal because no "
-              "market cap was pulled, so A is B with every tilt at 1). B at 10 bp (base) and "
-              "20 bp (stress); A gross.", ""]
+              "(sleeves.equity.tilt), name cap pm.equity.name_cap, monthly. Version A: "
+              "equal-weight (market cap pending): equal weight over the same investable names "
+              "each month until CUR_MKT_CAP arrives from Bloomberg (Nile 2026-12-08). Index "
+              "weights are equal for the same reason, so A is B with every tilt at 1. B at "
+              "10 bp (base) and 20 bp (stress); A gross.", ""]
+        e = e.with_columns(pl.when(pl.col("version") == "A")
+                           .then(pl.lit("A: equal-weight (market cap pending)"))
+                           .otherwise(pl.col("version")).alias("version"))
         L += md(e.select("version", "window", "cost", "ann_return", "ann_vol", "sharpe",
                          "max_drawdown", "turnover_per_year")) + [""]
     else:
