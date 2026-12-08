@@ -15,7 +15,9 @@ each skip reason (over_limit included) and of each flag on calls that ran
 
 Events: text_features, one per in-scope filing of data/parquet/text_features/
 periodic_filings.parquet; event_classifier (case study), one per 8-K of
-data/parquet/event_classifier/trigger_8k.parquet.
+data/parquet/event_classifier/trigger_8k.parquet and one per 10-K/10-Q with going-concern
+language of data/parquet/event_classifier/going_concern_filings.parquet. --check prints the
+event count by node and form.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from tc.agents.llm_nodes import (
     build_alert_explainer,
     build_event_classifier,
     build_text_features,
+    filing_items,
 )
 from tc.agents.score_only import score_only_nodes
 from tc.agents.text_events import DECISION_TIMES, decision_ts, text_events
@@ -94,7 +97,30 @@ def classifier_events(days: list) -> list[dict[str, Any]]:
                   items=tuple(i for i in (r["items"] or "").split(",") if i))
         out.append({"event_id": r["accession"], "ticker": r["symbol"], "decision_ts": ts,
                     "filing": doc})
+    _, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
+    if going_concern:
+        for r in pl.read_parquet(TABLES / "event_classifier" /
+                                 "going_concern_filings.parquet").iter_rows(named=True):
+            ts = decision_ts(r["acceptance_et"], days, at, sealed)
+            if ts is None or not r["text"]:
+                continue
+            doc = Doc(doc_id=r["accession"], kind=r["form"], ticker=r["symbol"],
+                      release_ts=r["acceptance_et"], text=r["text"])
+            out.append({"event_id": r["accession"], "ticker": r["symbol"],
+                        "decision_ts": ts, "filing": doc})
     return out
+
+
+def event_breakdown(events: list[dict[str, Any]]) -> dict[str, int]:
+    """Event count by node and form: text_features events carry docs, classifier events a
+    filing."""
+    c: Counter = Counter()
+    for e in events:
+        if "filing" in e:
+            c[f"event_classifier {e['filing'].kind}"] += 1
+        else:
+            c[f"text_features {e['docs'][0].kind}"] += 1
+    return dict(sorted(c.items()))
 
 
 def events_for(nodes: list[str]) -> list[dict[str, Any]]:
@@ -145,6 +171,8 @@ def main() -> None:
         events = events_for(a.nodes)
         if a.check:
             print(f"check passed: nodes {a.nodes}, {len(events)} events")
+            for k, v in event_breakdown(events).items():
+                print(f"  {k}: {v}")
             return
         write_fingerprint(runtime_fingerprint(http, a.base_url, a.snapshot),
                           out / "runtime.json")

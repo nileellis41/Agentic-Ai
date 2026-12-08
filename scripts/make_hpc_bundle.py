@@ -36,6 +36,7 @@ DATA_TABLES = (
     "data/parquet/text_features/periodic_filings.parquet",
     "data/parquet/text_features/trading_days.parquet",
     "data/parquet/event_classifier/trigger_8k.parquet",
+    "data/parquet/event_classifier/going_concern_filings.parquet",
 )
 DATA_SUFFIXES = (".parquet", ".jsonl", ".csv")
 PERIOD_COLUMNS = frozenset({"report_date"})  # period labels, not release dates

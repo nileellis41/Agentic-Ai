@@ -208,3 +208,19 @@ def test_bundle_refuses_other_data(tmp_path: Path) -> None:
     pl.DataFrame({"a": [1]}).write_parquet(other)
     with pytest.raises(SystemExit, match="refusing"):
         m.check(root, [*m.collect(root), other], 2025)
+
+
+def test_runner_event_breakdown_by_node_and_form() -> None:
+    from tc.agents.llm_nodes import Doc
+
+    m = _load("run_v2_nodes")
+    ts = datetime(2024, 5, 2, 17)
+
+    def doc(kind: str) -> Doc:
+        return Doc(doc_id=kind, kind=kind, ticker="ACME", release_ts=ts, text="t")
+
+    events = [{"docs": (doc("10-K"),)}, {"docs": (doc("10-Q"),)}, {"docs": (doc("10-Q"),)},
+              {"filing": doc("8-K")}, {"filing": doc("10-Q")}]
+    assert m.event_breakdown(events) == {
+        "event_classifier 10-Q": 1, "event_classifier 8-K": 1,
+        "text_features 10-K": 1, "text_features 10-Q": 2}
