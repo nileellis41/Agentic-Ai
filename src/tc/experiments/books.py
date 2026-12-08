@@ -128,13 +128,13 @@ class HYSleeve:
         from tc.agents.sleeves import windows
         return windows("hy")
 
-    def returns(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
+    def returns(self, rules: Any, panel: pl.DataFrame | None = None) -> pl.DataFrame:  # noqa: ANN401
         from tc.agents.books import columns, make_highvol_gate, make_nodes, quant_risk  # noqa: F401
         from tc.agents.cases import build_case, fit_scaler
         from tc.agents.pm import PMParams, fit_band
         from tc.agents.sleeves import _ts
         from tc.control.event_graph import run_event
-        panel = self.panel().with_columns(pl.col("date").map_elements(
+        panel = (self.panel() if panel is None else panel).with_columns(pl.col("date").map_elements(
             _ts, return_dtype=pl.Datetime).alias("decision_ts"))
         a, b = self.windows()["fit"]
         from tc.agents.books import specs
@@ -237,7 +237,7 @@ def equity_inputs(panel: pl.DataFrame) -> pl.DataFrame:
 class Combined:
     """The combined book over the sleeves whose data exists (sleeves.combined.*)."""
 
-    members: tuple[str, ...] = ("equity", "hy", "us_rates", "fx", "commodities")
+    members: tuple[str, ...] = ("equity", "hy", "us_rates", "intl_bonds", "fx", "commodities")
     name: str = "combined"
     periods_per_year: int = 12
     data: Path = DATA

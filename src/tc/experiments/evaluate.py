@@ -33,24 +33,34 @@ def shuffle_evidence(panel: pl.DataFrame, cols: list[str], seed: int) -> pl.Data
     return base.join(ev, on=["_src", key], how="left").drop("_src")
 
 
-def placebo(panel: pl.DataFrame, sleeve: str, rules: Any, window: tuple,  # noqa: ANN401
+def placebo(panel: pl.DataFrame, sleeve: str, rules: Any, windows: dict,  # noqa: ANN401
             periods: int, draws: int | None = None) -> dict[str, Any]:
+    """Per window: the actual Sharpe, its percentile among `draws` placebo runs (each draw runs
+    the sleeve once through the graph and is scored on every window)."""
     from tc.agents.sleeves import decide, evidence, sleeve_returns
     n = int(decisions.get("evaluation.placebo_draws")) if draws is None else draws
-    a, b = window
     cols = sorted({s.column for side in evidence(sleeve) for s in side})
 
-    def sharpe(p: pl.DataFrame) -> float | None:
-        r = sleeve_returns(p, decide(p, sleeve, rules), sleeve).filter(
-            (pl.col("date") >= a) & (pl.col("date") <= b))
-        return series_stats(r["ret"].to_numpy(), r["turnover"].to_numpy(), periods, 0.0
-                            ).get("sharpe")
-    actual = sharpe(panel)
-    sims = [s for s in (sharpe(shuffle_evidence(panel, cols, k)) for k in range(n))
-            if s is not None]
-    pct = float(np.mean([s < actual for s in sims])) if sims and actual is not None else None
-    return {"actual_sharpe": actual, "draws": len(sims), "percentile": pct,
-            "placebo_median": float(np.median(sims)) if sims else None}
+    def sharpes(p: pl.DataFrame) -> dict[str, float | None]:
+        r = sleeve_returns(p, decide(p, sleeve, rules), sleeve)
+        out = {}
+        for w, (a, b) in windows.items():
+            x = r.filter((pl.col("date") >= a) & (pl.col("date") <= b))
+            out[w] = series_stats(x["ret"].to_numpy(), x["turnover"].to_numpy(), periods,
+                                  0.0).get("sharpe")
+        return out
+    return summarize(sharpes(panel), [sharpes(shuffle_evidence(panel, cols, k))
+                                      for k in range(n)])
+
+
+def summarize(actual: dict, sims: list[dict]) -> dict[str, Any]:
+    out = {}
+    for w, a in actual.items():
+        v = [s[w] for s in sims if s[w] is not None]
+        out[w] = {"actual_sharpe": a, "draws": len(v),
+                  "percentile": float(np.mean([x < a for x in v])) if v and a is not None
+                  else None, "placebo_median": float(np.median(v)) if v else None}
+    return out
 
 
 def contributions(weights: pl.DataFrame, returns: pl.DataFrame) -> pl.DataFrame:

@@ -75,13 +75,18 @@ def status(key: str) -> str:
     return str(_entry(key)["status"])
 
 
-def get(key: str, *, dry_run: bool = False):
-    """The approved value. dry_run=True (stub dry runs only: no scientific result) also returns
-    a `confirm` value; callers record which confirm keys they read."""
+CONFIRM_READ: set[str] = set()  # confirm keys read with allow_confirm (listed in reports)
+
+
+def get(key: str, *, dry_run: bool = False, allow_confirm: bool = False):
+    """The approved value. dry_run=True (stub dry runs: no scientific result) or
+    allow_confirm=True (Nile 2026-12-08: "mark anything new as confirm and continue") also
+    return a `confirm` value; every such read is recorded in CONFIRM_READ for the report."""
     if key in _OVERRIDES:
         return copy.deepcopy(_OVERRIDES[key])
     node = _entry(key)
-    if dry_run and node["status"] == "confirm":
+    if (dry_run or allow_confirm) and node["status"] == "confirm":
+        CONFIRM_READ.add(key)
         return copy.deepcopy(node["value"])
     if node["status"] != "approved":
         raise DecisionPending(f"{key}: status is {node['status']}. Ask Nile; do not default.")

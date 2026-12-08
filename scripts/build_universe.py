@@ -36,6 +36,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
+    p.add_argument("--skip-equity", action="store_true")
     a = p.parse_args()
     sealed = int(decisions.get("evaluation.sealed_year"))
     # US rates; version A = equal-DV01 ladder on next month's tenor returns
@@ -69,6 +70,54 @@ def main() -> None:
                        - pl.col("cash_next")).alias("ret_6040"))
     write("hy", hy, bench, sealed)
     assert np.isfinite(hy.select(pl.col("hy_ret_next")).to_numpy()).all()
+    cash = monthly_cash()
+    # international bonds (FRED OECD yields, 09_FX hedges); version A = BNDX
+    intl = u.intl_bonds(u.FRED_DIR, a.folder, sealed)
+    write("intl_bonds", intl, etf_excess("BNDX", cash), sealed)
+    # equity: point-in-time S&P 500 (01 -> Alpaca -> FMP); version A = equal weight, same set
+    if not a.skip_equity:
+        from tc.data.equity_universe import build_panel
+        tol = float(decisions.get("sleeves.equity.overlap_tolerance", allow_confirm=True))
+        limit = float(decisions.get("sleeves.equity.surprise_filter_limit", allow_confirm=True))
+        eq, src, cov = build_panel(a.folder, sealed, tol, limit)
+        eq = eq.join(cash, on="date", how="left").with_columns(
+            (pl.col("ret_next") - pl.col("cash").fill_null(0.0)).alias("ret_next")).drop("cash")
+        bench = eq.group_by("date").agg(pl.col("ret_next").mean().alias("ret")).sort("date")
+        write("equity", eq.rename({"ticker": "ticker"}), bench, sealed)
+        rep = ROOT / "reports" / "universe"
+        src.write_csv(rep / "equity_sources.csv")
+        cov.write_csv(rep / "equity_coverage.csv")
+        print(src.group_by("source").len().sort("source"))
+    # combined-book benchmarks: SPY and 60/40 SPY/AGG, monthly, excess of DTB3
+    spy, agg = etf_excess("SPY", cash), etf_excess("AGG", cash)
+    b = spy.join(agg, on="date", suffix="_agg").select(
+        "date", pl.col("ret").alias("spy"), (0.6 * pl.col("ret") + 0.4 * pl.col("ret_agg"))
+        .alias("sixty_forty"))
+    (OUT / "combined").mkdir(parents=True, exist_ok=True)
+    b.write_parquet(OUT / "combined" / "benchmark.parquet")
+    print(f"combined benchmarks: {b.height} months")
+    print(f"confirm keys read: {sorted(decisions.CONFIRM_READ)}")
+
+
+def monthly_cash() -> pl.DataFrame:
+    """date (month end), cash = DTB3 for the next month (decimal per month)."""
+    return (u.us_short().with_columns(pl.col("date").dt.month_end().alias("me"))
+            .group_by("me").agg(pl.col("short").last()).sort("me")
+            .select(pl.col("me").alias("date"), (pl.col("short") / 100 / 12).alias("cash")))
+
+
+def etf_excess(sym: str, cash: pl.DataFrame) -> pl.DataFrame:
+    """Next month's return of an Alpaca adjusted ETF (etf_bars) in excess of DTB3, by month end."""
+    px = (pl.read_parquet(ROOT / "data" / "parquet" / "etf_bars" / f"{sym}.parquet")
+          .filter(pl.col("date").dt.year() != 2025).sort("date")
+          .with_columns(pl.col("date").dt.month_end().alias("me"))
+          .group_by("me").agg(pl.col("close").last()).sort("me"))
+    px = px.with_columns((pl.col("close").shift(-1) / pl.col("close") - 1).alias("r"),
+                         pl.col("me").shift(-1).alias("nxt"))
+    px = px.filter(pl.col("nxt") == pl.col("me").dt.offset_by("1mo").dt.month_end())
+    return (px.join(cash, left_on="me", right_on="date", how="left")
+            .select(pl.col("me").alias("date"),
+                    (pl.col("r") - pl.col("cash").fill_null(0.0)).alias("ret")))
 
 
 if __name__ == "__main__":
