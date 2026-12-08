@@ -22,6 +22,7 @@ not in `Rules` at all: they live in the data layer and cannot be switched off fr
 
 from __future__ import annotations
 
+import functools
 import operator
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -230,10 +231,16 @@ def build_event_graph(nodes: EventNodes, rules: Rules, llm: LLMNodes | None = No
     return g.compile()
 
 
+@functools.lru_cache(maxsize=64)
+def _compiled(nodes: EventNodes, rules: Rules, llm: LLMNodes | None):  # noqa: ANN202
+    return build_event_graph(nodes, rules, llm)
+
+
 def run_event(
     nodes: EventNodes, rules: Rules, event: dict[str, Any], llm: LLMNodes | None = None
 ) -> EventState:
-    """One pass for one event. Signed size = final_size with the PM's direction."""
+    """One pass for one event. Signed size = final_size with the PM's direction. The compiled
+    graph is reused for the same (nodes, rules, llm): it is immutable and the three are frozen."""
     require_no_tracing()
-    return build_event_graph(nodes, rules, llm).invoke(
+    return _compiled(nodes, rules, llm).invoke(
         {"event": event, "trace": [], "llm_results": []})

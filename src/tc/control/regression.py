@@ -109,11 +109,12 @@ def run_score_only(events: list[dict[str, Any]], run: Any = None) -> list[dict[s
 # --- HY graph -----------------------------------------------------------------------------
 
 
-def hy_weeks(n: int = N_WEEKS, seed: int = SEED) -> list[dict[str, Any]]:
+def hy_weeks(n: int = N_WEEKS, seed: int = SEED,
+             start: datetime = datetime(2018, 1, 5, 16, 0)) -> list[dict[str, Any]]:
     """Synthetic weekly HY decision rows (z-score-scale evidence columns), fixed seed."""
     from tc.agents.books import columns
     rng = random.Random(seed)
-    t0 = datetime(2018, 1, 5, 16, 0)
+    t0 = start
     rows = []
     for i in range(n):
         row: dict[str, Any] = {"event_id": f"w{i:03d}", "decision_ts": t0 + timedelta(weeks=i),
@@ -124,8 +125,8 @@ def hy_weeks(n: int = N_WEEKS, seed: int = SEED) -> list[dict[str, Any]]:
     return rows
 
 
-def run_hy(weeks: list[dict[str, Any]], all_off: bool = False,
-           run: Any = None) -> list[dict[str, Any]]:  # noqa: ANN401
+def run_hy(weeks: list[dict[str, Any]], all_off: bool = False, run: Any = None,  # noqa: ANN401
+           rules: Any = None) -> list[dict[str, Any]]:  # noqa: ANN401
     """Book H's quant nodes (unit scaler, band 0.5) through the graph, prev_weight carried."""
     from tc.agents.books import columns, make_highvol_gate, make_nodes
     from tc.agents.cases import Scaler
@@ -138,7 +139,8 @@ def run_hy(weeks: list[dict[str, Any]], all_off: bool = False,
                     n=dict.fromkeys(cols, 100), window=("1998-01-01", "2019-12-31"))
     nodes = make_nodes("hy", scaler, PMParams(book="hy", band=0.5), make_highvol_gate(0.0),
                        asof_col="decision_ts")
-    rules = ALL_OFF if all_off else Rules(highvol_gate=False)
+    if rules is None:
+        rules = ALL_OFF if all_off else Rules(highvol_gate=False)
     held, out = 1.0, []
     for w in weeks:
         event = {**w, "prev_weight": held}
