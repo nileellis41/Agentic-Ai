@@ -274,14 +274,19 @@ def gc_match(sentence: str, rule: dict[str, Any]) -> bool:
 def phrase_paragraphs(text: str, rule: dict[str, Any]) -> list[tuple[str | None, str]]:
     """(section header, paragraph) for each blank-line-separated paragraph with a sentence that
     matches the rule, in order. The header is the last Item heading line before the paragraph
-    (None if there is none)."""
+    (None if there is none). A paragraph identical to an earlier match in the same text is left
+    out (Nile 2026-12-07: shown once)."""
     out = []
+    seen: set[str] = set()
     pos = 0
     for k, chunk in enumerate(re.split(r"(\n\s*\n)", text)):
         start, pos = pos, pos + len(chunk)
         para = chunk.strip()
-        if k % 2 or not para or not any(gc_match(x, rule) for x in sentences(para)):
+        if k % 2 or not para or para in seen:
             continue
+        if not any(gc_match(x, rule) for x in sentences(para)):
+            continue
+        seen.add(para)
         heads = [h.group(0).strip(" \t|") for h in _HEADER.finditer(text, 0, start)]
         out.append((heads[-1] if heads else None, para))
     return out
@@ -289,19 +294,21 @@ def phrase_paragraphs(text: str, rule: dict[str, Any]) -> list[tuple[str | None,
 
 def classifier_input(
     filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str],
-    going_concern: bool, phrases: dict[str, Any] | None, excerpt: str | None, max_chars: int,
-    sealed: int,
-) -> tuple[NodeInput | None, str | None]:
+    going_concern: bool, phrases: dict[str, Any] | None, excerpt: str | None,
+    missing_header: str | None, max_chars: int, sealed: int,
+) -> tuple[NodeInput | None, str | None, tuple[str, ...]]:
     """The event's filing, if public before `asof` and either an 8-K carrying one of the items,
     or (going-concern trigger on) a 10-K/10-Q with a sentence matching the phrases: then each
-    matching paragraph under its section header. Returns (input, None) or (None, skip reason):
-    no_listed_item, section_header_missing, over_limit (longer than max_chars: skipped, never
-    cut, the same rule as text_features)."""
+    matching paragraph under its section header (llm_roles.event_classifier.missing_header_label
+    when no Item heading precedes it: kept, flagged section_header_missing).
+    Returns (input, None, flags) or (None, skip reason, ()): no_listed_item, over_limit (longer
+    than max_chars: skipped, never cut, the same rule as text_features)."""
     if filing is None or not point_in_time([filing], ticker, asof, sealed):
-        return None, "no_listed_item"
+        return None, "no_listed_item", ()
+    flags: tuple[str, ...] = ()
     if filing.kind == "8-K":
         if not items & set(filing.items):
-            return None, "no_listed_item"
+            return None, "no_listed_item", ()
         inp = NodeInput(ticker=ticker, asof=asof,
                         sections=((f"8-K items {', '.join(filing.items)}", filing.text),))
     elif filing.kind in ("10-K", "10-Q") and going_concern:
@@ -309,19 +316,18 @@ def classifier_input(
             raise ValueError(f"llm_roles.event_classifier.going_concern_excerpt: {excerpt!r}")
         paras = phrase_paragraphs(filing.text, phrases)
         if not paras:
-            return None, "no_listed_item"
+            return None, "no_listed_item", ()
         if any(h is None for h, _ in paras):
-            return None, "section_header_missing"
-        label = (f"{filing.kind} FY{filing.fiscal_year} Q{filing.fiscal_quarter}: "
-                 "going-concern language")
+            flags = ("section_header_missing",)
+        label = f"{filing.kind} filed {filing.release_ts:%Y-%m-%d}: going-concern language"
         inp = NodeInput(ticker=ticker, asof=asof, sections=tuple(
-            (f"{label} ({i} of {len(paras)})", f"{h}\n\n{para}")
+            (f"{label} ({i} of {len(paras)})", f"{h or missing_header}\n\n{para}")
             for i, (h, para) in enumerate(paras, 1)))
     else:
-        return None, "no_listed_item"
+        return None, "no_listed_item", ()
     if len(inp.text()) > max_chars:
-        return None, "over_limit"
-    return inp, None
+        return None, "over_limit", ()
+    return inp, None, flags
 
 
 # --- schemas and validation ---------------------------------------------------------------------
@@ -456,6 +462,7 @@ def text_features_action(answer: Answer) -> dict[str, Any] | None:
 def _call(
     node: str, backend: Backend, template: Template, inp: NodeInput, extra: dict[str, str],
     schema: type[Answer], action: Callable[[Answer], Any], record: Recorder,
+    flags: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     fields = {"ticker": inp.ticker, "decision_date": f"{inp.asof:%Y-%m-%d}",
               "documents": inp.text(), **extra}
@@ -469,7 +476,7 @@ def _call(
         "raw": out.text, "finish_reason": out.finish_reason, "input_tokens": out.input_tokens,
         "output_tokens": out.output_tokens, "valid": ans is not None, "invalid_reason": why,
         "answer": None if ans is None else ans.model_dump(),
-        "action": None if ans is None else action(ans),
+        "action": None if ans is None else action(ans), "flags": list(flags),
     }
     record(res)
     return res
@@ -558,11 +565,12 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
         return None
     items, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
     phrases: dict[str, Any] | None = None
-    excerpt = None
+    excerpt = missing_header = None
     if going_concern:
         phrases = decisions.get("llm_roles.event_classifier.going_concern_phrases")
         gc_match("", phrases)  # format check at build time
         excerpt = decisions.get("llm_roles.event_classifier.going_concern_excerpt")
+        missing_header = str(decisions.get("llm_roles.event_classifier.missing_header_label"))
     values = enum_values(decisions.get("llm_roles.event_classifier.answer_enum"))
     max_chars = int(decisions.get("llm_roles.event_classifier.max_input_chars"))
     decisions.get("llm_roles.event_classifier.action_map")
@@ -573,15 +581,15 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
     def node(event: dict[str, Any]) -> dict[str, Any]:
         ticker, asof = event[TICKER_KEY], event[asof_col]
         filing = event.get(FILING_KEY)
-        inp, why = classifier_input(filing, ticker, asof, items=items,
-                                    going_concern=going_concern, phrases=phrases,
-                                    excerpt=excerpt, max_chars=max_chars, sealed=sealed)
+        inp, why, flags = classifier_input(
+            filing, ticker, asof, items=items, going_concern=going_concern, phrases=phrases,
+            excerpt=excerpt, missing_header=missing_header, max_chars=max_chars, sealed=sealed)
         if inp is None:
             return _skip("event_classifier", ticker, asof, why, record)
         shown = ", ".join(filing.items) if filing.kind == "8-K" else GOING_CONCERN
         extra = {"answer_enum": ", ".join(str(v) for v in values), "items": shown}
         return _call("event_classifier", backend, template, inp, extra, schema,
-                     classifier_action, record)
+                     classifier_action, record, flags)
 
     return node
 

@@ -142,3 +142,16 @@ cut; run_v2_nodes writes the counts to skip_counts.json.
       ITEM 7. Management's Discussion ..."), not a sub-heading inside the Item
     - several matching paragraphs in one filing: each is shown, under its own header
     - no Item heading before the paragraph: skipped and counted as section_header_missing
+
+## 2026-12-07 decisions (Nile) on 13-16
+
+13. Answered: `evaluation.control_ic_sign` = -1. The control measures how much the text changed,
+    not which way; sign from Lazy Prices (+1 similarity, -1 distance). Both columns are stored
+    as 1 - cosine (a distance). New key `evaluation.control_baseline_features` (approved):
+    guidance_change, customer_concentration_change, tone_change, each reported next to the
+    control's IC (`tc.analysis.text_ic.baseline_table`). No residualized IC added.
+14. Answered: header and multi-paragraph readings confirmed; identical paragraphs in a filing
+    are shown once; no Item heading = kept under `llm_roles.event_classifier.missing_header_label`
+    ("Section unknown", new approved key), counted as section_header_missing in skip_counts.json.
+15. 10-K/10-Q going-concern events wired into event_classifier (separate commit).
+16. Commits under Nile's name and email.

@@ -134,3 +134,26 @@ def incremental_ic(df: pl.DataFrame, feature: str, controls: list[str], outcome:
     return {"feature": feature, "groups": n, "mean_ic": mean,
             "t_stat": mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan"),
             "hit_rate": sum(v > 0 for v in ics) / n if n else float("nan")}
+
+
+CONTROL_COLUMNS = ("sim_change_risk_factors", "sim_change_mdna")
+
+
+def baseline_table(ic: pl.DataFrame) -> pl.DataFrame:
+    """Each change score in evaluation.control_baseline_features next to the TF-IDF control
+    (Nile 2026-12-07): one row per feature with its signed mean IC, t-stat, hit rate and groups,
+    and the same for each control column (Item 1A, MD&A), from `score_ic` output. No
+    residualized IC here."""
+    feats = list(decisions.get("evaluation.control_baseline_features"))
+    rows = {r["feature"]: r for r in ic.iter_rows(named=True)}
+    missing = [f for f in [*feats, *CONTROL_COLUMNS] if f not in rows]
+    if missing:
+        raise KeyError(f"no IC row for {missing}")
+    stats = ("mean_ic", "t_stat", "hit_rate", "groups")
+    out = []
+    for f in feats:
+        rec: dict[str, Any] = {"feature": f, **{k: rows[f][k] for k in stats}}
+        for c in CONTROL_COLUMNS:
+            rec.update({f"{c}_{k}": rows[c][k] for k in stats})
+        out.append(rec)
+    return pl.DataFrame(out)

@@ -88,6 +88,7 @@ TEST_VALUES = {
         "same_sentence": ["substantial doubt", "going concern"]},
     "llm_roles.event_classifier.going_concern_excerpt":
         "paragraph containing the matched sentence, plus its section header",
+    "llm_roles.event_classifier.missing_header_label": "Section unknown",
     "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
     "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
     "llm_roles.event_classifier.max_input_chars": 5000,
@@ -513,12 +514,28 @@ def test_classifier_paragraph_header_is_last_item_heading() -> None:
         (None, "Substantial doubt about the going concern.")]
 
 
-def test_classifier_skips_missing_header_and_over_limit(approved) -> None:  # noqa: ANN001
+def test_classifier_missing_header_is_kept_and_flagged(approved) -> None:  # noqa: ANN001
+    """No Item heading: shown under "Section unknown", run, flagged (Nile 2026-12-07)."""
+    llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
+    log: list = []
+    node = build_event_classifier(llm, asof_col="asof", record=log.append)
+    bare = DOCS[1].model_copy(update={"text": "There is substantial doubt about our ability "
+                                              "to continue as a going concern."})
+    res = node(_event(filing=bare))
+    assert res["ran"] and res["flags"] == ["section_header_missing"]
+    assert "Section unknown\n\nThere is substantial doubt" in llm.seen[0][1]["content"]
+
+
+def test_classifier_identical_paragraphs_shown_once() -> None:
+    rule = {"same_sentence": ["substantial doubt", "going concern"]}
+    p = "Substantial doubt exists about our going concern."
+    text = f"Item 1A. Risk Factors\n\n{p}\n\nItem 8. Financial Statements\n\n{p}"
+    assert phrase_paragraphs(text, rule) == [("Item 1A. Risk Factors", p)]
+
+
+def test_classifier_over_limit_is_skipped_not_cut(approved) -> None:  # noqa: ANN001
     """Over max_input_chars: skipped and counted as over_limit, never cut (Nile 2026-12-07)."""
     llm = FakeLLM()
     node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
-    bare = DOCS[1].model_copy(update={"text": "There is substantial doubt about our ability "
-                                              "to continue as a going concern."})
-    assert node(_event(filing=bare))["skip_reason"] == "section_header_missing"
     long_8k = FILING.model_copy(update={"text": EIGHT_K + " x" * 5000})
     assert node(_event(filing=long_8k))["skip_reason"] == "over_limit" and llm.seen == []

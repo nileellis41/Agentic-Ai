@@ -10,7 +10,8 @@ called before all are built), write the runtime fingerprint (GPUs, vLLM version,
 run every event through the graph (gate -> [LLM nodes] -> Bull || Bear -> PM -> Risk Manager ->
 Auditor). Every LLM call is a graph node; there is no direct call here. Node records (answers,
 skips, prompt hashes) go to <out>/node_records.jsonl; per node, the count of calls run and of
-each skip reason (over_limit included) goes to <out>/skip_counts.json and is printed.
+each skip reason (over_limit included) and of each flag on calls that ran
+(section_header_missing) goes to <out>/skip_counts.json and is printed.
 
 Events: text_features, one per in-scope filing of data/parquet/text_features/
 periodic_filings.parquet; event_classifier (case study), one per 8-K of
@@ -131,6 +132,8 @@ def main() -> None:
         log.write(json.dumps(r, default=str) + "\n")
         log.flush()
         counts[r["node"]]["ran" if r["ran"] else r["skip_reason"]] += 1
+        for flag in r.get("flags") or ():  # e.g. section_header_missing: ran, but flagged
+            counts[r["node"]][flag] += 1
 
     with httpx.Client() as http:
         inner = vllm_backend(http, a.base_url, a.model, a.revision, a.timeout_s)
