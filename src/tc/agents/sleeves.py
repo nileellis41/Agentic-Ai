@@ -142,8 +142,10 @@ def nodes(sleeve: str, scaler: Scaler, band: float) -> EventNodes:
 
     def risk(event: dict[str, Any], d: PMDecision, rules: Rules) -> tuple[float, str | None]:
         size = d.requested_size
-        if rules.pm_limits:  # bounds: a macro position is at most one unit, an equity tilt 2x
-            size = min(size, 2.0 if sleeve == "equity" else 1.0)
+        if rules.pm_limits:  # bounds (register): a macro position's units, the equity tilt
+            size = min(size, float(decisions.get(
+                "sleeves.equity.max_tilt" if sleeve == "equity" else "sleeves.macro.max_position",
+                dry_run=_dry())))
         return size, None
 
     return EventNodes(
@@ -209,6 +211,8 @@ def combine(sleeves: dict[str, pl.DataFrame], scaled: tuple[str, ...]) -> pl.Dat
     cap; weights set at a month-end apply to the next month's returns (trade at the next
     close). Input: per sleeve date, ret, net. Output: date, ret, turnover, gross."""
     target = float(decisions.get("sleeves.combined.vol_target"))
+    clip = float(decisions.get("sleeves.combined.net_clip"))
+    div = float(decisions.get("sleeves.combined.net_divisor"))
     gross_cap = float(decisions.get("sleeves.combined.gross_cap"))
     n_vol = int(decisions.get("sleeves.combined.vol_window", dry_run=_dry()))
     wide = None
@@ -226,8 +230,9 @@ def combine(sleeves: dict[str, pl.DataFrame], scaled: tuple[str, ...]) -> pl.Dat
         hist = R[t - n_vol:t]
         vol = np.nanstd(hist, axis=0, ddof=1) * np.sqrt(12)
         inv = np.where(vol > 0, 1 / vol, 0.0)
-        scale = np.array([1 + np.clip(Nt[t - 1, i] if not np.isnan(Nt[t - 1, i]) else 0, -2, 2)
-                          / 4 if n in scaled else 1.0 for i, n in enumerate(names)])
+        scale = np.array([1 + np.clip(Nt[t - 1, i] if not np.isnan(Nt[t - 1, i]) else 0, -clip,
+                                      clip) / div if n in scaled else 1.0
+                          for i, n in enumerate(names)])
         w = inv * scale
         w = w / w.sum() if w.sum() > 0 else w
         port_hist = hist @ w

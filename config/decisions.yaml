@@ -226,15 +226,19 @@ sleeves:   # universe sleeves (docs/agents_v2.md section 10; Nile 2026-12-08). B
   macro:
     bull_evidence: {status: approved, value: [[mom_vol_adj, 1], [carry, 1]], by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-MACRO), monthly, per instrument: momentum = 12-month return skipping the last month over trailing 12-month vol; carry = FX 1M forward carry, bonds 10Y-2Y, commodities annualized log ratio of first to second contract. z-scores use fit-window means and standard deviations"}
     bear_evidence: {status: approved, value: [[mom_vol_adj, -1], [carry, -1]], by: nile, date: 2026-12-08}
+    max_position:  {status: confirm, value: 1.0, note: "Claude 2026-12-08 (B3-MACRO; not Nile's): pm_limits bound on a macro instrument's position (units before inverse-vol weighting): the PM requests exactly 1, so the bound only binds if a PM rule changes"}
     pm_rule:       {status: approved, value: "direction and size from net vs a band fit on the fit window; instruments within a sleeve inverse-vol weighted", by: nile, date: 2026-12-08}
   equity:
     tilt:          {status: confirm, value: "w = index weight x max(0, 1 + clip(net / band, -1, 1)), then name cap pm.equity.name_cap, renormalized to 1", note: "Claude 2026-12-08 (B3-EQ; not Nile's): the pm_rule says tilt each name's index weight by net with a band; this is the formula. Long-only: a name with net <= -band gets weight 0; net >= +band doubles its weight"}
     version:       {status: approved, value: B, by: nile, date: 2026-12-08, note: "B = quant evidence only; C = B plus the text_features answers as Evidence items at graph.llm_node_position (pre_cases), signed by evaluation.text_features_ic_sign (B3-EQ-C; experiments/equity_llm.yaml overrides it per variant)"}
     universe_set:  {status: approved, value: full, by: nile, date: 2026-12-08, note: "full = point-in-time S&P 500; llm_95 = the 95 names the LLM covers (B3-EQ-C comparison)"}
+    max_tilt:      {status: confirm, value: 2.0, note: "Claude 2026-12-08 (B3-EQ; not Nile's): pm_limits bound on the equity tilt multiplier; equals the tilt formula's maximum (1 + 1), so it only binds if the formula changes"}
     llm_answers:   {status: pending, value: null, note: "added 2026-12-08 (B3-EQ-C): the run folders (reports/v2_nodes/runs/<job>_<id>) whose text_features answers version C reads. Set once a Torch run exists; until then version C refuses on real data"}
     llm_universe:  {status: approved, value: "the 95 names of the text_features data", by: nile, date: 2026-12-08, note: "B vs C compared on these names only (B3-EQ-C); the full-universe version B stays the profitable book"}
   combined:
     weights:     {status: approved, value: "inverse-vol risk parity (trailing 1-year vol of each sleeve's version B returns), each scaled by (1 + PM net / 4) with net clipped to -2..+2, renormalized; HY and equity enter with their version B returns and no extra scaling", by: nile, date: 2026-12-08}
+    net_clip:    {status: approved, value: 2.0, by: nile, date: 2026-12-08, note: "net clipped to -2..+2 (sleeves.combined.weights)"}
+    net_divisor: {status: approved, value: 4.0, by: nile, date: 2026-12-08, note: "scale = 1 + net / 4 (sleeves.combined.weights)"}
     vol_target:  {status: approved, value: 0.10, by: nile, date: 2026-12-08}
     gross_cap:   {status: approved, value: 2.0, by: nile, date: 2026-12-08}
     rebalance:   {status: approved, value: "monthly on the last trading day, trade at the next close", by: nile, date: 2026-12-08}
