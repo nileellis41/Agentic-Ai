@@ -103,8 +103,10 @@ every prompt already answered.
 
 The first time for a bundle it renders every prompt and counts it with every served model's
 tokenizer inside the vLLM container (`hpc/prepare_prompts.sh`, CPU, on the login node; it takes
-a while), then submits one job per model with TEST=1 and prints the job IDs. Llama 4 Scout is
-not submitted until `hpc.serving.llama4_scout` is approved.
+a while), then submits one job per model with TEST=1 and prints the job IDs: gpt-oss-120b,
+Llama 3.1 8B, Llama 3.1 70B, Llama 3.3 70B, Llama 4 Scout (`hpc.serving.llama4_scout`,
+approved 2026-12-08: 2 x H200) and Qwen2.5 72B. A model is skipped, with a SKIP line, when
+`$SCRATCH/hf` does not hold exactly one snapshot of it.
 
 ### 5.4 Check
 

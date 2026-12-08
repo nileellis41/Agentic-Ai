@@ -112,14 +112,16 @@ def graph_versions() -> dict[str, str]:
     return out
 
 
-def bundle_info(root: Path) -> dict:
-    """The commit the bundle is built from (with -dirty when the working tree has changes): the
-    runner records it in each run's manifest.json (no .git on the cluster)."""
+def bundle_info(root: Path, files: list[Path]) -> dict:
+    """The commit the bundle is built from (with -dirty when a bundled file differs from that
+    commit or is not in it): the runner records it in each run's manifest.json (no .git on the
+    cluster). Untracked files outside the bundle (reports, logs) do not make it dirty."""
     import subprocess
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
                           text=True, check=True).stdout.strip()
-    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
-                           text=True, check=True).stdout.strip()
+    rel = [f.relative_to(root).as_posix() for f in files]
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", *rel], cwd=root,
+                           capture_output=True, text=True, check=True).stdout.strip()
     return {"commit": head + ("-dirty" if dirty else ""), "packages": graph_versions()}
 
 
@@ -136,7 +138,7 @@ def build(root: Path, out: Path) -> int:
         for f in files:
             z.write(f, f"agentic/{f.relative_to(root).as_posix()}")
         if (root / ".git").exists():
-            z.writestr("agentic/BUNDLE.json", json.dumps(bundle_info(root)))
+            z.writestr("agentic/BUNDLE.json", json.dumps(bundle_info(root, files)))
     return len(files)
 
 
