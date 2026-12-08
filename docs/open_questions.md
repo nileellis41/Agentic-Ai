@@ -332,3 +332,7 @@ month-end, as the monthly series are):
    the sealed year keeps its decision month
 2. the month of the holding week's first trading day (decision date + 3 days)
 3. split across months pro rata by the holding week's trading days
+
+Resolved 2026-12-08 (Nile, decision 1): sleeves.combined.hy_month approved: no week-to-month
+convention; weekly weights held from the trade date on daily LF98TRUU returns, compounded by
+calendar month (tc.experiments.books.hy_monthly).

@@ -3,7 +3,8 @@ windows (Nile 2026-12-08, decision 2). Rule: base_book.must_beat_spy_return_and_
 book beats the benchmark on annualized return AND on Sharpe), applied to both benchmarks.
 
 Version B series: the rule-study base items (base rules; the same series run_universe.py
-scores). Monthly: HY's weekly returns are compounded to calendar months (books.monthly) so every
+scores). Monthly: HY's weekly weights applied to daily returns by calendar month
+(books.hy_monthly, sleeves.combined.hy_month) so every
 book is compared with the monthly benchmarks on the same dates. B at evaluation.costs_bp and
 evaluation.costs_bp_stress; benchmarks gross. Book and benchmarks are scored on the months
 both have (months_without_benchmark lists the book's months left out: the benchmark has no
@@ -22,7 +23,7 @@ import polars as pl
 
 import decisions
 from tc.agents.sleeves import windows
-from tc.experiments.books import DATA, monthly
+from tc.experiments.books import DATA, to_monthly
 from tc.experiments.evaluate import beats
 from tc.experiments.metrics import series_stats
 
@@ -47,9 +48,10 @@ def main() -> None:
     bench = pl.read_parquet(DATA / "combined" / "benchmark.parquet")
     series = {}
     for b in BOOKS:
-        r = pl.read_parquet(rule / b / "base" / "returns.parquet")
-        series[b] = (monthly(r.with_columns(pl.lit(None, dtype=pl.Float64).alias("net")))
-                     if b == "hy" else r.with_columns(pl.col("date").dt.month_end()))
+        # HY: the weekly weights (sleeve_returns.parquet) applied to daily returns (hy_monthly)
+        r = pl.read_parquet(rule / b / "base" / ("sleeve_returns.parquet" if b == "hy"
+                                                  else "returns.parquet"))
+        series[b] = to_monthly(b, r)
     series["combined"] = pl.read_parquet(out / "combined_returns.parquet").select(
         "date", "ret", "turnover")
     costs = {"base": float(decisions.get("evaluation.costs_bp")),

@@ -25,7 +25,7 @@ import polars as pl
 import decisions
 from tc.agents.sleeves import windows
 from tc.control.event_graph import Rules
-from tc.experiments.books import DATA, BookDataMissingError, get_book, monthly
+from tc.experiments.books import DATA, BookDataMissingError, get_book, to_monthly
 from tc.experiments.evaluate import beats, contributions, correlations
 from tc.experiments.metrics import series_stats
 from tc.portfolio.engine import block_bootstrap_p
@@ -80,9 +80,7 @@ def main() -> None:
     comb_book = get_book("combined")
     comb_book.members = tuple(m for m in comb_book.members if m in b_series)
     from tc.agents.sleeves import MACRO, combine
-    mon = {m: (monthly(b_series[m]) if get_book(m).periods_per_year == 52
-               else b_series[m].with_columns(pl.col("date").dt.month_end()))
-           for m in comb_book.members}
+    mon = {m: to_monthly(m, b_series[m]) for m in comb_book.members}
     comb = combine(mon, scaled=tuple(m for m in comb_book.members if m in MACRO))
     comb.write_parquet(out / "combined_returns.parquet")
     bench = pl.read_parquet(DATA / "combined" / "benchmark.parquet")

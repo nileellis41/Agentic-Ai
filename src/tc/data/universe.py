@@ -238,6 +238,21 @@ def hy(folder: Path, sealed: int, ust_daily: pl.DataFrame) -> pl.DataFrame:
                     "vix_level", "move_level", "hy_ret_next", "ust_ret_next", "cash_next"))
 
 
+def hy_daily(folder: Path, sealed: int, ust_daily: pl.DataFrame) -> pl.DataFrame:
+    """Daily HY inputs for monthly HY returns (sleeves.combined.hy_month, Nile 2026-12-08):
+    date (LF98TRUU trading days), hy_r and ust_r (daily total returns of LF98TRUU and of the 5Y
+    par-bond index of ust_total_index), short (DTB3, percent, last value on or before the date).
+    A return across a gap of more than 7 days (the sealed year) is null, never bridged."""
+    idx = series(folder / "06_HY_Index_Inputs.xlsx", "Index", sealed)
+    d = (px(idx["LF98TRUU Index"], "tr").sort("date")
+         .join_asof(ust_daily.sort("date"), on="date", strategy="backward"))
+    gap = pl.col("date").diff().dt.total_days()
+    return (d.with_columns(
+        pl.when(gap <= 7).then(pl.col("tr") / pl.col("tr").shift(1) - 1).alias("hy_r"),
+        pl.when(gap <= 7).then(pl.col("ust_tr") / pl.col("ust_tr").shift(1) - 1).alias("ust_r"))
+        .select("date", "hy_r", "ust_r", "short"))
+
+
 def ust_total_index(folder: Path, sealed: int) -> pl.DataFrame:
     """date, ust_tr (5Y par bond total-return index), short (DTB3, percent)."""
     s = series(folder / "06_HY_Index_Inputs.xlsx", "Rates_Hedge", sealed)

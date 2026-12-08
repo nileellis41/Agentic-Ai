@@ -34,13 +34,29 @@ def write(name: str, panel: pl.DataFrame, bench: pl.DataFrame, sealed: int) -> N
           f"instruments; benchmark {bench.height} rows")
 
 
+def write_hy_daily(folder: Path, sealed: int, ust: pl.DataFrame | None = None) -> None:
+    """hy/daily.parquet: daily LF98TRUU, 5Y Treasury and DTB3 for HY's monthly returns."""
+    ust = u.ust_total_index(folder, sealed) if ust is None else ust
+    d = u.hy_daily(folder, sealed, ust)
+    if (d["date"].dt.year() == sealed).any():
+        raise ValueError("hy daily: rows in the sealed year")
+    (OUT / "hy").mkdir(parents=True, exist_ok=True)
+    d.write_parquet(OUT / "hy" / "daily.parquet")
+    print(f"hy daily: {d.height} days {d['date'].min()}..{d['date'].max()}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path)
     p.add_argument("--skip-equity", action="store_true")
+    p.add_argument("--hy-daily-only", action="store_true",
+                   help="write only hy/daily.parquet (the daily HY inputs) and stop")
     a = p.parse_args()
     sealed = int(decisions.get("evaluation.sealed_year"))
+    if a.hy_daily_only:
+        write_hy_daily(a.folder, sealed)
+        return
     # US rates; version A = equal-DV01 ladder on next month's tenor returns
     rates, daily = u.us_rates(a.folder, sealed)
     tenors = {"ust2": 2.0, "ust5": 5.0, "ust10": 10.0, "ust30": 30.0}
@@ -72,6 +88,7 @@ def main() -> None:
                        - pl.col("cash_next")).alias("ret_6040"))
     write("hy", hy, bench, sealed)
     assert np.isfinite(hy.select(pl.col("hy_ret_next")).to_numpy()).all()
+    write_hy_daily(a.folder, sealed, ust)
     cash = monthly_cash()
     # international bonds (FRED OECD yields, 09_FX hedges); version A = BNDX
     intl = u.intl_bonds(u.FRED_DIR, a.folder, sealed)

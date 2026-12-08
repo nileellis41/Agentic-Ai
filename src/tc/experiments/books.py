@@ -223,13 +223,59 @@ class EquityStandIn:
         return self.returns(rules).select("date", "ret", "turnover")
 
 
-def monthly(df: pl.DataFrame) -> pl.DataFrame:
-    """A weekly sleeve's returns compounded to calendar months (month-end dates)."""
-    return (df.with_columns(pl.col("date").dt.month_end().alias("m"))
-            .group_by("m", maintain_order=True)
-            .agg(((pl.col("ret") + 1).product() - 1).alias("ret"),
-                 pl.col("turnover").sum(), pl.col("net").last())
-            .rename({"m": "date"}).sort("date"))
+def hy_monthly(weekly: pl.DataFrame, daily: pl.DataFrame | None = None) -> pl.DataFrame:
+    """HY's monthly series (sleeves.combined.hy_month, Nile 2026-12-08): each weekly HY weight
+    (weekly: date = trade date, weight, turnover, net; HYSleeve.returns) is held from the day
+    after its trade date to the end of the next calendar week (the window of hy_ret_next) and
+    applied to daily returns: w x LF98TRUU + (1 - w) x 5Y Treasury - cash, cash = the week's
+    cash (DTB3 / 52 at the trade date, as cash_next) spread evenly over its holding days
+    (Treasury and cash legs: Claude's, not Nile's). Days are compounded by calendar month, and
+    month M is labelled at the previous month-end, as every monthly series holds the next
+    month's return. A label in the sealed year is dropped. Turnover is charged in the month of
+    the holding period's first day.
+    daily: date, hy_r, ust_r, short (data/parquet/universe/hy/daily.parquet when None)."""
+    import decisions
+    if daily is None:
+        f = DATA / "hy" / "daily.parquet"
+        if not f.is_file():
+            raise BookDataMissingError(f"{f}: no daily HY file (scripts/build_universe.py)")
+        daily = pl.read_parquet(f)
+    sealed = int(decisions.get("evaluation.sealed_year"))
+    wk = pl.col("date").dt.truncate("1w")
+    trades = (weekly.select("date", "weight", "turnover", "net").sort("date")
+              .with_columns((wk + pl.duration(days=7)).alias("hold_week")))
+    days = daily.sort("date").with_columns(wk.alias("hold_week"))
+    short_at_trade = daily.sort("date").select(pl.col("date").alias("trade_date"), "short")
+    held = (days.join(trades.rename({"date": "trade_date"}), on="hold_week", how="inner")
+            .sort("date")
+            .join_asof(short_at_trade, left_on="trade_date", right_on="trade_date",
+                       strategy="backward", suffix="_trade")
+            .with_columns(pl.len().over("trade_date").alias("n_days")))
+    if held["hy_r"].null_count() or held["ust_r"].null_count():
+        raise ValueError("hy_monthly: a holding day without a daily return")
+    held = held.with_columns(
+        (pl.col("weight") * pl.col("hy_r") + (1 - pl.col("weight")) * pl.col("ust_r")
+         - pl.col("short_trade") / 100 / 52 / pl.col("n_days")).alias("r"),
+        pl.col("date").dt.month_start().alias("m"))
+    first = held.group_by("trade_date", maintain_order=True).agg(pl.col("m").min().alias("m"),
+                                            pl.col("turnover").first(), pl.col("net").first())
+    rets = held.group_by("m", maintain_order=True).agg(((pl.col("r") + 1).product() - 1).alias("ret"))
+    costs = first.sort("trade_date").group_by("m", maintain_order=True).agg(pl.col("turnover").sum(),
+                                                       pl.col("net").last())
+    out = (rets.join(costs, on="m", how="left")
+           .with_columns(pl.col("turnover").fill_null(0.0),
+                         (pl.col("m") - pl.duration(days=1)).alias("date"))
+           .filter(pl.col("date").dt.year() != sealed)
+           .select("date", "ret", "turnover", "net").sort("date"))
+    return out
+
+
+def to_monthly(name: str, r: pl.DataFrame) -> pl.DataFrame:
+    """A sleeve's return series on the monthly convention (month-end row = next month's
+    return): HY through hy_monthly; monthly sleeves dated at their month end."""
+    if name == "hy":
+        return hy_monthly(r)
+    return r.with_columns(pl.col("date").dt.month_end())
 
 
 def llm_names() -> set[str]:
@@ -274,8 +320,7 @@ class Combined:
         for m in self.members:
             book = get_book(m)
             r = book.returns(rules)
-            rets[m] = monthly(r) if book.periods_per_year == 52 else r.with_columns(
-                pl.col("date").dt.month_end())
+            rets[m] = to_monthly(m, r)
         return combine(rets, scaled=tuple(m for m in self.members if m in MACRO)).select(
             "date", "ret", "turnover")
 

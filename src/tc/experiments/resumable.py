@@ -193,7 +193,7 @@ def combined_from_saved(out: Path, vname: str, rules: Any) -> pl.DataFrame:  # n
     exactly (the finished item is not rewritten); any other sleeve gets net = null, which
     combine never reads for an unscaled sleeve."""
     from tc.agents.sleeves import MACRO, combine
-    from tc.experiments.books import Combined, get_book, monthly
+    from tc.experiments.books import Combined, to_monthly
     from tc.experiments.runner import load
     comb = Combined()
     variant = next(v for v in [{"name": "base"}, *load(EXPERIMENT)["variants"]]
@@ -215,11 +215,12 @@ def combined_from_saved(out: Path, vname: str, rules: Any) -> pl.DataFrame:  # n
             r = saved.with_columns(new["net"])
             log(f"combined/{vname}: {m} net recomputed; ret identical to saved, turnover max "
                 f"diff {tdiff:.1e}; saved ret and turnover used")
+        elif m == "hy":  # hy_monthly needs the weekly weights
+            raise FileNotFoundError(f"{d}: no sleeve_returns.parquet (HY weights needed)")
         else:
             r = pl.read_parquet(d / "returns.parquet").with_columns(
                 pl.lit(None, dtype=pl.Float64).alias("net"))
-        rets[m] = monthly(r) if get_book(m).periods_per_year == 52 else r.with_columns(
-            pl.col("date").dt.month_end())
+        rets[m] = to_monthly(m, r)
     return combine(rets, scaled=tuple(m for m in comb.members if m in MACRO)).select(
         "date", "ret", "turnover")
 

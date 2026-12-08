@@ -214,11 +214,10 @@ def main(argv: list[str] | None = None) -> None:
           "bonds; DTB3 short rate; ETF benchmarks (SPY, AGG, BNDX). scripts/swap_bloomberg.py "
           "replaces each when the Bloomberg file passes the audit.",
           "- Equity index weights are equal (no market cap pulled).",
-          "- Open issue (2026-12-08): HY's weekly returns are compounded into months by "
-          "decision date (tc.experiments.books.monthly), one month earlier than every other "
-          "monthly series (a month-end row holds the next month's return). The combined book, "
-          "its correlations and contributions, and HY's monthly pass/fail row mix HY's month "
-          "t with the others' month t+1 until this is fixed (docs/open_questions.md).",
+          "- HY in monthly series (combined book, pass/fail): HY's weekly weights applied to "
+          "daily LF98TRUU returns, compounded by calendar month (sleeves.combined.hy_month, "
+          "fixed 2026-12-08; before, weekly returns were bucketed by decision date, one month "
+          "early).",
           "- 2025 is sealed: no 2025 data is read; 2026 is reported separately.",
           "- LLM results pending: no Torch run yet; the equity B vs C harness is tested on stub "
           "answers only.",
