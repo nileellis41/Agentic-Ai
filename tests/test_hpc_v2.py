@@ -224,3 +224,47 @@ def test_runner_event_breakdown_by_node_and_form() -> None:
     assert m.event_breakdown(events) == {
         "event_classifier 10-Q": 1, "event_classifier 8-K": 1,
         "text_features 10-K": 1, "text_features 10-Q": 2}
+
+
+def test_backend_empty_reply_is_an_invalid_answer(register) -> None:  # noqa: ANN001
+    """gpt-oss on vLLM: reasoning can use the whole token limit; content is null, finish length.
+    The reply is recorded as empty (an invalid answer), not a crash."""
+    from tc.llm.backend import OpenAICompatBackend
+
+    register.set(SETTINGS)
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        return httpx.Response(200, json={
+            "model": body["model"],
+            "choices": [{"message": {"content": None, "reasoning": "thinking..."},
+                         "finish_reason": "length"}],
+            "usage": {"prompt_tokens": 11, "completion_tokens": 300}})
+
+    be = vllm_backend(httpx.Client(transport=httpx.MockTransport(handle)),
+                      "http://localhost:8000/v1", SERVED, "r", 10)
+    out = OpenAICompatBackend.complete(be, [{"role": "user", "content": "x"}])
+    assert (out.text, out.finish_reason, out.output_tokens) == ("", "length", 300)
+
+
+def test_runner_summary_reports_throughput_and_invalid_rate() -> None:
+    from collections import Counter
+
+    m = _load("run_v2_nodes")
+    answers = {"text_features": Counter({"valid": 3, "invalid": 1, "finish_reason_length": 1,
+                                         "invalid_reason: not_json": 1, "output_tokens": 900})}
+    s = m.run_summary("openai/gpt-oss-120b", 3785, 4, 7200.0, 4, 0, answers)
+    assert (s["events_run"], s["events_available"], s["events_per_hour"],
+            s["llm_calls_per_hour"]) == (4, 3785, 2.0, 2.0)
+    n = s["nodes"]["text_features"]
+    assert (n["ran"], n["invalid"], n["invalid_rate"], n["finish_reason_length"],
+            n["invalid_reasons"]) == (4, 1, 0.25, 1, {"not_json": 1})
+
+
+def test_sbatch_cap_and_gptoss(tmp_path: Path) -> None:
+    """MAX_EVENTS is passed to both runner calls only when set; gpt-oss is a MODEL choice."""
+    s = (ROOT / "hpc" / "v2_nodes.sbatch").read_text(encoding="utf-8")
+    assert "CAP=${MAX_EVENTS:+--max-events $MAX_EVENTS}" in s
+    assert s.count("run_v2_nodes.py --check --nodes $NODES $CAP") == 1
+    assert s.count("run_v2_nodes.py --nodes $NODES $CAP") == 1
+    assert "gptoss) HF_ID=openai/gpt-oss-120b" in s

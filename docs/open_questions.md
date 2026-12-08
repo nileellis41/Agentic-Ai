@@ -155,3 +155,33 @@ cut; run_v2_nodes writes the counts to skip_counts.json.
     ("Section unknown", new approved key), counted as section_header_missing in skip_counts.json.
 15. 10-K/10-Q going-concern events wired into event_classifier (separate commit).
 16. Commits under Nile's name and email.
+
+## 2026-12-08 items 20-26 (Nile)
+
+Register keys added: `llm_roles.event_classifier.going_concern_labels` (pending, 22),
+`llm_roles.event_classifier.excerpt_label` (confirm, 23), `llm_roles.text_features.outcome_sealed_overlap`
+(pending, 24), `llm_roles.text_features.outcome_incomplete` (pending, 25),
+`llm_roles.text_features.ic_min_cross_section` (pending, 26). No existing key covered any of them.
+Options are in the register and on the decision sheet, in no order of preference.
+
+20. gpt-oss-120b output limit: yes, under vLLM the reasoning tokens count against max_tokens
+    (llm_client.max_output_tokens = 1024). When the reasoning uses the whole limit, the reply has
+    no content and finish_reason "length". The backend now records such a reply as empty, so it
+    counts as an invalid answer (not_json) instead of stopping the job. MODEL=gptoss added to
+    hpc/v2_nodes.sbatch; run_summary.json reports the invalid-answer rate per node for the job's
+    model. Open:
+    - gpt-oss reasoning effort is not sent; vLLM uses the model's default (medium). Not Nile's
+      choice yet.
+    - the job labels every revision "hf-<commit>-bf16"; gpt-oss's weights are MXFP4. The label
+      enters the cache pin and node records.
+    - vllm serve --max-model-len 16384: an input near max_input_chars (60,000 characters, an
+      estimated 13,000-15,000 tokens) plus the prompt and 1,024 output tokens may exceed it; vLLM
+      then refuses the request and the job stops. Not measured (no tokenizer installed).
+21. HPC time limit: one job per model (MODEL=llama | qwen | gptoss); the other three additional
+    models are not in the job. MAX_EVENTS caps a test job at the first N events (text_features
+    by ticker, then filing date; then classifier events); run_summary.json reports events and LLM
+    calls per hour. Model loading is not timed. Open: which events a test job takes (today the
+    first N, all AAPL for N up to 40).
+22-26. See the register notes for the counts. Found while counting 26: 2,921 of the 3,642
+    text_features inputs are over max_input_chars (60,000 characters) and will be skipped as
+    over_limit; 721 remain, 691 with an outcome.

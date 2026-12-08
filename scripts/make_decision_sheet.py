@@ -114,6 +114,24 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                                ["fetch split-adjusted opens for all 95 names",
                                                 "score the 14 names with opens only"],
                                                "outcome builder; IC scoring", 4),
+    "llm_roles.text_features.outcome_sealed_overlap": ("text_features", "filings whose 60-day "
+                                                       "window needs sealed 2025 prices (94)",
+                                                       [], "outcome builder; IC scoring", 2),
+    "llm_roles.text_features.outcome_incomplete": ("text_features", "filings without 60 trading "
+                                                   "days of prices yet (92; cutoff moves with "
+                                                   "each price refresh)",
+                                                   [], "outcome builder; 2026 IC scoring", 2),
+    "llm_roles.text_features.ic_min_cross_section": ("text_features", "thin monthly "
+                                                     "cross-sections in the IC",
+                                                     [], "IC scoring", 2),
+    "llm_roles.event_classifier.going_concern_labels": ("event_classifier", "whether the 37 "
+                                                        "going-concern matches are hand-labelled "
+                                                        "and compared with the classifier",
+                                                        [], "event_classifier role note; a "
+                                                        "false-alarm comparison", 1),
+    "llm_roles.event_classifier.excerpt_label": ("event_classifier", "header line of a "
+                                                 "going-concern excerpt",
+                                                 [], "going-concern excerpt header", 1),
     "evaluation.control_ic_sign": ("evaluation", "declared sign of the similarity control",
                                    ["-1 (more change, lower return)", "+1"],
                                    "control IC; text_features verdict", 3),

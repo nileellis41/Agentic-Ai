@@ -18,12 +18,20 @@ periodic_filings.parquet; event_classifier (case study), one per 8-K of
 data/parquet/event_classifier/trigger_8k.parquet and one per 10-K/10-Q with going-concern
 language of data/parquet/event_classifier/going_concern_filings.parquet. --check prints the
 event count by node and form.
+
+--max-events N (test job): only the first N events, in the order above (text_features events by
+ticker, then filing date; then classifier events). <out>/run_summary.json records, for this
+job's model: wall time of the event loop, events and LLM calls per hour (cached replies are
+counted and reported apart), output tokens, and per node the calls run, valid and invalid
+answers, the invalid-answer rate, invalid reasons and replies cut off at the token limit
+(finish_reason length). Model loading before the runner starts is not included.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -134,6 +142,30 @@ def events_for(nodes: list[str]) -> list[dict[str, Any]]:
     return out
 
 
+def run_summary(model: str, n_all: int, n_run: int, wall: float, calls: int, cache_hits: int,
+                answers: dict[str, Counter]) -> dict[str, Any]:
+    """Throughput and invalid-answer rate of one job (one model)."""
+    hours = wall / 3600
+
+    def rate(n: int) -> float | None:
+        return round(n / hours, 1) if hours > 0 else None
+
+    nodes = {}
+    for node, a in answers.items():
+        ran = a["valid"] + a["invalid"]
+        nodes[node] = {
+            "ran": ran, "valid": a["valid"], "invalid": a["invalid"],
+            "invalid_rate": round(a["invalid"] / ran, 4) if ran else None,
+            "finish_reason_length": a["finish_reason_length"], "output_tokens": a["output_tokens"],
+            "invalid_reasons": {k.split(": ", 1)[1]: v for k, v in sorted(a.items())
+                                if k.startswith("invalid_reason: ")},
+        }
+    return {"model": model, "events_available": n_all, "events_run": n_run,
+            "wall_seconds": round(wall, 1), "events_per_hour": rate(n_run),
+            "llm_calls": calls, "llm_cache_hits": cache_hits, "llm_calls_per_hour": rate(calls),
+            "nodes": nodes}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -144,6 +176,8 @@ def main() -> None:
     p.add_argument("--snapshot", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--timeout-s", type=float, default=180)
+    p.add_argument("--max-events", type=int, default=None,
+                   help="test job: run only the first N events (default: all)")
     p.add_argument("--check", action="store_true",
                    help="build everything from the register and stop (no server is called)")
     a = p.parse_args()
@@ -153,6 +187,7 @@ def main() -> None:
     log = (out / "node_records.jsonl").open("a", encoding="utf-8")
 
     counts: dict[str, Counter] = defaultdict(Counter)
+    answers: dict[str, Counter] = defaultdict(Counter)
 
     def record(r: dict[str, Any]) -> None:
         log.write(json.dumps(r, default=str) + "\n")
@@ -160,6 +195,14 @@ def main() -> None:
         counts[r["node"]]["ran" if r["ran"] else r["skip_reason"]] += 1
         for flag in r.get("flags") or ():  # e.g. section_header_missing: ran, but flagged
             counts[r["node"]][flag] += 1
+        if r["ran"]:
+            a = answers[r["node"]]
+            a["valid" if r["valid"] else "invalid"] += 1
+            if not r["valid"]:
+                a[f"invalid_reason: {str(r['invalid_reason']).split(':')[0]}"] += 1
+            if r.get("finish_reason") == "length":
+                a["finish_reason_length"] += 1
+            a["output_tokens"] += int(r.get("output_tokens") or 0)
 
     with httpx.Client() as http:
         inner = vllm_backend(http, a.base_url, a.model, a.revision, a.timeout_s)
@@ -169,19 +212,34 @@ def main() -> None:
         rules = rules_for(a.nodes)
         nodes = quant_nodes(a.nodes)
         events = events_for(a.nodes)
+        n_all = len(events)
+        if a.max_events is not None:
+            events = events[:a.max_events]
         if a.check:
+            if a.max_events is not None:
+                print(f"--max-events {a.max_events}: first {len(events)} of {n_all} events")
             print(f"check passed: nodes {a.nodes}, {len(events)} events")
             for k, v in event_breakdown(events).items():
                 print(f"  {k}: {v}")
             return
         write_fingerprint(runtime_fingerprint(http, a.base_url, a.snapshot),
                           out / "runtime.json")
+        t0 = time.perf_counter()
         results = [run_event(nodes, rules, e, llm) for e in events]
+        wall = time.perf_counter() - t0
     log.close()
     (out / "skip_counts.json").write_text(json.dumps(counts, indent=2, sort_keys=True))
+    summary = run_summary(a.model, n_all, len(events), wall, backend.calls, backend.cache_hits,
+                          answers)
+    (out / "run_summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True))
     print(f"{len(results)} events; {backend.calls} LLM calls, {backend.cache_hits} cached")
     for node, c in sorted(counts.items()):
         print(f"{node}: " + ", ".join(f"{k} {v}" for k, v in sorted(c.items())))
+    print(f"{a.model}: {summary['events_per_hour']} events/h, "
+          f"{summary['llm_calls_per_hour']} LLM calls/h over {summary['wall_seconds']} s")
+    for node, n in sorted(summary["nodes"].items()):
+        print(f"{node}: invalid {n['invalid']} of {n['ran']} ({n['invalid_rate']}), "
+              f"cut off at the token limit {n['finish_reason_length']}")
 
 
 if __name__ == "__main__":

@@ -112,7 +112,9 @@ class OpenAICompatBackend:
             raise ModelMismatchError(f"pinned {self.model}, endpoint served {body['model']}")
         choice = body["choices"][0]
         return Completion(
-            text=choice["message"]["content"],
+            # None when a reasoning model (gpt-oss on vLLM) spends the whole token limit on
+            # reasoning: an empty reply, recorded as an invalid answer (not_json), finish "length".
+            text=choice["message"]["content"] or "",
             input_tokens=body["usage"]["prompt_tokens"],
             output_tokens=body["usage"]["completion_tokens"],
             finish_reason=choice["finish_reason"],
