@@ -67,7 +67,10 @@ def test_risk_node_only_cuts_and_records_freed_weight(trend) -> None:  # noqa: A
     assert size == pytest.approx(0.08) and log[-1]["freed_to"] is None
 
 
-def test_risk_node_blocked_while_trend_rule_pending() -> None:
+def test_risk_node_blocked_while_trend_rule_pending(register) -> None:  # noqa: ANN001
+    # risk.trend_selection_rule is approved since 2026-12-08: the guard is tested on a register
+    # where it is pending again
+    register.make_pending("risk.trend_selection_rule")
     with pytest.raises(decisions.DecisionPending, match="trend"):
         make_action_risk(_base, record=lambda r: None)
 

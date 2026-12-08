@@ -147,7 +147,7 @@ def test_sbatch_rendered_per_model_from_the_register(tmp_path: Path, register) -
     """One job file per served model; GPUs, dtype and weight precision from hpc.serving.<model>
     (Nile 2026-12-08, step 7); a model whose serving key is not approved gets no file."""
     m = _load("render_sbatch")
-    register.make_pending("hpc.serving.llama4_scout")  # shipped: confirm (not approved)
+    register.make_pending("hpc.serving.llama4_scout")  # a key not approved: no job file
     done, waiting = m.render(out_dir=tmp_path)
     assert waiting == ["llama-4-scout"]
     names = sorted(p.name for p in done)
@@ -179,7 +179,10 @@ def test_committed_sbatch_matches_the_template(tmp_path: Path) -> None:
     assert SHIPPED_REGISTER.exists()
     m.render(out_dir=tmp_path)
     committed = sorted((ROOT / "hpc").glob("v2_nodes_*.sbatch"))
-    assert len(committed) == 5  # llama4_scout waits for its serving key (confirm)
+    rendered = sorted(tmp_path.glob("v2_nodes_*.sbatch"))
+    # one job file per approved serving key: all six since 2026-12-08 (llama4_scout approved)
+    assert [f.name for f in committed] == [f.name for f in rendered]
+    assert len(committed) == 6
     for f in committed:
         assert f.read_text(encoding="utf-8") == (tmp_path / f.name).read_text(encoding="utf-8")
 

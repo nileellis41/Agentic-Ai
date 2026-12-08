@@ -51,6 +51,28 @@ def equity_panel(seed: int, names: list[str]) -> pl.DataFrame:
     return pl.DataFrame(rows)
 
 
+def hy_panels(seed: int) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Weekly HY panel (Friday rows, book H's evidence columns and next week's returns) and the
+    daily file hy_monthly reads; 2016-2024 and 2026, nothing dated 2025."""
+    from datetime import timedelta
+
+    from tc.agents.books import columns
+    rng = random.Random(seed)
+    days = [date(2016, 1, 4) + timedelta(k) for k in range((date(2026, 10, 30) -
+                                                             date(2016, 1, 4)).days + 1)]
+    days = [d for d in days if d.weekday() < 5 and d.year != 2025]
+    daily = pl.DataFrame({"date": days, "hy_r": [rng.gauss(0.0002, 0.003) for _ in days],
+                          "ust_r": [rng.gauss(0.0001, 0.002) for _ in days],
+                          "short": [2.0] * len(days)})
+    fridays = [d for d in days if d.weekday() == 4 and d + timedelta(7) <= days[-1]
+               and (d + timedelta(7)).year != 2025]
+    week = {"hy_ret_next": 0.0004, "ust_ret_next": 0.0002, "cash_next": 2.0 / 100 / 52}
+    rows = [{"date": d, **{c: rng.gauss(0, 1) for c in columns("hy")},
+             **{k: rng.gauss(v, 0.01) if k != "cash_next" else v for k, v in week.items()}}
+            for d in fridays]
+    return pl.DataFrame(rows), daily
+
+
 @pytest.fixture
 def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "universe"
@@ -60,6 +82,10 @@ def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     names = [f"N{i:02d}" for i in range(30)]
     (root / "equity").mkdir()
     equity_panel(9, names).write_parquet(root / "equity" / "panel.parquet")
+    (root / "hy").mkdir()
+    weekly, daily = hy_panels(11)
+    weekly.write_parquet(root / "hy" / "panel.parquet")
+    daily.write_parquet(root / "hy" / "daily.parquet")
     monkeypatch.setattr(books, "DATA", root)
     monkeypatch.setattr(books, "llm_names", lambda: set(names[:12]))
     return root
@@ -177,8 +203,8 @@ def test_placebo_shuffles_evidence_not_outcomes(data: Path) -> None:
         panel.sort("date", "instrument")["ret_next"])
     assert not sh.sort("date", "instrument")["carry"].equals(
         panel.sort("date", "instrument")["carry"])
-    out = placebo(panel, "fx", Rules(), sl.windows("fx")["test"], 12, draws=3)
-    assert out["draws"] == 3 and 0.0 <= out["percentile"] <= 1.0
+    out = placebo(panel, "fx", Rules(), {"test": sl.windows("fx")["test"]}, 12, draws=3)
+    assert out["test"]["draws"] == 3 and 0.0 <= out["test"]["percentile"] <= 1.0
 
 
 def test_pass_fail_needs_return_and_sharpe() -> None:
@@ -193,3 +219,25 @@ def test_us_rates_sleeve_runs_and_joins_the_combined_book(data: Path) -> None:
     assert set(dec["position"].unique()) <= {-1.0, 0.0, 1.0}
     assert "us_rates" in books.get_book("combined").members
     assert "us_rates" in sl.MACRO  # same evidence, PM, band and Risk Manager rules
+
+
+def test_graded_macro_sizing_formula() -> None:
+    assert sl.macro_size(0.9, 0.3, "all_or_nothing") == 1.0
+    assert sl.macro_size(0.45, 0.3, "graded") == pytest.approx(0.75)   # |net| / (2 band)
+    assert sl.macro_size(-0.45, 0.3, "graded") == pytest.approx(0.75)  # size is unsigned
+    assert sl.macro_size(0.9, 0.3, "graded") == 1.0                    # capped at 1
+    with pytest.raises(ValueError):
+        sl.macro_size(0.9, 0.3, "half")
+
+
+def test_graded_sizing_is_a_variant_not_the_base(data: Path) -> None:
+    exp = runner.load(runner.ROOT / "experiments" / "macro_sizing.yaml")
+    assert decisions.get("sleeves.macro.sizing") == "all_or_nothing"
+    panel = pl.read_parquet(data / "fx" / "panel.parquet")
+    base = sl.decide(panel, "fx", Rules())
+    with decisions.overrides(exp["variants"][0]["overrides"]):
+        graded = sl.decide(panel, "fx", Rules())
+    assert set(base["position"].abs().unique()) <= {0.0, 1.0}
+    assert (graded["position"].abs() <= 1.0).all()
+    assert (graded["position"] != 0).to_list() == (base["position"] != 0).to_list()
+    assert (graded["position"].abs() < 1.0).any()  # some positions are graded below 1
