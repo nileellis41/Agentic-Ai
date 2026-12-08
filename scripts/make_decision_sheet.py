@@ -232,6 +232,8 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                   "text_features verdict", 5),
     "evaluation.chance_pass_method": ("evaluation", "how 'passes expected by chance' is "
                                       "computed", [], "report only (verdict unchanged)", 2),
+    "graph.run_state_store": ("graph/gate", "RunStateStore kept as the run graph's resume "
+                              "store (old orchestrator retired)", [], "v1 pipeline resume", 1),
     "graph.regression_sample": ("graph/gate", "the samples of the section 3 regression test",
                                 [], "regression test only", 1),
     "hpc.token_count_host": ("HPC", "where prompts are rendered and counted before the jobs",

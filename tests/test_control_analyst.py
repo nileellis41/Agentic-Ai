@@ -17,7 +17,7 @@ from tc.control.gates import (
     require_phase2_confirmed,
     require_sealed_holdout,
 )
-from tc.control.orchestrator import run_pipeline
+from tc.control.graph import run_graph
 from tc.control.pipeline import score_events
 from tc.control.router import MissingCutoffError, load_cutoff, tag_period
 from tc.control.state import ORDER, RunState, RunStateStore, TransitionError
@@ -66,11 +66,11 @@ def test_orchestrator_resumes_after_failure(tmp_path: Path) -> None:
     steps = {s: (lambda s=s: ran.append(s.value)) for s in ORDER}
     steps[RunState.EVENTS_BUILT] = boom
     with pytest.raises(GateError):
-        run_pipeline(store, steps, until=RunState.SIZED)
+        run_graph(store, steps, until=RunState.SIZED)
     assert store.load() is RunState.CHECKED
     fail["on"] = False
     ran.clear()
-    assert run_pipeline(store, steps, until=RunState.SCORED) == [
+    assert run_graph(store, steps, until=RunState.SCORED) == [
         RunState.EVENTS_BUILT, RunState.SCORED,
     ]
     assert ran == ["EVENTS_BUILT", "SCORED"]

@@ -8,7 +8,7 @@ import pytest
 from tc.agents.messages import Case, Evidence, PMDecision
 from tc.control.event_graph import ALL_OFF, EventNodes, Rules, RuleViolationError, run_event
 from tc.control.graph import TracingEnabledError, require_no_tracing, run_graph
-from tc.control.orchestrator import run_pipeline
+from tc.control.legacy import run_pipeline
 from tc.control.state import ORDER, RunState, RunStateStore
 
 T0 = datetime(2024, 1, 2, 16, 0)

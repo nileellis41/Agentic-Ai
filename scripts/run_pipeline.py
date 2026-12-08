@@ -12,7 +12,7 @@ import argparse
 from pathlib import Path
 
 from tc.config import startup
-from tc.control.orchestrator import run_pipeline
+from tc.control.graph import run_graph
 from tc.control.state import RunState, RunStateStore
 from tc.control.steps import StepPaths, build_backend, make_steps
 
@@ -33,7 +33,7 @@ def main() -> None:
     )
     limit = None if args.full_universe else cfg.analyst.smoke_events
     steps = make_steps(cfg, backend, paths, limit=limit)
-    ran = run_pipeline(RunStateStore(reports / "run_state.json"), steps, until=args.until)
+    ran = run_graph(RunStateStore(reports / "run_state.json"), steps, until=args.until)
     print("ran:", ", ".join(ran) or "nothing; already at or past that state")
     print(f"LLM calls: {backend.calls}, cache hits: {backend.cache_hits}")
 

@@ -12,7 +12,7 @@ import polars as pl
 from tc.audit.score import load_thresholds
 from tc.config import AgenticAnalystConfig, AnalystConfig, Config, require_env, require_set
 from tc.control.gates import require_phase2_confirmed
-from tc.control.orchestrator import Step
+from tc.control.graph import Step
 from tc.control.pipeline import (
     _filings,
     _path,

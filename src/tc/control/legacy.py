@@ -1,12 +1,16 @@
-"""Runs pipeline steps in state order, enforcing each step's gate and resuming after a stop."""
+"""RETIRED 2026-12-08 (agents v2 section 3, A3): the old orchestrator. The LangGraph run graph
+(`tc.control.graph.run_graph`) reproduces its saved outputs exactly
+(tests/test_pipeline_e2e.py::test_langgraph_reproduces_orchestrator), so no live code runs it;
+it is kept only as that test's reference. `RunStateStore` stays: it is the run graph's resume
+store.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
+from tc.control.graph import Step
 from tc.control.state import ORDER, RunState, RunStateStore
-
-Step = Callable[[], None]
 
 
 def run_pipeline(

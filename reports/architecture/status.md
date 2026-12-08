@@ -36,12 +36,13 @@ pipeline with `tc.control.orchestrator.run_pipeline` over `RunStateStore`
 
 ## 3. Does the section 3 regression test exist and pass?
 
-Not as the spec defines it ("the graph reproduces the current pipeline's saved outputs
-exactly"). What exists: `tests/test_graph.py:27-37` (`test_runners_agree_and_resume`) runs
-`run_pipeline` and `run_graph` on synthetic recording steps and checks they run the same states
-and resume the same way. It passes, but it compares runners, not saved outputs.
-A0b/A2 add the spec's test: `tests/test_regression_graph.py` against the baseline in
-`tests/regression/`.
+For the v1 pipeline, yes, and it passes: `tests/test_pipeline_e2e.py:263-281`
+(`test_langgraph_reproduces_orchestrator`) runs the old orchestrator, then the LangGraph run
+graph, and checks the scores, audits and positions parquet files are equal (plus
+`tests/test_graph.py:27-37`, the two runners on synthetic steps). *(Correction, 2026-12-08: the
+first version of this report said it did not exist; it was found during A3.)*
+For the agents v2 event graphs (score-only path, HY) there was none: A0b/A2 add
+`tests/test_regression_graph.py` against the baseline in `tests/regression/`.
 
 ## 4. Which section 2 agents exist as graph nodes?
 

@@ -14,7 +14,8 @@ from tc.audit.validation import inject_move, negative_control, positive_control,
 from tc.backtest.engine import BacktestConfig, run_backtest
 from tc.config import Config, DateRange, UnsetConfigError
 from tc.control.gates import GateError
-from tc.control.orchestrator import run_pipeline
+from tc.control.graph import run_graph
+from tc.control.legacy import run_pipeline
 from tc.control.pipeline import _path
 from tc.control.state import RunState, RunStateStore
 from tc.control.steps import StepPaths, build_backend, make_steps, select_events
@@ -155,7 +156,7 @@ def test_flags_produce_real_positions_and_a_backtest(
     )
     store = RunStateStore(tmp_path / "s.json")
     store.path.write_text('{"state": "AUDITED"}', "utf-8")
-    run_pipeline(
+    run_graph(
         store, make_steps(cfg, CachedBackend(FakeModel(), DiskCache(tmp_path / "llm")), paths,
                           limit=None),
         until=RunState.SIZED,
@@ -182,7 +183,7 @@ def test_phase2_gate_stops_the_run(ready: tuple[Config, StepPaths], tmp_path: Pa
     store = RunStateStore(tmp_path / "s.json")
     backend = CachedBackend(FakeModel(), DiskCache(tmp_path / "llm"))
     with pytest.raises(GateError, match="not confirmed"):
-        run_pipeline(store, make_steps(cfg, backend, paths, limit=None), until=RunState.SIZED)
+        run_graph(store, make_steps(cfg, backend, paths, limit=None), until=RunState.SIZED)
     assert store.load() is RunState.INGESTED and backend.calls == 0
 
 
@@ -195,7 +196,7 @@ def test_null_research_setting_stops_audit_before_any_probe(
     backend = CachedBackend(FakeModel(), DiskCache(tmp_path / "llm"))
     store = RunStateStore(tmp_path / "s.json")
     with pytest.raises(UnsetConfigError, match="masking_shift"):
-        run_pipeline(store, make_steps(unset, backend, paths, limit=None), until=RunState.SIZED)
+        run_graph(store, make_steps(unset, backend, paths, limit=None), until=RunState.SIZED)
     assert store.load() is RunState.SCORED
 
 

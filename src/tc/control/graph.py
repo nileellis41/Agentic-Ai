@@ -1,9 +1,9 @@
 """LangGraph version of the run orchestrator (agents v2, docs/agents_v2.md section 3).
 
-Same contract as `orchestrator.run_pipeline`: run every state after the last completed one,
-through `until`; a step that raises leaves the state unchanged, so the next run retries it with
-cached outputs. Graph state carries only the names of the states run; the data stays in parquet,
-as before. `orchestrator.run_pipeline` stays until this module has matched it on every test.
+Run every state after the last completed one, through `until`; a step that raises leaves the
+state unchanged, so the next run retries it with cached outputs. Graph state carries only the
+names of the states run; the data stays in parquet, as before. The old orchestrator was retired
+2026-12-08 (`tc.control.legacy`) after this graph reproduced its saved outputs exactly.
 """
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from tc.control.orchestrator import Step
 from tc.control.state import ORDER, RunState, RunStateStore
+
+Step = Callable[[], None]
 
 TRACING_ENV = ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING")
 
@@ -74,7 +75,7 @@ def build_run_graph(
 def run_graph(
     store: RunStateStore, steps: Mapping[RunState, Step], *, until: RunState
 ) -> list[RunState]:
-    """Drop-in for `run_pipeline`. Returns the states run."""
+    """Run the pending pipeline states through the LangGraph run graph. Returns the states run."""
     require_no_tracing()
     compiled = build_run_graph(store, steps, until=until)
     if compiled is None:
