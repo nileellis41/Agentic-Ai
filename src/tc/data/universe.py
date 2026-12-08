@@ -77,16 +77,21 @@ def month_end_calendar(panel: pl.DataFrame) -> pl.DataFrame:
 
 US_TENORS = {"USGG2YR Index": ("ust2", 2.0), "USGG5YR Index": ("ust5", 5.0),
              "USGG10YR Index": ("ust10", 10.0), "USGG30YR Index": ("ust30", 30.0)}
-SHORT_RATE = "FF1 Comdty"  # sleeves.macro.us_rates_short (confirm): 100 - price, in percent
+FRED_DIR = Path(__file__).resolve().parents[3] / "data" / "parquet" / "fred_universe"
+
+
+def us_short(fred_dir: Path = FRED_DIR) -> pl.DataFrame:
+    """sleeves.macro.us_rates_short (Nile 2026-12-08): FRED DTB3, percent, daily."""
+    return (pl.read_parquet(fred_dir / "DTB3.parquet").drop_nulls()
+            .rename({"value": "short"}).sort("date"))
 
 
 def us_rates(folder: Path, sealed: int) -> tuple[pl.DataFrame, dict[str, pl.DataFrame]]:
     s = series(folder / "06_HY_Index_Inputs.xlsx", "Rates_Hedge", sealed)
-    short = px(s[SHORT_RATE], "p").with_columns((100 - pl.col("p")).alias("short")).select(
-        "date", "short")
+    short = us_short()
     panels, daily = [], {}
     for tk, (name, tenor) in US_TENORS.items():
-        y = px(s[tk], "y").join(short, on="date", how="inner").sort("date")
+        y = px(s[tk], "y").sort("date").join_asof(short, on="date", strategy="backward")            .drop_nulls("short")
         car = (y["y"] - y["short"]).to_numpy()
         r = excess_returns(y["y"].to_numpy(), tenor, car)
         dd = pl.DataFrame({"date": y["date"][1:], "r": r, "y": y["y"][1:]})
@@ -207,7 +212,7 @@ def commodities(folder: Path, sealed: int) -> tuple[pl.DataFrame, dict[str, pl.D
 def hy(folder: Path, sealed: int, ust_daily: pl.DataFrame) -> pl.DataFrame:
     """Weekly (Friday) rows with book H's evidence columns and next week's HY, Treasury and cash
     returns. HY = LF98TRUU; spread = LF98OAS; Treasury leg = the 5Y par bond from USGG5YR
-    (sleeves.hy_treasury_leg, confirm); cash = FF1-implied rate."""
+    (sleeves.hy_treasury_leg); cash = FRED DTB3 (sleeves.hy_cash, confirm)."""
     idx = series(folder / "06_HY_Index_Inputs.xlsx", "Index", sealed)
     risk = series(folder / "06_HY_Index_Inputs.xlsx", "Risk_ECO", sealed)
     d = (px(idx["LF98TRUU Index"], "tr").join(px(idx["LF98OAS Index"], "oas"), on="date",
@@ -234,11 +239,10 @@ def hy(folder: Path, sealed: int, ust_daily: pl.DataFrame) -> pl.DataFrame:
 
 
 def ust_total_index(folder: Path, sealed: int) -> pl.DataFrame:
-    """date, ust_tr (5Y par bond total-return index), short (FF1-implied, percent)."""
+    """date, ust_tr (5Y par bond total-return index), short (DTB3, percent)."""
     s = series(folder / "06_HY_Index_Inputs.xlsx", "Rates_Hedge", sealed)
-    short = px(s[SHORT_RATE], "p").with_columns((100 - pl.col("p")).alias("short")).select(
-        "date", "short")
-    y = px(s["USGG5YR Index"], "y").join(short, on="date", how="inner").sort("date")
+    y = (px(s["USGG5YR Index"], "y").sort("date")
+         .join_asof(us_short(), on="date", strategy="backward").drop_nulls("short"))
     r = excess_returns(y["y"].to_numpy(), 5.0, y["y"].to_numpy())  # total: carry = the yield
     idx = np.concatenate([[1.0], np.cumprod(1 + r)])
     return pl.DataFrame({"date": y["date"], "ust_tr": idx, "short": y["short"]})
@@ -253,3 +257,78 @@ def check(panel: pl.DataFrame, sealed: int, name: str) -> None:
     bad = panel.select([pl.col(c).is_infinite().sum() for c in num if panel[c].dtype.is_float()])
     if bad.height and sum(bad.row(0)):
         raise ValueError(f"{name}: infinite values")
+
+
+# --- international bonds from FRED OECD monthly yields (Nile 2026-12-08, item 5) -------------
+
+INTL = {  # country: (FX code in 09_FX hedged, or None = unhedged)
+    "DE": "EUR", "FR": "EUR", "IT": "EUR", "GB": "GBP", "JP": "JPY", "CA": "CAD", "AU": "AUD",
+    "MX": None,
+}
+
+
+def intl_bonds(fred_dir: Path, folder: Path, sealed: int) -> pl.DataFrame:
+    """Monthly 10Y excess return in USD per country: local total return of a par 10Y bond
+    (-D x yield change + yield / 12) plus the 1M forward premium (hedged; 09_FX forwards of a
+    pair that passed the audit) or the spot change (unhedged), minus the US 3-month bill (DTB3)
+    for the month. Carry = 10Y - the country's 3-month interbank rate (forward-filled when the
+    3-month series stops: sleeves.intl_bonds.short_fill, confirm). Monthly vol over 12 months."""
+    from tc.data.rates import par_mod_duration
+    sp = series(folder / "09_FX.xlsx", "Spot", sealed)
+    fw = series(folder / "09_FX.xlsx", "Carry_Fwd", sealed)
+    dtb3 = (pl.read_parquet(fred_dir / "DTB3.parquet").drop_nulls()
+            .with_columns(pl.col("date").dt.month_start().alias("m")).group_by("m").last()
+            .select("m", (pl.col("value") / 100 / 12).alias("us_cash")))
+    out = []
+    for cc, fx_code in INTL.items():
+        y = pl.read_parquet(fred_dir / f"IRLTLT01{cc}M156N.parquet").rename({"value": "y"})
+        s3 = pl.read_parquet(fred_dir / f"IR3TIB01{cc}M156N.parquet").rename({"value": "s3"})
+        d = (y.join(s3, on="date", how="left").sort("date")
+             .with_columns(pl.col("s3").forward_fill(), pl.col("date").dt.month_start().alias("m"))
+             .join(dtb3, on="m", how="left").drop_nulls(["y"]))
+        code = fx_code
+        if code:
+            stk, ftk, usd_per, scale = FX[code]
+            f = (px(sp[stk], "s").join(px(fw[ftk], "pts"), on="date", how="inner")
+                 .with_columns(pl.col("date").dt.month_start().alias("m"))
+                 .group_by("m").last().select("m", "s", ((pl.col("s") + pl.col("pts") / scale))
+                                                .alias("f")))
+            # long FCY bond hedged: premium earned on the FCY sold forward, in FCY-per-USD terms
+            prem = (f.with_columns(((pl.col("f") / pl.col("s") - 1) if usd_per else
+                                    (pl.col("s") / pl.col("f") - 1)).alias("prem"))
+                    .select("m", "prem"))
+            d = d.join(prem, on="m", how="left")
+        else:
+            ms = (px(sp["USDMXN Curncy"], "s").with_columns(pl.col("date").dt.month_start()
+                                                             .alias("m"))
+                  .group_by("m").last().sort("m")
+                  .with_columns((pl.col("s") / pl.col("s").shift(-1) - 1).alias("fxr"))
+                  .select("m", "fxr"))
+            d = d.join(ms, on="m", how="left")
+        d = d.sort("m")
+        rows = []
+        mlist = d["m"].to_list()
+        for i in range(len(d) - 1):
+            m, n = mlist[i], mlist[i + 1]
+            if n != date(m.year + (m.month == 12), m.month % 12 + 1, 1):
+                continue
+            y0, y1 = d["y"][i], d["y"][i + 1]
+            dur = float(par_mod_duration(np.array([y0]), 10.0)[0])
+            local = -dur * (y1 - y0) / 100 + y0 / 100 / 12
+            cur = d["prem"][i] if code else d["fxr"][i]
+            if cur is None or d["us_cash"][i] is None or d["s3"][i] is None:
+                continue
+            rows.append({"m": m, "date": d["date"][i], "r": local + cur - d["us_cash"][i],
+                         "carry": (y0 - d["s3"][i]) / 100})
+        r = pl.DataFrame(rows)
+        rr = r["r"].to_numpy()
+        for i in range(12, len(r) - 1):
+            mom = float(np.prod(1 + rr[i - 11:i]) - 1)
+            vol = float(np.std(rr[i - 11:i + 1], ddof=1) * math.sqrt(12))
+            nxt, cur_m = r["m"][i + 1], r["m"][i]
+            if nxt != date(cur_m.year + (cur_m.month == 12), cur_m.month % 12 + 1, 1) or vol <= 0:
+                continue
+            out.append({"date": cur_m, "instrument": cc, "mom_vol_adj": mom / vol,
+                        "carry": float(r["carry"][i]), "vol_12m": vol, "ret_next": float(rr[i + 1]),
+                        "hedged": code is not None})
+    return pl.DataFrame(out).with_columns(pl.col("date").dt.month_end())

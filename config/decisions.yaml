@@ -80,8 +80,8 @@ llm_roles:
 risk:
   cut_fractions:            {status: approved, value: [0.0, 0.5], by: nile, date: 2026-12-07, note: "shares of the position KEPT (Nile 2026-12-07); merged with llm_risk.keep_fractions"}
   freed_weight_destination: {status: approved, value: trending_alternative, by: nile, date: 2026-12-07}
-  trend_asset_set:          {status: pending, value: null, options: ["gold, bitcoin, WTI", "gold, trend-following futures"]}
-  trend_selection_rule:     {status: pending, value: null}
+  trend_asset_set:          {status: approved, value: [GC, CL], by: nile, date: 2026-12-08, note: "Nile 2026-12-08: gold and WTI, the commodity sleeve's GC and CL second-nearby series (bitcoin not available)"}
+  trend_selection_rule:     {status: approved, value: "equal weight across the trend assets whose 12-1 month momentum is above zero; cash if none is", by: nile, date: 2026-12-08}
 
 evaluation:
   sealed_year:      {status: approved, value: 2025, by: nile, date: 2026-12-07}
@@ -95,7 +95,7 @@ evaluation:
   control_baseline_features: {status: approved, value: [guidance_change, customer_concentration_change, tone_change], by: nile, date: 2026-12-07, note: "the control is the baseline for these three change scores: each feature's IC is reported next to the control's IC (both columns). No residualized IC added (a separate task if Nile wants it)"}
   incremental_ic_controls: {status: approved, value: {10-K: [sim_change_mdna, sim_change_risk_factors, v1_composite_z], 10-Q: [sim_change_mdna, v1_composite_z]}, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: 10-Ks use both TF-IDF controls (MD&A and Item 1A), 10-Qs MD&A only, plus V1's composite score (mean of the sector z's of momentum 12-1, gross profitability, earnings yield; tc.portfolio.enhanced 'base') at the last month-end before the decision. The composite stands in for the three V1 factors the pass rule names (they are not stored separately). In each month the feature's ranks are residualized within each form on that form's controls"}
   pass_rule_unit: {status: approved, value: {verdict_models: primary, unit: per_model_per_feature}, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: the verdict comes from models.primary (llama-3.1-70b, qwen2.5-72b); the other four models are reported as robustness checks. Each (model, feature): every post-cutoff year with an IC has mean IC > 0 and t > 2, and the pooled incremental IC is > 0. The report also gives how many model x feature tests pass vs how many would pass by chance (evaluation.chance_pass_method)"}
-  chance_pass_method: {status: confirm, value: "per test: product over its scored years of P(t > 2) for a t distribution with (months - 1) degrees of freedom, times 0.5 for incremental IC > 0; expected passes = sum over tests; tests treated as independent", note: "Claude 2026-12-08 (not Nile's): how 'would pass by chance' is computed (no signal: each year's monthly IC mean is centred on zero). Features and models are correlated, so the independence assumption is stated with the number"}
+  chance_pass_method: {status: approved, by: nile, date: 2026-12-08, value: "per test: product over its scored years of P(t > 2) for a t distribution with (months - 1) degrees of freedom, times 0.5 for incremental IC > 0; expected passes = sum over tests; tests treated as independent", note: "Approved by Nile 2026-12-08 (item 3), current value. Claude 2026-12-08 (not Nile's): how 'would pass by chance' is computed (no signal: each year's monthly IC mean is centred on zero). Features and models are correlated, so the independence assumption is stated with the number"}
   skipped_tail_control_ic: {status: approved, value: "the TF-IDF control's IC on filings that run vs filings skipped over the token limit, same sign and method as the control", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 38): part of the scoring report (tc.analysis.text_ic.skipped_tail_control_ic); tested on synthetic data only; not run on real outcomes until llm_roles.text_features.max_input_tokens is set"}
   sealed_year_basis: {status: approved, value: filing_date, by: nile, date: 2026-12-07, note: "a 2026-filed 10-K for fiscal 2025 is 2026 information; any filing dated in 2025 is never read"}
 
@@ -141,7 +141,7 @@ pm:
     weights:         {status: approved, value: {risk_on: 1.0, hold: 0.5, risk_off: 0.0}, by: nile, date: 2026-12-07, note: "v2 baseline, revisit; tc.agents.pm._hy literals, docs/portfolio_prereg.md section 3"}
 
 cases:
-  scaler_min_obs:    {status: confirm, value: 20, note: "tc.agents.cases.fit_scaler default: fewest fit rows per evidence column"}
+  scaler_min_obs:    {status: approved, by: nile, date: 2026-12-08, value: 20, note: "Approved by Nile 2026-12-08 (item 1). tc.agents.cases.fit_scaler default: fewest fit rows per evidence column"}
 
 auditor:
   role_for_llm_cuts: {status: approved, value: multiplier on the cut, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: consistent with graph.rules.contam_multiplier"}
@@ -186,7 +186,7 @@ book_builder:   # tc.portfolio.engine (books E, O, H); values copied from config
     band_on_gated:   {status: confirm, value: false, note: "config/portfolio.yaml books.H"}
     gross_cap:       {status: confirm, value: null, note: "config/portfolio.yaml books.H: none"}
     final_gate:      {status: confirm, value: null, note: "config/portfolio.yaml books.H: 2026 scored once after the test"}
-    pass_test:       {status: confirm, value: {benchmark: A1, block_weeks: 13, p_max: 0.10, n_boot: 5000, seed: 20261206}, note: "config/portfolio.yaml books.H"}
+    pass_test:       {status: approved, by: nile, date: 2026-12-08, value: {benchmark: A1, block_weeks: 13, p_max: 0.10, n_boot: 5000, seed: 20261206}, note: "Approved by Nile 2026-12-08 (item 4: read by the HY sleeve's pass/fail). config/portfolio.yaml books.H"}
     variants:        {status: confirm, value: [primary], note: "config/portfolio.yaml books.H"}
     costs:           {status: approved, value: evaluation, by: nile, date: 2026-12-07, note: "evaluation.costs_bp / costs_bp_stress; was 5/20 bp"}
   vix_gate_min_days: {status: confirm, value: 250, note: "tc.portfolio.engine.fit: fewest VIX days in the gate window"}
@@ -220,21 +220,36 @@ sleeves:   # universe sleeves (docs/agents_v2.md section 10; Nile 2026-12-08). B
   return_series:
     equity:      {status: approved, value: "Bloomberg total-return index per name (01_Returns_Regime_v2) on point-in-time S&P 500 membership; benchmark SPXT", by: nile, date: 2026-12-08}
     hy:          {status: approved, value: "LF98TRUU (replaces the VWEHX proxy); spread LF98OAS (replaces Baa-10y); Treasury leg from the macro dashboard Treasury buckets if installed, else USGG yields", by: nile, date: 2026-12-08, note: "report old vs new over their overlap"}
-    intl_bonds:  {status: approved, value: "per country 10Y excess return = -modified duration x yield change + (10Y - 2Y yield)/252 per day, par-bond duration, hedged to USD with 1M forwards (no cross-currency basis); bond futures recorded as the implementable instrument; benchmark LEGATRUH", by: nile, date: 2026-12-08}
+    intl_bonds:  {status: approved, value: "FRED OECD monthly 10Y yields IRLTLT01<cc>M156N (DE, GB, JP, IT, FR, CA, AU, MX); monthly excess return in USD = -modified duration x yield change + yield/12 (par bond) + 1M forward hedge premium from 09_FX (pairs that passed the audit) - DTB3/12; carry = 10Y - IR3TIB01<cc>M156N", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 5): 10_Intl_Bonds missing. Benchmark BNDX (Alpaca, adjusted)"}
     us_rates:    {status: approved, value: "US 2Y, 5Y, 10Y, 30Y excess returns from the USGG yields: -modified duration x yield change + carry per day, par-bond duration; implementable via FV1, TY1 (and US1 if pulled); DV01 of the futures recorded as unavailable", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 7): same pattern as international bonds. Version A: equal-DV01 Treasury ladder 2/5/10/30Y. The HY sleeve keeps its own Treasury leg unchanged"}
     fx:          {status: approved, value: "per pair vs USD: spot change + carry from 1M forward points, rolled monthly", by: nile, date: 2026-12-08}
     commodities: {status: approved, value: "for each of the 11 contracts hold the second-nearby; daily returns from the same contract matched by contract ticker across the 1-12 columns, never spliced generics; excess return; benchmark BCOMTR", by: nile, date: 2026-12-08}
+  hy_treasury_leg: {status: approved, value: "5Y par bond total return built from USGG5YR", by: nile, date: 2026-12-08, note: "Nile 2026-12-08: the HY sleeve's Treasury leg (the macro dashboard buckets are not installed); cash = the FF1-implied rate"}
+  hy_cash:       {status: confirm, value: "FRED DTB3", note: "Claude 2026-12-08 (not Nile's): HY and the equity stand-in measure excess returns over DTB3, the same short rate as the US rates sleeve (item 6 named it for US rates)"}
+  intl:
+    short_fill:  {status: confirm, value: "forward-fill the country's last 3-month interbank rate", note: "Claude 2026-12-08: IR3TIB01GBM156N stops at 2026-01 (UK carry for 2026-02..10 uses the last value); no other 3-month series is missing"}
+    mx_unhedged: {status: confirm, value: "Mexico unhedged (USDMXN spot change)", note: "Claude 2026-12-08: USDMXN spot and 1M forwards are complete in 09_FX, but the MXN forward-point scale is not verified (sleeves.macro.fx_pairs); Mexico has 26 usable months (FRED 10Y gaps)"}
   macro:
     bull_evidence: {status: approved, value: [[mom_vol_adj, 1], [carry, 1]], by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-MACRO), monthly, per instrument: momentum = 12-month return skipping the last month over trailing 12-month vol; carry = FX 1M forward carry, bonds 10Y-2Y, commodities annualized log ratio of first to second contract. z-scores use fit-window means and standard deviations"}
     bear_evidence: {status: approved, value: [[mom_vol_adj, -1], [carry, -1]], by: nile, date: 2026-12-08}
     max_position:  {status: approved, by: nile, date: 2026-12-08, value: 1.0, note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B3-MACRO; not Nile's): pm_limits bound on a macro instrument's position (units before inverse-vol weighting): the PM requests exactly 1, so the bound only binds if a PM rule changes"}
+    fx_pairs:      {status: confirm, value: "the 9 G10 pairs vs USD", note: "Claude 2026-12-08 (B2; not Nile's): the 13 others dropped; reasons in reports/universe/audit.md (item 7)"}
+    us_rates_short: {status: approved, value: "FRED DTB3 (3-month T-bill, daily)", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 6): replaces the FF1-implied rate"}
     us_rates_carry: {status: approved, value: "each tenor's yield minus the 3-month SOFR OIS rate, or the shortest available rate", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 7): the carry evidence of the US rates sleeve (the other evidence and the PM, band and Risk Manager rules are the macro sleeves')"}
     pm_rule:       {status: approved, value: "direction and size from net vs a band fit on the fit window; instruments within a sleeve inverse-vol weighted", by: nile, date: 2026-12-08}
   equity:
     tilt:          {status: approved, by: nile, date: 2026-12-08, value: "w = index weight x max(0, 1 + clip(net / band, -1, 1)), then name cap pm.equity.name_cap, renormalized to 1", note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B3-EQ; not Nile's): the pm_rule says tilt each name's index weight by net with a band; this is the formula. Long-only: a name with net <= -band gets weight 0; net >= +band doubles its weight"}
+    stand_in:      {status: approved, value: "SPY (Alpaca adjusted closes, core_bars, read only) in excess of cash, passive, in the combined book", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 5): until 01_Returns_Regime_v2 and 02_Estimates_v2 are re-pulled; SPXT was not returned"}
     version:       {status: approved, value: B, by: nile, date: 2026-12-08, note: "B = quant evidence only; C = B plus the text_features answers as Evidence items at graph.llm_node_position (pre_cases), signed by evaluation.text_features_ic_sign (B3-EQ-C; experiments/equity_llm.yaml overrides it per variant)"}
     universe_set:  {status: approved, value: full, by: nile, date: 2026-12-08, note: "full = point-in-time S&P 500; llm_95 = the 95 names the LLM covers (B3-EQ-C comparison)"}
     max_tilt:      {status: approved, by: nile, date: 2026-12-08, value: 2.0, note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B3-EQ; not Nile's): pm_limits bound on the equity tilt multiplier; equals the tilt formula's maximum (1 + 1), so it only binds if the formula changes"}
+    return_sources: {status: approved, value: "per name: 01_Returns_Regime_v2 where valid, else Alpaca daily bars (adjustment=all), else FMP historical prices; source recorded per name; 20-day overlap checked where a name switches sources", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 7). Bloomberg delisted codes (e.g. 1284849D) cannot be looked up at Alpaca or FMP: without 01 data they drop out (survivorship flagged)"}
+    overlap_tolerance: {status: confirm, value: 0.005, note: "Claude 2026-12-08: a name switching sources passes the 20-day overlap when the mean absolute difference of daily returns is at most 0.5%"}
+    estimates_sources: {status: approved, value: "the first 02_Estimates pull plus the valid names of 02_Estimates_v2; no estimates = no revision evidence (weight 0, never filled)", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 7). The first pull is not in the folder: only 02_Estimates_v2 is used until it is"}
+    surprise_source: {status: approved, value: "03_Earnings_v2 (passed the audit), used from the next trading day after the announcement", by: nile, date: 2026-12-08}
+    surprise_filter: {status: confirm, value: "a surprise with |value| > 10 (over 1,000%) is treated as missing", note: "Claude 2026-12-08: 03_Earnings_v2 has implausible values (one near 1e13) for 12 of the 95 LLM names"}
+    investable_set: {status: approved, value: "the full point-in-time S&P 500: every member with a valid return that month; index weights renormalized over that set; a member missing estimates or a surprise stays at index weight with no tilt from the missing item", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 7): no fallback to the 95 names"}
+    index_weight:  {status: approved, value: "market cap where available, else equal weight", by: nile, date: 2026-12-08, note: "No market cap was pulled (01 holds total-return indices only), so every weight is equal: version A is equal weight over the investable set"}
     llm_answers:   {status: pending, value: null, note: "added 2026-12-08 (B3-EQ-C): the run folders (reports/v2_nodes/runs/<job>_<id>) whose text_features answers version C reads. Set once a Torch run exists; until then version C refuses on real data"}
     llm_universe:  {status: approved, value: "the 95 names of the text_features data", by: nile, date: 2026-12-08, note: "B vs C compared on these names only (B3-EQ-C); the full-universe version B stays the profitable book"}
   combined:
@@ -250,6 +265,9 @@ sleeves:   # universe sleeves (docs/agents_v2.md section 10; Nile 2026-12-08). B
     hy:          {status: approved, by: nile, date: 2026-12-08, value: {fit: [1998-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08: fit 1998-2019 if the history reaches it, else the earliest start (confirm). Not checked: no HY file on this machine"}
     other:       {status: approved, by: nile, date: 2026-12-08, value: {fit: [2017-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08 (confirm): data starts 2015 and momentum needs a year. 2025 sealed"}
   benchmarks:
+    fx:          {status: approved, value: "equal-weight long the G10 currencies vs USD", by: nile, date: 2026-12-08, note: "Nile 2026-12-08: no FX carry index pulled"}
+    commodities: {status: approved, value: "equal-weight second-nearby of the 11 contracts", by: nile, date: 2026-12-08, note: "Nile 2026-12-08: BCOMTR not pulled"}
+    intl_bonds:  {status: approved, value: "BNDX from Alpaca, adjusted (LEGATRUH stand-in)", by: nile, date: 2026-12-08}
     us_rates:    {status: approved, value: "equal-DV01 Treasury ladder 2/5/10/30Y", by: nile, date: 2026-12-08, note: "DV01 from the par-bond modified duration of each tenor's yield (tc.data.rates.dv01_ladder_weights); the futures' DV01 (FV1/TY1) is unavailable"}
-    spy_standin: {status: approved, by: nile, date: 2026-12-08, value: SPXT, note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08 (confirm): SPXT stands in for SPY under base_book.must_beat_spy_return_and_sharpe"}
-    sixty_forty: {status: approved, by: nile, date: 2026-12-08, value: "60/40 SPXT/LEGATRUH", note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08 (confirm): LBUSTRUU preferred if pulled"}
+    spy_standin: {status: approved, value: "SPY from Alpaca, dividend-adjusted (adjustment=all)", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 6): SPXT stand-in"}
+    sixty_forty: {status: approved, value: "60/40 SPY/AGG (Alpaca, adjusted), monthly rebalance", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 6)"}

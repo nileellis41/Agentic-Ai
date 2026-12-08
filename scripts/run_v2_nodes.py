@@ -199,16 +199,34 @@ def register_hash() -> str:
     return hashlib.sha256(Path(decisions.REGISTER).read_bytes()).hexdigest()
 
 
-PROMPT_SECTIONS = ("llm_roles", "models", "evaluation")
+PROMPT_KEYS = (  # the values that shape a rendered prompt or its token count
+    "llm_roles.text_features.enabled", "llm_roles.text_features.documents",
+    "llm_roles.text_features.fields", "llm_roles.text_features.change_method",
+    "llm_roles.text_features.near_duplicate_measure",
+    "llm_roles.text_features.near_duplicate_threshold",
+    "llm_roles.text_features.skip_without_prior_year", "llm_roles.text_features.decision_time",
+    "llm_roles.event_classifier.enabled", "llm_roles.event_classifier.filing_items",
+    "llm_roles.event_classifier.going_concern_phrases",
+    "llm_roles.event_classifier.going_concern_excerpt",
+    "llm_roles.event_classifier.missing_header_label",
+    "llm_roles.event_classifier.excerpt_label", "llm_roles.event_classifier.answer_enum",
+    "llm_roles.event_classifier.decision_time", "models.primary", "models.additional",
+    "models.gpt_oss_reasoning_effort", "evaluation.sealed_year",
+)
 
 
 def prompt_register_hash() -> str:
-    """Hash of the register sections that shape a prompt or its token count (llm_roles, models,
-    evaluation): a change elsewhere (hpc.*, books) does not make rendered prompts stale."""
+    """Hash of the register values that shape a prompt or its token count (PROMPT_KEYS):
+    another approval elsewhere does not make rendered prompts stale."""
     import yaml
     reg = yaml.safe_load(Path(decisions.REGISTER).read_text(encoding="utf-8"))
-    part = {k: reg.get(k) for k in PROMPT_SECTIONS}
-    return hashlib.sha256(json.dumps(part, sort_keys=True, default=str).encode()).hexdigest()
+    vals = {}
+    for k in PROMPT_KEYS:
+        node = reg
+        for part in k.split("."):
+            node = (node or {}).get(part)
+        vals[k] = None if node is None else node.get("value")
+    return hashlib.sha256(json.dumps(vals, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def file_hash(path: Path) -> str:

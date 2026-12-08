@@ -241,7 +241,8 @@ def combine(sleeves: dict[str, pl.DataFrame], scaled: tuple[str, ...]) -> pl.Dat
         w = w * lev
         r = float(np.nansum(w * R[t]))
         out.append({"date": wide["date"][t], "ret": r, "turnover": float(np.abs(w - prev).sum()),
-                    "gross": float(np.abs(w).sum())})
+                    "gross": float(np.abs(w).sum()),
+                    **{f"w_{n}": float(w[i]) for i, n in enumerate(names)}})
         prev = w
         book_hist.append(r)
     return pl.DataFrame(out)
