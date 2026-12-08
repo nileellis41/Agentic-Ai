@@ -12,10 +12,10 @@ architecture:
 base_book:
   must_beat_spy_return_and_sharpe: {status: approved, value: true, by: nile, date: 2026-12-06}
   book:           {status: approved, value: V1 enhanced index, by: nile, date: 2026-12-07, note: "needed only so the graph builds"}
-  universe:        {status: approved, value: "current 95 with survivorship caveat, until WRDS", by: nile, date: 2026-12-07}
-  bull_evidence:   {status: pending, value: null, note: "was config/agentic_risk.yaml book.bull_evidence (null)"}
-  bear_evidence:   {status: pending, value: null, note: "was config/agentic_risk.yaml book.bear_evidence (null)"}
-  pm_rule:           {status: pending, value: null, note: "was config/agentic_risk.yaml book.pm_rule (null)"}
+  universe:        {status: approved, value: "point-in-time S&P 500 membership (survivorship-free)", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-EQ): SP500_Universe_Builder membership_long.csv; was 'current 95 with survivorship caveat, until WRDS' (2026-12-07). The 95 names stay the LLM comparison set (sleeves.equity.llm_universe)"}
+  bull_evidence:   {status: approved, value: [[mom_12_1, 1], [eps_rev_3m, 1], [surprise, 1]], by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-EQ): per name, z-scored cross-sectionally each month: momentum = 12-month total return skipping the last month; estimate revision = 3-month change in BEST_EPS 1BF; earnings surprise = latest surprise (03_Earnings_v2), used only after its release time"}
+  bear_evidence:   {status: approved, value: [[mom_12_1, -1], [eps_rev_3m, -1], [surprise, -1]], by: nile, date: 2026-12-08, note: "Nile 2026-12-08: the Bull items negated"}
+  pm_rule:           {status: approved, value: "net = bull.score - bear.score; long-only enhanced index: each name's index weight tilted by net with a band fit on the fit window; name cap pm.equity.name_cap; monthly rebalance", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-EQ). Version A: SPXT. Pass rule: base_book.must_beat_spy_return_and_sharpe. The tilt formula is sleeves.equity.tilt (confirm)"}
 
 models:
   primary:         {status: approved, value: [llama-3.1-70b, qwen2.5-72b], by: nile, date: 2026-12-06}
@@ -215,3 +215,34 @@ hpc:   # NYU Torch job settings for hpc/v2_nodes.sbatch (rendered by scripts/ren
     llama31_8b:    {status: approved, value: {gres: "gpu:h200:1", dtype: bfloat16, weights: bf16}, by: nile, date: 2026-12-08, note: "item 40: 1 x H200"}
     llama33_70b:   {status: approved, value: {gres: "gpu:h200:2", dtype: bfloat16, weights: bf16}, by: nile, date: 2026-12-08, note: "item 40: unchanged"}
     llama4_scout:  {status: approved, value: {gres: "gpu:h200:2", dtype: bfloat16, weights: bf16}, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: 2 x H200 for now; Nile runs sbatch --test-only for gpu:h200:4 on Torch and says if 4 GPUs are accepted"}
+
+sleeves:   # universe sleeves (docs/agents_v2.md section 10; Nile 2026-12-08). Bloomberg data: market prices, survey medians, release times; macro data stays on ALFRED/Banxico vintages
+  return_series:
+    equity:      {status: approved, value: "Bloomberg total-return index per name (01_Returns_Regime_v2) on point-in-time S&P 500 membership; benchmark SPXT", by: nile, date: 2026-12-08}
+    hy:          {status: approved, value: "LF98TRUU (replaces the VWEHX proxy); spread LF98OAS (replaces Baa-10y); Treasury leg from the macro dashboard Treasury buckets if installed, else USGG yields", by: nile, date: 2026-12-08, note: "report old vs new over their overlap"}
+    intl_bonds:  {status: approved, value: "per country 10Y excess return = -modified duration x yield change + (10Y - 2Y yield)/252 per day, par-bond duration, hedged to USD with 1M forwards (no cross-currency basis); bond futures recorded as the implementable instrument; benchmark LEGATRUH", by: nile, date: 2026-12-08}
+    fx:          {status: approved, value: "per pair vs USD: spot change + carry from 1M forward points, rolled monthly", by: nile, date: 2026-12-08}
+    commodities: {status: approved, value: "for each of the 11 contracts hold the second-nearby; daily returns from the same contract matched by contract ticker across the 1-12 columns, never spliced generics; excess return; benchmark BCOMTR", by: nile, date: 2026-12-08}
+  macro:
+    bull_evidence: {status: approved, value: [[mom_vol_adj, 1], [carry, 1]], by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-MACRO), monthly, per instrument: momentum = 12-month return skipping the last month over trailing 12-month vol; carry = FX 1M forward carry, bonds 10Y-2Y, commodities annualized log ratio of first to second contract. z-scores use fit-window means and standard deviations"}
+    bear_evidence: {status: approved, value: [[mom_vol_adj, -1], [carry, -1]], by: nile, date: 2026-12-08}
+    pm_rule:       {status: approved, value: "direction and size from net vs a band fit on the fit window; instruments within a sleeve inverse-vol weighted", by: nile, date: 2026-12-08}
+  equity:
+    tilt:          {status: confirm, value: "w = index weight x max(0, 1 + clip(net / band, -1, 1)), then name cap pm.equity.name_cap, renormalized to 1", note: "Claude 2026-12-08 (B3-EQ; not Nile's): the pm_rule says tilt each name's index weight by net with a band; this is the formula. Long-only: a name with net <= -band gets weight 0; net >= +band doubles its weight"}
+    version:       {status: approved, value: B, by: nile, date: 2026-12-08, note: "B = quant evidence only; C = B plus the text_features answers as Evidence items at graph.llm_node_position (pre_cases), signed by evaluation.text_features_ic_sign (B3-EQ-C; experiments/equity_llm.yaml overrides it per variant)"}
+    universe_set:  {status: approved, value: full, by: nile, date: 2026-12-08, note: "full = point-in-time S&P 500; llm_95 = the 95 names the LLM covers (B3-EQ-C comparison)"}
+    llm_answers:   {status: pending, value: null, note: "added 2026-12-08 (B3-EQ-C): the run folders (reports/v2_nodes/runs/<job>_<id>) whose text_features answers version C reads. Set once a Torch run exists; until then version C refuses on real data"}
+    llm_universe:  {status: approved, value: "the 95 names of the text_features data", by: nile, date: 2026-12-08, note: "B vs C compared on these names only (B3-EQ-C); the full-universe version B stays the profitable book"}
+  combined:
+    weights:     {status: approved, value: "inverse-vol risk parity (trailing 1-year vol of each sleeve's version B returns), each scaled by (1 + PM net / 4) with net clipped to -2..+2, renormalized; HY and equity enter with their version B returns and no extra scaling", by: nile, date: 2026-12-08}
+    vol_target:  {status: approved, value: 0.10, by: nile, date: 2026-12-08}
+    gross_cap:   {status: approved, value: 2.0, by: nile, date: 2026-12-08}
+    rebalance:   {status: approved, value: "monthly on the last trading day, trade at the next close", by: nile, date: 2026-12-08}
+    sleeve_net:  {status: confirm, value: "mean of the sleeve's instrument PM nets on the decision date", note: "Claude 2026-12-08 (B4; not Nile's): the combined book scales each macro sleeve by (1 + PM net / 4); a sleeve has one net per instrument, so its net is their mean"}
+    vol_window:  {status: confirm, value: 12, note: "Claude 2026-12-08 (B4; not Nile's): months of book returns for the vol target's trailing vol (the same year as the risk-parity weights)"}
+  windows:
+    hy:          {status: confirm, value: {fit: [1998-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Nile 2026-12-08: fit 1998-2019 if the history reaches it, else the earliest start (confirm). Not checked: no HY file on this machine"}
+    other:       {status: confirm, value: {fit: [2017-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Nile 2026-12-08 (confirm): data starts 2015 and momentum needs a year. 2025 sealed"}
+  benchmarks:
+    spy_standin: {status: confirm, value: SPXT, note: "Nile 2026-12-08 (confirm): SPXT stands in for SPY under base_book.must_beat_spy_return_and_sharpe"}
+    sixty_forty: {status: confirm, value: "60/40 SPXT/LEGATRUH", note: "Nile 2026-12-08 (confirm): LBUSTRUU preferred if pulled"}

@@ -18,7 +18,8 @@ REGISTER = ROOT / "config" / "decisions.yaml"
 OUT = ROOT / "docs" / "decision_sheet.md"
 
 GROUPS = ("base book", "graph/gate", "text_features", "event_classifier", "alert_explainer",
-          "Auditor", "Risk Manager", "LLM client", "book builder", "evaluation", "HPC")
+          "Auditor", "Risk Manager", "LLM client", "book builder", "evaluation", "HPC",
+          "sleeves")
 
 ALL_NODES = "all three LLM nodes (graph placement)"
 BB = "book builder (books E, O, H load)"
@@ -238,6 +239,21 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                 [], "regression test only", 1),
     "hpc.token_count_host": ("HPC", "where prompts are rendered and counted before the jobs",
                              [], "submit scripts", 2),
+    "sleeves.equity.tilt": ("sleeves", "the equity tilt formula (net vs band -> weight)", [],
+                            "equity version B", 6),
+    "sleeves.equity.llm_answers": ("sleeves", "which Torch run's answers version C reads", [],
+                                   "equity version C (B3-EQ-C)", 5),
+    "sleeves.combined.sleeve_net": ("sleeves", "a macro sleeve's net in the combined book", [],
+                                    "combined book", 4),
+    "sleeves.combined.vol_window": ("sleeves", "months of the vol target's trailing vol", [],
+                                    "combined book", 4),
+    "sleeves.windows.hy": ("sleeves", "HY fit/test/final windows", [], "HY sleeve", 5),
+    "sleeves.windows.other": ("sleeves", "fit/test/final windows of the other sleeves", [],
+                              "every sleeve but HY; combined book", 6),
+    "sleeves.benchmarks.spy_standin": ("sleeves", "SPXT standing in for SPY", [],
+                                       "equity and combined pass/fail", 3),
+    "sleeves.benchmarks.sixty_forty": ("sleeves", "the 60/40 benchmark", [],
+                                       "combined book report", 2),
     "cases.scaler_min_obs": ("book builder", "fewest fit-window rows per evidence column",
                              ["keep current (20)", "another minimum"],
                              "scaler fit for every book", 4),

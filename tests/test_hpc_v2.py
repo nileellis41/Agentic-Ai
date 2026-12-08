@@ -118,9 +118,11 @@ def test_gpu_info_unavailable() -> None:
     assert gpu_info(boom).startswith("unavailable")
 
 
-def test_runner_stops_on_pending_base_book() -> None:
+def test_runner_refuses_the_base_book_path() -> None:
+    """base_book keys approved 2026-12-08 (B3-EQ); the equity version B graph runs as the
+    equity sleeve through the experiment runner, not through run_v2_nodes."""
     m = _load("run_v2_nodes")
-    with pytest.raises(decisions.DecisionPending, match="base_book"):
+    with pytest.raises(NotImplementedError, match="graph nodes"):
         m.base_book_nodes()
 
 

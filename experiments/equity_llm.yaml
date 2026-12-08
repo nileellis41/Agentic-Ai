@@ -1,0 +1,13 @@
+# B3-EQ-C: does the LLM enhance the equity book? Version B vs version C on the 95 names the LLM
+# covers, same dates, same rules. C adds the text_features answers to Bull/Bear as Evidence items
+# (pre_cases), signed by evaluation.text_features_ic_sign. Runs on real answers once a Torch run
+# exists; tested now with the stub backend (tests/test_sleeves.py).
+name: equity_llm
+family: equity_llm
+description: equity version B vs C on the LLM's 95 names
+books: [equity]
+variants:
+  - name: B-95
+    overrides: {sleeves.equity.universe_set: llm_95, sleeves.equity.version: B}
+  - name: C-95
+    overrides: {sleeves.equity.universe_set: llm_95, sleeves.equity.version: C}
