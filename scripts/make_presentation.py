@@ -171,6 +171,19 @@ def main(argv: list[str] | None = None) -> None:
             "book", "variant", "sharpe", "deflated_sharpe", "max_drawdown", "trades")) + [""]
     else:
         missing.append("rule study")
+    ms = ROOT / "reports" / "experiments" / "macro_sizing" / a.tag / "comparison.csv"
+    if ms.is_file():
+        t = pl.read_csv(ms, infer_schema_length=0).filter(
+            pl.col("window").is_in(["test", "final"]) & (pl.col("cost") == "base_cost"))
+        t = t.with_columns(pl.col(c).cast(pl.Float64, strict=False) for c in (
+            "ann_return", "ann_vol", "sharpe", "deflated_sharpe", "turnover_per_year"))
+        L += ["## Macro sizing experiment: all-or-nothing (base) vs graded (10 bp)", "",
+              "Base: the approved rule (sleeves.macro.sizing = all_or_nothing: request 1 once "
+              "|net| > band). Graded (experiment variant, Nile 2026-12-08; it does not replace "
+              "the base): 0 if |net| <= band, else sign(net) x min(1, |net| / (2 x band)). "
+              "Deflated Sharpe counts both variants as trials (family macro_sizing).", ""]
+        L += md(t.select("book", "window", "variant", "ann_return", "ann_vol", "sharpe",
+                         "deflated_sharpe", "turnover_per_year", "trials")) + [""]
     plc = sorted(src.glob("placebo_*.json"))
     if plc:
         rows = []
