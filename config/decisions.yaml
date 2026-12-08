@@ -74,7 +74,7 @@ llm_roles:
     max_input_chars: {status: retired, value: 60000, note: "replaced by max_input_tokens, Nile 2026-12-08 (item 36); was approved 2026-12-07: an input longer than this is skipped and counted as over_limit, never truncated. The character check is removed"}
     max_input_tokens: {status: approved, value: 31488, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: as llm_roles.text_features.max_input_tokens (Qwen2.5-72B 32,768 - 1,024 - 256; no YaRN); same mechanism as llm_roles.text_features.max_input_tokens (item 36: highest count over every served model, one decision per event, skips counted as over_limit). Coverage: reports/coverage/"}
     action_map:    {status: approved, value: {severe: 0.0, moderate: 0.5, benign: hold}, by: nile, date: 2026-12-07, note: "share of the position kept; hold = unchanged"}
-  auditor:         {status: pending, value: null, options: [memorization check only, memorization + point-in-time + rule-compliance check]}
+  auditor:         {status: approved, value: memorization check only, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: point-in-time and rule compliance are enforced by the integrity rules"}
   prompt_shows_price_data: {status: approved, value: false, by: nile, date: 2026-12-07}
 
 risk:
@@ -114,8 +114,8 @@ graph:
     signal:             {status: pending, value: null, note: "was config/agentic_risk.yaml gate.rule (null); also the alert_explainer's trigger: one gate (Nile 2026-12-07)"}
     thresholds:         {status: pending, value: null, note: "was config/agentic_risk.yaml gate.thresholds (null)"}
   llm_node_position: {status: approved, value: {text_features: pre_cases, event_classifier: log_only}, by: nile, date: 2026-12-07, note: "text_features output goes to Bull/Bear as evidence items; in score_only mode it is logged only. event_classifier: logged only, outside the book path"}
-  run_state_store: {status: confirm, value: "kept as the LangGraph run graph's resume store; the old orchestrator (run_pipeline) retired to tc.control.legacy", note: "Claude 2026-12-08 (A3; not Nile's): Nile's prompt says retire RunStateStore per section 3; section 3 retires the old orchestrator once the graph reproduces it, and the LangGraph run graph (tc.control.graph.run_graph) uses RunStateStore to resume. The spec wins: run_pipeline is retired (kept only as the regression test's reference), RunStateStore stays. Replacing it would need a LangGraph checkpointer"}
-  regression_sample: {status: confirm, value: "score-only: first 20 text_features + first 10 event_classifier events, stub backend seed 20261208, synthetic token counts; HY: 60 synthetic weeks, seed 20261208", note: "Claude 2026-12-08 (A0b; not Nile's): the section 3 regression baseline (tc.control.regression, tests/regression/). The HY sample is synthetic because panel_H has never been built (no HY data step output); replace with real weeks when the HY panel exists"}
+  run_state_store: {status: approved, by: nile, date: 2026-12-08, value: "kept as the LangGraph run graph's resume store; the old orchestrator (run_pipeline) retired to tc.control.legacy", note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (A3; not Nile's): Nile's prompt says retire RunStateStore per section 3; section 3 retires the old orchestrator once the graph reproduces it, and the LangGraph run graph (tc.control.graph.run_graph) uses RunStateStore to resume. The spec wins: run_pipeline is retired (kept only as the regression test's reference), RunStateStore stays. Replacing it would need a LangGraph checkpointer"}
+  regression_sample: {status: approved, by: nile, date: 2026-12-08, value: "score-only: first 20 text_features + first 10 event_classifier events, stub backend seed 20261208, synthetic token counts; HY: 60 synthetic weeks, seed 20261208", note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (A0b; not Nile's): the section 3 regression baseline (tc.control.regression, tests/regression/). The HY sample is synthetic because panel_H has never been built (no HY data step output); replace with real weeks when the HY panel exists"}
   score_only_path: {status: approved, value: "gate bypass -> text_features -> log; Bull/Bear/PM pass through", by: nile, date: 2026-12-07, note: "base_book bull_evidence, bear_evidence, pm_rule stay pending"}
 
 books:
@@ -144,7 +144,7 @@ cases:
   scaler_min_obs:    {status: confirm, value: 20, note: "tc.agents.cases.fit_scaler default: fewest fit rows per evidence column"}
 
 auditor:
-  role_for_llm_cuts: {status: pending, value: null, note: "was config/agentic_risk.yaml auditor.role_for_llm_cuts (null)"}
+  role_for_llm_cuts: {status: approved, value: multiplier on the cut, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: consistent with graph.rules.contam_multiplier"}
 
 llm_risk:   # RETIRED 2026-12-07: read only by tc.agents.legacy; decisions.get refuses every key
   invalid_answer_keep_fraction: {status: retired, value: 1.0, note: "retired 2026-12-07 (Nile) with the LLM Risk Manager (tc.agents.legacy); was tc.agents.llm_risk: an invalid answer keeps the PM size (agents_v2 section 8)"}
@@ -227,14 +227,14 @@ sleeves:   # universe sleeves (docs/agents_v2.md section 10; Nile 2026-12-08). B
   macro:
     bull_evidence: {status: approved, value: [[mom_vol_adj, 1], [carry, 1]], by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (B3-MACRO), monthly, per instrument: momentum = 12-month return skipping the last month over trailing 12-month vol; carry = FX 1M forward carry, bonds 10Y-2Y, commodities annualized log ratio of first to second contract. z-scores use fit-window means and standard deviations"}
     bear_evidence: {status: approved, value: [[mom_vol_adj, -1], [carry, -1]], by: nile, date: 2026-12-08}
-    max_position:  {status: confirm, value: 1.0, note: "Claude 2026-12-08 (B3-MACRO; not Nile's): pm_limits bound on a macro instrument's position (units before inverse-vol weighting): the PM requests exactly 1, so the bound only binds if a PM rule changes"}
+    max_position:  {status: approved, by: nile, date: 2026-12-08, value: 1.0, note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B3-MACRO; not Nile's): pm_limits bound on a macro instrument's position (units before inverse-vol weighting): the PM requests exactly 1, so the bound only binds if a PM rule changes"}
     us_rates_carry: {status: approved, value: "each tenor's yield minus the 3-month SOFR OIS rate, or the shortest available rate", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 7): the carry evidence of the US rates sleeve (the other evidence and the PM, band and Risk Manager rules are the macro sleeves')"}
     pm_rule:       {status: approved, value: "direction and size from net vs a band fit on the fit window; instruments within a sleeve inverse-vol weighted", by: nile, date: 2026-12-08}
   equity:
-    tilt:          {status: confirm, value: "w = index weight x max(0, 1 + clip(net / band, -1, 1)), then name cap pm.equity.name_cap, renormalized to 1", note: "Claude 2026-12-08 (B3-EQ; not Nile's): the pm_rule says tilt each name's index weight by net with a band; this is the formula. Long-only: a name with net <= -band gets weight 0; net >= +band doubles its weight"}
+    tilt:          {status: approved, by: nile, date: 2026-12-08, value: "w = index weight x max(0, 1 + clip(net / band, -1, 1)), then name cap pm.equity.name_cap, renormalized to 1", note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B3-EQ; not Nile's): the pm_rule says tilt each name's index weight by net with a band; this is the formula. Long-only: a name with net <= -band gets weight 0; net >= +band doubles its weight"}
     version:       {status: approved, value: B, by: nile, date: 2026-12-08, note: "B = quant evidence only; C = B plus the text_features answers as Evidence items at graph.llm_node_position (pre_cases), signed by evaluation.text_features_ic_sign (B3-EQ-C; experiments/equity_llm.yaml overrides it per variant)"}
     universe_set:  {status: approved, value: full, by: nile, date: 2026-12-08, note: "full = point-in-time S&P 500; llm_95 = the 95 names the LLM covers (B3-EQ-C comparison)"}
-    max_tilt:      {status: confirm, value: 2.0, note: "Claude 2026-12-08 (B3-EQ; not Nile's): pm_limits bound on the equity tilt multiplier; equals the tilt formula's maximum (1 + 1), so it only binds if the formula changes"}
+    max_tilt:      {status: approved, by: nile, date: 2026-12-08, value: 2.0, note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B3-EQ; not Nile's): pm_limits bound on the equity tilt multiplier; equals the tilt formula's maximum (1 + 1), so it only binds if the formula changes"}
     llm_answers:   {status: pending, value: null, note: "added 2026-12-08 (B3-EQ-C): the run folders (reports/v2_nodes/runs/<job>_<id>) whose text_features answers version C reads. Set once a Torch run exists; until then version C refuses on real data"}
     llm_universe:  {status: approved, value: "the 95 names of the text_features data", by: nile, date: 2026-12-08, note: "B vs C compared on these names only (B3-EQ-C); the full-universe version B stays the profitable book"}
   combined:
@@ -244,12 +244,12 @@ sleeves:   # universe sleeves (docs/agents_v2.md section 10; Nile 2026-12-08). B
     vol_target:  {status: approved, value: 0.10, by: nile, date: 2026-12-08}
     gross_cap:   {status: approved, value: 2.0, by: nile, date: 2026-12-08}
     rebalance:   {status: approved, value: "monthly on the last trading day, trade at the next close", by: nile, date: 2026-12-08}
-    sleeve_net:  {status: confirm, value: "mean of the sleeve's instrument PM nets on the decision date", note: "Claude 2026-12-08 (B4; not Nile's): the combined book scales each macro sleeve by (1 + PM net / 4); a sleeve has one net per instrument, so its net is their mean"}
-    vol_window:  {status: confirm, value: 12, note: "Claude 2026-12-08 (B4; not Nile's): months of book returns for the vol target's trailing vol (the same year as the risk-parity weights)"}
+    sleeve_net:  {status: approved, by: nile, date: 2026-12-08, value: "mean of the sleeve's instrument PM nets on the decision date", note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B4; not Nile's): the combined book scales each macro sleeve by (1 + PM net / 4); a sleeve has one net per instrument, so its net is their mean"}
+    vol_window:  {status: approved, by: nile, date: 2026-12-08, value: 12, note: "Approved by Nile 2026-12-08 (was confirm). Claude 2026-12-08 (B4; not Nile's): months of book returns for the vol target's trailing vol (the same year as the risk-parity weights)"}
   windows:
-    hy:          {status: confirm, value: {fit: [1998-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Nile 2026-12-08: fit 1998-2019 if the history reaches it, else the earliest start (confirm). Not checked: no HY file on this machine"}
-    other:       {status: confirm, value: {fit: [2017-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Nile 2026-12-08 (confirm): data starts 2015 and momentum needs a year. 2025 sealed"}
+    hy:          {status: approved, by: nile, date: 2026-12-08, value: {fit: [1998-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08: fit 1998-2019 if the history reaches it, else the earliest start (confirm). Not checked: no HY file on this machine"}
+    other:       {status: approved, by: nile, date: 2026-12-08, value: {fit: [2017-01-01, 2019-12-31], test: [2020-01-01, 2024-12-31], final: [2026-01-01, 2026-12-31]}, note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08 (confirm): data starts 2015 and momentum needs a year. 2025 sealed"}
   benchmarks:
     us_rates:    {status: approved, value: "equal-DV01 Treasury ladder 2/5/10/30Y", by: nile, date: 2026-12-08, note: "DV01 from the par-bond modified duration of each tenor's yield (tc.data.rates.dv01_ladder_weights); the futures' DV01 (FV1/TY1) is unavailable"}
-    spy_standin: {status: confirm, value: SPXT, note: "Nile 2026-12-08 (confirm): SPXT stands in for SPY under base_book.must_beat_spy_return_and_sharpe"}
-    sixty_forty: {status: confirm, value: "60/40 SPXT/LEGATRUH", note: "Nile 2026-12-08 (confirm): LBUSTRUU preferred if pulled"}
+    spy_standin: {status: approved, by: nile, date: 2026-12-08, value: SPXT, note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08 (confirm): SPXT stands in for SPY under base_book.must_beat_spy_return_and_sharpe"}
+    sixty_forty: {status: approved, by: nile, date: 2026-12-08, value: "60/40 SPXT/LEGATRUH", note: "Approved by Nile 2026-12-08 (was confirm). Nile 2026-12-08 (confirm): LBUSTRUU preferred if pulled"}

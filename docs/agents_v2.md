@@ -143,6 +143,10 @@ v2 graphs). How to write one: `docs/experiments.md`.
 options vol book (event-vol structures through the gate). Benchmarks: SPY and the equal-weight
 basket of the same names. Windows: fit 2016-2019, test 2020-2024 and 2026, 2025 sealed.
 
+**Note (Nile 2026-12-08):** the equity book of section 10 fits on 2017-2019, not 2016-2019: the
+12-1 momentum evidence needs a year of returns from the data's 2015 start (`sleeves.windows.other`,
+`book_builder.E.windows`).
+
 ## 6. Test bed 2: high-yield credit (decisions confirmed 2026-12-06)
 
 | Version | What | Question |
