@@ -5,7 +5,7 @@
 name: rule_study
 family: rule_study
 description: spec section 4 on/off study
-books: [equity, hy, intl_bonds, fx, commodities, combined]
+books: [equity, hy, intl_bonds, us_rates, fx, commodities, combined]
 variants:
   - name: all_off
     rules: {highvol_gate: false, size_only_shrinks: false, pm_limits: false,

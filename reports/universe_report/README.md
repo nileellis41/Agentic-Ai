@@ -25,7 +25,7 @@ flowchart LR
 
 | Section | Status |
 |---|---|
-| A vs B per sleeve | blocked (no data) |
+| A vs B per sleeve (equity, HY, intl bonds, US rates, FX, commodities) | blocked (no data) |
 | Combined book vs SPXT and 60/40 | blocked |
 | Window tables, drawdowns, contributions, correlations | blocked |
 | Rule study, placebo, cost stress | built; blocked on data |

@@ -3,7 +3,7 @@
 Input contract, one validated parquet per sleeve (built by the B1 data layer from Bloomberg
 files that pass the audit; git-ignored, never bundled): data/parquet/universe/<sleeve>/panel.parquet
 
-- macro sleeves (intl_bonds, fx, commodities): date (month-end decision day), instrument,
+- macro sleeves (intl_bonds, us_rates, fx, commodities): date (month-end decision day), instrument,
   mom_vol_adj (12-1 month return / trailing 12-month vol), carry, vol_12m (trailing annualized
   vol), ret_next (the next month's excess return: an outcome, never shown to a node).
 - equity: date, ticker, index_weight (point-in-time S&P 500), mom_12_1, eps_rev_3m, surprise
@@ -32,7 +32,7 @@ from tc.agents.messages import Case, PMDecision
 from tc.agents.pm import fit_band
 from tc.control.event_graph import EventNodes, Rules, run_event
 
-MACRO = ("intl_bonds", "fx", "commodities")
+MACRO = ("intl_bonds", "us_rates", "fx", "commodities")
 
 
 def _specs(raw: list) -> tuple[EvidenceSpec, ...]:

@@ -311,3 +311,7 @@ Spec conflicts (reports/architecture/spec_compliance.md): size_only_shrinks swit
 fit window 2016-2019 (section 5) vs book_builder.E.windows 2017-2019.
 Not migrated to the graph (pre-existing): the V1 enhanced index, alloc and the v1 overlay.
 Version C's active Auditor needs llm_roles.auditor and auditor.role_for_llm_cuts (pending).
+- US rates sleeve added (Nile 2026-12-08, item 7): sleeves.return_series.us_rates,
+  sleeves.macro.us_rates_carry, sleeves.benchmarks.us_rates (approved). Blocked like the others
+  (no USGG/SOFR OIS file on this machine). The ladder's DV01 comes from par-bond duration; the
+  futures' DV01 is unavailable.

@@ -306,6 +306,7 @@ Code: `tc.agents.sleeves`, runner books `tc.experiments.books`, evaluation
 | Equity | monthly | momentum 12-1, 3-month BEST_EPS revision, latest surprise after its release (`base_book.bull_evidence`) | long-only tilt of the index weight by net vs a fit-window band (`sleeves.equity.tilt`, confirm), name cap 10% | SPXT |
 | HY (section 6) | weekly | book H's lists | HY weight 0..1, rest Treasuries, max weekly change | 100% HY; 60/40 HY/Treasury |
 | International bonds | monthly | momentum over vol; carry 10Y-2Y | direction from net vs band, inverse-vol weights | LEGATRUH |
+| US rates (Nile 2026-12-08) | monthly | momentum over vol; carry = tenor yield - 3M SOFR OIS (or the shortest available rate) | same | equal-DV01 ladder 2/5/10/30Y |
 | FX | monthly | momentum over vol; 1M forward carry | same | (each pair's carry-free benchmark: none set) |
 | Commodities | monthly | momentum over vol; first/second contract carry | same | BCOMTR |
 
@@ -318,6 +319,9 @@ Code: `tc.agents.sleeves`, runner books `tc.experiments.books`, evaluation
 - Combined book: inverse-vol risk parity over the sleeves' trailing year, macro sleeves scaled
   by (1 + net / 4) with net clipped to -2..+2, 10% vol target, gross cap 2.0, monthly, trade at
   the next close (`sleeves.combined.*`).
+- US rates: 2Y/5Y/10Y/30Y excess returns from the USGG yields (par-bond duration,
+  `tc.data.rates`), implementable via FV1/TY1 (US1 if pulled), futures DV01 unavailable; the HY
+  sleeve keeps its own Treasury leg.
 - Return series per sleeve: `sleeves.return_series.*`. Windows: HY fit 1998-2019, others fit
   2017-2019; test 2020-2024; 2025 sealed; 2026 reported apart (`sleeves.windows.*`, confirm).
 - Every decision rule is a switch of the experiment runner; integrity rules are not.

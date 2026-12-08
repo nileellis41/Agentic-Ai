@@ -66,7 +66,7 @@ class SyntheticHY:
         return pl.DataFrame(rows)
 
 
-SLEEVES = ("equity", "hy", "intl_bonds", "fx", "commodities")
+SLEEVES = ("equity", "hy", "intl_bonds", "us_rates", "fx", "commodities")
 DATA = ROOT / "data" / "parquet" / "universe"
 
 
@@ -135,7 +135,7 @@ def equity_inputs(panel: pl.DataFrame) -> pl.DataFrame:
 class Combined:
     """The combined book over the sleeves whose data exists (sleeves.combined.*)."""
 
-    members: tuple[str, ...] = ("equity", "intl_bonds", "fx", "commodities")
+    members: tuple[str, ...] = ("equity", "intl_bonds", "us_rates", "fx", "commodities")
     name: str = "combined"
     periods_per_year: int = 12
     data: Path = DATA

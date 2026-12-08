@@ -24,6 +24,7 @@ projects stay separate). Raw Bloomberg data is never committed or bundled: `.git
 | 08_Commodities | 11 contracts, columns 1-12 with contract tickers | no | fail | commodities |
 | 09_FX | spot and 1M forward points vs USD | no | fail | FX |
 | 10_Intl_Bonds | 10Y and 2Y yields per country, futures, LEGATRUH | no | fail | international bonds |
+| USGG2YR / USGG5YR / USGG10YR / USGG30YR, 3M SOFR OIS, FV1 / TY1 / US1 (US rates; source file not named) | daily yields, short rate, futures | no | fail | US rates |
 | 11_HY_Bonds | bond-level HY data | no | fail | HY (not used by version B) |
 | 12_APM_Addon | report only | found in the APM project only; not read | n/a | none |
 
@@ -34,7 +35,7 @@ Known not pulled (from the prompt), and the sleeve each affects: text (every ver
 COT (commodities, FX); cross-currency basis (international bonds, FX hedging); Udibonos and EM
 2Y yields (Mexico in international bonds); FXCT (FX); EIA gas storage (commodities); WIRP and
 central-bank dates (FX, bonds; version C); CRPR ratings, HY issuance, Ba/B/Caa and sector OAS
-(HY); FV1/TY1 DV01 (international bonds' futures, US leg).
+(HY); FV1/TY1 DV01 (international bonds' futures, US rates: recorded as unavailable; the ladder uses par-bond DV01).
 
 What runs without the files: the agent graphs, the experiment runner, the sleeve nodes and the
 combined book on synthetic data (tests). What does not: every sleeve's real returns, every A vs

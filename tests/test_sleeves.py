@@ -54,7 +54,7 @@ def equity_panel(seed: int, names: list[str]) -> pl.DataFrame:
 @pytest.fixture
 def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "universe"
-    for k, name in enumerate(("intl_bonds", "fx", "commodities")):
+    for k, name in enumerate(("intl_bonds", "us_rates", "fx", "commodities")):
         (root / name).mkdir(parents=True)
         macro_panel(k).write_parquet(root / name / "panel.parquet")
     names = [f"N{i:02d}" for i in range(30)]
@@ -164,3 +164,11 @@ def test_pass_fail_needs_return_and_sharpe() -> None:
     from tc.experiments.evaluate import beats
     assert beats({"ann_return": 0.1, "sharpe": 1.0}, {"ann_return": 0.08, "sharpe": 0.9})
     assert not beats({"ann_return": 0.1, "sharpe": 0.8}, {"ann_return": 0.08, "sharpe": 0.9})
+
+
+def test_us_rates_sleeve_runs_and_joins_the_combined_book(data: Path) -> None:
+    panel = pl.read_parquet(data / "us_rates" / "panel.parquet")
+    dec = sl.decide(panel, "us_rates", Rules())
+    assert set(dec["position"].unique()) <= {-1.0, 0.0, 1.0}
+    assert "us_rates" in books.get_book("combined").members
+    assert "us_rates" in sl.MACRO  # same evidence, PM, band and Risk Manager rules
