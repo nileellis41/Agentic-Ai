@@ -146,3 +146,21 @@ def test_all_rules_off_changes_the_macro_book(data: Path) -> None:
     on = books.get_book("fx").run(Rules())
     off = books.get_book("fx").run(ALL_OFF)
     assert on.height == off.height
+
+
+def test_placebo_shuffles_evidence_not_outcomes(data: Path) -> None:
+    from tc.experiments.evaluate import placebo, shuffle_evidence
+    panel = pl.read_parquet(data / "fx" / "panel.parquet")
+    sh = shuffle_evidence(panel, ["mom_vol_adj", "carry"], 1)
+    assert sh.sort("date", "instrument")["ret_next"].equals(
+        panel.sort("date", "instrument")["ret_next"])
+    assert not sh.sort("date", "instrument")["carry"].equals(
+        panel.sort("date", "instrument")["carry"])
+    out = placebo(panel, "fx", Rules(), sl.windows("fx")["test"], 12, draws=3)
+    assert out["draws"] == 3 and 0.0 <= out["percentile"] <= 1.0
+
+
+def test_pass_fail_needs_return_and_sharpe() -> None:
+    from tc.experiments.evaluate import beats
+    assert beats({"ann_return": 0.1, "sharpe": 1.0}, {"ann_return": 0.08, "sharpe": 0.9})
+    assert not beats({"ann_return": 0.1, "sharpe": 0.8}, {"ann_return": 0.08, "sharpe": 0.9})
