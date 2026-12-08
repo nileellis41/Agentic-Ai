@@ -41,7 +41,7 @@ def main() -> None:
     a = p.parse_args()
     from transformers import AutoTokenizer
 
-    models = json.loads((a.folder / "models.json").read_text(encoding="utf-8"))
+    models = json.loads((a.folder / "models.json").read_text(encoding="utf-8"))["models"]
     given = dict(s.split("=", 1) for s in a.snapshot)
     rows = [json.loads(line) for line in
             (a.folder / "prompts.jsonl").open(encoding="utf-8") if line.strip()]

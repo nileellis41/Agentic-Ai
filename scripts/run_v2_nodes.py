@@ -189,6 +189,18 @@ def register_hash() -> str:
     return hashlib.sha256(Path(decisions.REGISTER).read_bytes()).hexdigest()
 
 
+PROMPT_SECTIONS = ("llm_roles", "models", "evaluation")
+
+
+def prompt_register_hash() -> str:
+    """Hash of the register sections that shape a prompt or its token count (llm_roles, models,
+    evaluation): a change elsewhere (hpc.*, books) does not make rendered prompts stale."""
+    import yaml
+    reg = yaml.safe_load(Path(decisions.REGISTER).read_text(encoding="utf-8"))
+    part = {k: reg.get(k) for k in PROMPT_SECTIONS}
+    return hashlib.sha256(json.dumps(part, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def file_hash(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -250,9 +262,9 @@ def render_prompts(nodes: list[str], out: Path,
                      + "\n")
             counts[node]["rendered"] += 1
     (out / "models.json").write_text(json.dumps(
-        {"register_hash": register_hash(), "nodes": nodes, "models": models_json()}, indent=1),
+        {"prompt_register_hash": prompt_register_hash(), "nodes": nodes,
+         "models": models_json()}, indent=1),
         encoding="utf-8")
-    # the counter reads models.json's "models" mapping only
     return counts
 
 
@@ -262,9 +274,9 @@ def render_prompts(nodes: list[str], out: Path,
 def load_counts(path: Path, nodes: list[str]) -> pl.DataFrame:
     """The token counts, checked against the render the counts came from (same register)."""
     meta = json.loads((path.parent / "models.json").read_text(encoding="utf-8"))
-    if meta["register_hash"] != register_hash():
-        raise SystemExit("the prompts were rendered under another register: render and count "
-                         "them again (hpc/README.md)")
+    if meta["prompt_register_hash"] != prompt_register_hash():
+        raise SystemExit("the prompts were rendered under other llm_roles/models/evaluation "
+                         "register values: render and count them again (hpc/README.md)")
     counts = read_counts(path)
     return counts.filter(pl.col("node").is_in(nodes))
 

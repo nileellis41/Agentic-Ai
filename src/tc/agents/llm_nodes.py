@@ -669,7 +669,7 @@ class PromptSpec:
 
 def _call(
     spec: PromptSpec, backend: Backend, inp: NodeInput, extra: dict[str, str], record: Recorder,
-    flags: tuple[str, ...], limit: int, tokens: TokenTable,
+    flags: tuple[str, ...], limit: int, tokens: TokenTable, event_id: Any = None,  # noqa: ANN401
 ) -> dict[str, Any]:
     """`limit` (llm_roles.<node>.max_input_tokens): the rendered prompt's highest token count
     over every served model (`tokens`) decides, once per event, whether it runs; over the limit
@@ -678,15 +678,16 @@ def _call(
     messages = spec.messages(inp, extra)
     counts = tokens.counts(messages)
     runs, top, top_model = run_or_skip(counts, limit)
-    base = {"node": spec.node, "ticker": inp.ticker, "asof": inp.asof.isoformat(),
-            "prompt_tokens": counts, "prompt_tokens_max": top, "prompt_tokens_max_model": top_model,
+    base = {"node": spec.node, "event_id": event_id, "ticker": inp.ticker,
+            "asof": inp.asof.isoformat(), "prompt_tokens": counts, "prompt_tokens_max": top, "prompt_tokens_max_model": top_model,
             "max_input_tokens": limit}
     if not runs:
         res = {**base, "ran": False, "skip_reason": "over_limit", "valid": False, "answer": None,
                "action": None}
         record(res)
         return res
-    count = getattr(backend, "count_prompt_tokens", None)
+    inner = getattr(backend, "inner", backend)  # a cache wrapper counts with its inner model
+    count = getattr(inner, "count_prompt_tokens", None)
     out = backend.complete(messages)
     ans, why = parse_answer(out.text, spec.schema, inp.text())
     res = {
@@ -702,8 +703,10 @@ def _call(
     return res
 
 
-def _skip(node: str, ticker: str, asof: datetime, why: str, record: Recorder) -> dict[str, Any]:
-    res = {"node": node, "ticker": ticker, "asof": asof.isoformat(), "ran": False,
+def _skip(node: str, ticker: str, asof: datetime, why: str, record: Recorder,
+          event_id: Any = None) -> dict[str, Any]:  # noqa: ANN401
+    res = {"node": node, "event_id": event_id, "ticker": ticker, "asof": asof.isoformat(),
+           "ran": False,
            "skip_reason": why, "valid": False, "answer": None, "action": None}
     record(res)
     return res
@@ -798,8 +801,10 @@ def _limited_node(spec: PromptSpec, backend: Backend, record: Recorder, asof_col
         ticker, asof = event[TICKER_KEY], event[asof_col]
         inp, why, extra, flags = spec.prepare(event)
         if inp is None:
-            return _skip(spec.node, ticker, asof, why, record)  # counted as missing
-        return _call(spec, backend, inp, extra, record, flags, limit, tokens)
+            return _skip(spec.node, ticker, asof, why, record,  # counted as missing
+                         event.get("event_id"))
+        return _call(spec, backend, inp, extra, record, flags, limit, tokens,
+                     event.get("event_id"))
 
     return node
 

@@ -31,8 +31,12 @@ def status(key: str) -> str:
     return str(_entry(key)["status"])
 
 
-def get(key: str):
+def get(key: str, *, dry_run: bool = False):
+    """The approved value. dry_run=True (stub dry runs only: no scientific result) also returns
+    a `confirm` value; callers record which confirm keys they read."""
     node = _entry(key)
+    if dry_run and node["status"] == "confirm":
+        return node["value"]
     if node["status"] != "approved":
         raise DecisionPending(f"{key}: status is {node['status']}. Ask Nile; do not default.")
     return node["value"]
