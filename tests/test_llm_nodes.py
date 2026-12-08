@@ -73,6 +73,7 @@ TEST_VALUES = {
     },
     "llm_roles.text_features.change_method": "sentence_diff",
     "llm_roles.text_features.max_input_chars": 5000,
+    "llm_roles.text_features.max_input_tokens": 100_000,
     "llm_roles.text_features.action_map": {"control_issue": {"yes": "flag", "no": "none"}},
     "llm_roles.alert_explainer.enabled": True,
     "graph.gate.signal": "test_alert",
@@ -92,6 +93,8 @@ TEST_VALUES = {
     "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
     "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
     "llm_roles.event_classifier.max_input_chars": 5000,
+    "llm_roles.event_classifier.max_input_tokens": 100_000,
+    "llm_roles.event_classifier.excerpt_label": "<form> filed <YYYY-MM-DD>: going-concern language",
     "graph.llm_node_position": {"text_features": "pre_cases", "alert_explainer": "pre_risk",
                                 "event_classifier": "pre_risk"},
 }
@@ -113,6 +116,10 @@ class FakeLLM:
     def __init__(self, replies: dict[str, object] | None = None) -> None:
         self.replies = REPLIES if replies is None else replies
         self.seen: list[list[dict[str, str]]] = []
+
+    def count_prompt_tokens(self, messages):  # noqa: ANN001, ANN201
+        """A stand-in tokenizer: one token per 4 characters of the prompt."""
+        return sum(len(m["content"]) for m in messages) // 4
 
     def complete(self, messages):  # noqa: ANN001, ANN201
         self.seen.append(messages)
@@ -161,9 +168,14 @@ def _quant(seen: dict) -> EventNodes:
 # --- build time: pending keys raise ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("build", [build_text_features, build_event_classifier])
-def test_node_builds_from_the_shipped_register(build) -> None:  # noqa: ANN001
-    """Every text_features and event_classifier key was approved 2026-12-07."""
+@pytest.mark.parametrize(("build", "node"), [(build_text_features, "text_features"),
+                                             (build_event_classifier, "event_classifier")])
+def test_node_builds_from_the_shipped_register(register, build, node) -> None:  # noqa: ANN001
+    """Every text_features and event_classifier key was approved 2026-12-07, except the token
+    limit (llm_roles.<node>.max_input_tokens, pending since 2026-12-08): it alone blocks."""
+    with pytest.raises(decisions.DecisionPending, match=f"{node}.max_input_tokens"):
+        build(FakeLLM(), asof_col="asof", record=lambda r: None)
+    register.set({f"llm_roles.{node}.max_input_tokens": 100_000})
     assert build(FakeLLM(), asof_col="asof", record=lambda r: None) is not None
 
 
@@ -539,3 +551,51 @@ def test_classifier_over_limit_is_skipped_not_cut(approved) -> None:  # noqa: AN
     node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
     long_8k = FILING.model_copy(update={"text": EIGHT_K + " x" * 5000})
     assert node(_event(filing=long_8k))["skip_reason"] == "over_limit" and llm.seen == []
+
+
+# --- token limit (item 30, Nile 2026-12-08) ------------------------------------------------
+
+
+def test_prompt_over_the_token_limit_is_skipped_before_sending(approved) -> None:  # noqa: ANN001
+    """The rendered prompt is counted in the model's tokenizer; over the limit: skipped, counted
+    as over_limit, never sent and never cut."""
+    llm = FakeLLM()
+    records: list[dict] = []
+    approved.set({"llm_roles.event_classifier.max_input_tokens": 10})
+    node = build_event_classifier(llm, asof_col="asof", record=records.append)
+    res = node(_event())
+    assert res["skip_reason"] == "over_limit" and not res["ran"] and llm.seen == []
+    assert res["prompt_tokens_counted"] > 10 and res["max_input_tokens"] == 10
+    assert records == [res]
+
+
+def test_prompt_within_the_token_limit_runs_and_records_the_count(approved) -> None:  # noqa: ANN001
+    llm = FakeLLM()
+    res = build_event_classifier(llm, asof_col="asof", record=lambda r: None)(_event())
+    assert res["ran"] and res["prompt_tokens_counted"] == llm.count_prompt_tokens(llm.seen[0])
+    assert "model_version" in res
+
+
+def test_a_backend_that_cannot_count_tokens_is_refused(approved) -> None:  # noqa: ANN001
+    class NoTokenizer(FakeLLM):
+        count_prompt_tokens = None
+
+    node = build_event_classifier(NoTokenizer(), asof_col="asof", record=lambda r: None)
+    with pytest.raises(TypeError, match="max_input_tokens"):
+        node(_event())
+
+
+# --- excerpt label from the register (item 23, Nile 2026-12-08) ----------------------------
+
+
+def test_going_concern_excerpt_label_is_read_from_the_register(approved) -> None:  # noqa: ANN001
+    q = DOCS[1].model_copy(update={"text": "Item 7. MD&A\n\nThere is substantial doubt about our "
+                                           "ability to continue as a going concern."})
+    llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
+    build_event_classifier(llm, asof_col="asof", record=lambda r: None)(_event(filing=q))
+    assert f"[10-Q filed {q.release_ts:%Y-%m-%d}: going-concern language (1 of 1)]" in \
+        llm.seen[0][1]["content"]
+    approved.set({"llm_roles.event_classifier.excerpt_label": "<form>: going-concern language"})
+    llm2 = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
+    build_event_classifier(llm2, asof_col="asof", record=lambda r: None)(_event(filing=q))
+    assert "[10-Q: going-concern language (1 of 1)]" in llm2.seen[0][1]["content"]

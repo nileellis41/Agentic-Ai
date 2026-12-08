@@ -214,6 +214,11 @@ class CachedBackend:
     def model(self) -> str:
         return self.inner.model
 
+    def count_prompt_tokens(self, messages: list[Message]) -> int:
+        """The inner backend's token count (never cached: the limit check runs on every call,
+        cache hit or not). AttributeError when the inner backend cannot count."""
+        return self.inner.count_prompt_tokens(messages)  # type: ignore[attr-defined]
+
     def complete(self, messages: list[Message]) -> Completion:
         params = {"prompt_hash": prompt_hash(messages)}
         version = self.pin or self.model

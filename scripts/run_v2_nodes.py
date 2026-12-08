@@ -19,12 +19,15 @@ data/parquet/event_classifier/trigger_8k.parquet and one per 10-K/10-Q with goin
 language of data/parquet/event_classifier/going_concern_filings.parquet. --check prints the
 event count by node and form.
 
---max-events N (test job): only the first N events, in the order above (text_features events by
-ticker, then filing date; then classifier events). <out>/run_summary.json records, for this
-job's model: wall time of the event loop, events and LLM calls per hour (cached replies are
-counted and reported apart), output tokens, and per node the calls run, valid and invalid
-answers, the invalid-answer rate, invalid reasons and replies cut off at the token limit
-(finish_reason length). Model loading before the runner starts is not included.
+--max-events N (test job; hpc.test_sample, Nile 2026-12-08): N events evenly spaced across the
+sample in filing-date order, plus the 5 longest inputs that fit within the node's character
+limit (llm_roles.<node>.max_input_chars); --check prints the sample's spread (years, forms,
+names, input lengths). --print-max-model-len prints vLLM's --max-model-len for the nodes
+(tc.llm.vllm.max_model_len). <out>/run_summary.json records, for this job's model: wall time
+of the event loop, events and LLM calls per hour (cached replies are counted and reported
+apart), output tokens, and per node the calls run, valid and invalid answers, the invalid-answer
+rate, invalid reasons and replies cut off at the token limit (finish_reason length, count and
+rate). Model loading before the runner starts is not included.
 """
 
 from __future__ import annotations
@@ -45,7 +48,9 @@ from tc.agents.llm_nodes import (
     build_alert_explainer,
     build_event_classifier,
     build_text_features,
+    classifier_input,
     filing_items,
+    text_features_input,
 )
 from tc.agents.score_only import score_only_nodes
 from tc.agents.text_events import DECISION_TIMES, decision_ts, text_events
@@ -53,7 +58,7 @@ from tc.control.event_graph import EventNodes, LLMNodes, Rules, run_event
 from tc.control.graph import require_no_tracing
 from tc.data.cache import DiskCache
 from tc.llm.backend import CachedBackend
-from tc.llm.vllm import runtime_fingerprint, vllm_backend, write_fingerprint
+from tc.llm.vllm import max_model_len, runtime_fingerprint, vllm_backend, write_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "data" / "parquet"
@@ -156,7 +161,9 @@ def run_summary(model: str, n_all: int, n_run: int, wall: float, calls: int, cac
         nodes[node] = {
             "ran": ran, "valid": a["valid"], "invalid": a["invalid"],
             "invalid_rate": round(a["invalid"] / ran, 4) if ran else None,
-            "finish_reason_length": a["finish_reason_length"], "output_tokens": a["output_tokens"],
+            "finish_reason_length": a["finish_reason_length"],
+            "finish_reason_length_rate": round(a["finish_reason_length"] / ran, 4) if ran else None,
+            "output_tokens": a["output_tokens"],
             "invalid_reasons": {k.split(": ", 1)[1]: v for k, v in sorted(a.items())
                                 if k.startswith("invalid_reason: ")},
         }
@@ -164,6 +171,92 @@ def run_summary(model: str, n_all: int, n_run: int, wall: float, calls: int, cac
             "wall_seconds": round(wall, 1), "events_per_hour": rate(n_run),
             "llm_calls": calls, "llm_cache_hits": cache_hits, "llm_calls_per_hour": rate(calls),
             "nodes": nodes}
+
+
+def filing_ts(e: dict[str, Any]) -> Any:  # noqa: ANN401
+    """When the event's filing was accepted: text_features events carry docs (the filing
+    first), classifier events a filing."""
+    return e["filing"].release_ts if "filing" in e else e["docs"][0].release_ts
+
+
+def input_chars_fn() -> Any:  # noqa: ANN401
+    """event -> length in characters of the input its node would show, or None when the node
+    would skip it (over its max_input_chars included). Register values as the nodes read them."""
+    sealed = int(decisions.get("evaluation.sealed_year"))
+    cache: dict[str, dict[str, Any]] = {}
+
+    def tf() -> dict[str, Any]:
+        if "tf" not in cache:
+            cache["tf"] = dict(
+                documents=decisions.get("llm_roles.text_features.documents"),
+                change_method=decisions.get("llm_roles.text_features.change_method"),
+                max_chars=int(decisions.get("llm_roles.text_features.max_input_chars")),
+                sealed=sealed)
+        return cache["tf"]
+
+    def ec() -> dict[str, Any]:
+        if "ec" not in cache:
+            items, gc = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
+            key = "llm_roles.event_classifier."
+            cache["ec"] = dict(
+                items=items, going_concern=gc,
+                phrases=decisions.get(key + "going_concern_phrases") if gc else None,
+                excerpt=decisions.get(key + "going_concern_excerpt") if gc else None,
+                missing_header=decisions.get(key + "missing_header_label") if gc else None,
+                excerpt_label=decisions.get(key + "excerpt_label") if gc else None,
+                max_chars=int(decisions.get(key + "max_input_chars")), sealed=sealed)
+        return cache["ec"]
+
+    def length(e: dict[str, Any]) -> int | None:
+        if "filing" in e:
+            inp, _, _ = classifier_input(e["filing"], e["ticker"], e["decision_ts"], **ec())
+        else:
+            inp, _ = text_features_input(e["docs"], e["ticker"], e["decision_ts"], **tf())
+        return None if inp is None else len(inp.text())
+
+    return length
+
+
+def test_sample(events: list[dict[str, Any]], n: int, length: Any  # noqa: ANN401
+                ) -> list[dict[str, Any]]:
+    """hpc.test_sample: n events evenly spaced across the sample in filing-date order, plus the
+    longest inputs within the limit (plus_longest_within_limit of them) not already taken.
+    Returned in filing-date order."""
+    rule = decisions.get("hpc.test_sample")
+    if rule.get("order") != "filing_date" or rule.get("spacing") != "even":
+        raise ValueError(f"hpc.test_sample: only even spacing in filing-date order is built: "
+                         f"{rule!r}")
+    extra = int(rule["plus_longest_within_limit"])
+    if n < 1:
+        raise ValueError("--max-events must be at least 1")
+    ordered = sorted(events, key=lambda e: (filing_ts(e), e["event_id"]))
+    m = len(ordered)
+    if n >= m:
+        return ordered
+    idx = [0] if n == 1 else [round(k * (m - 1) / (n - 1)) for k in range(n)]
+    taken = set(idx)
+    sized = [(length(ordered[i]), i) for i in range(m) if i not in taken]
+    longest = sorted(((c, i) for c, i in sized if c is not None),
+                     key=lambda t: (-t[0], ordered[t[1]]["event_id"]))[:extra]
+    taken |= {i for _, i in longest}
+    return [ordered[i] for i in sorted(taken)]
+
+
+def sample_spread(events: list[dict[str, Any]], length: Any  # noqa: ANN401
+                  ) -> dict[str, Any]:
+    """Years, forms, names and input lengths (characters) of a sample."""
+    lens = sorted(c for c in (length(e) for e in events) if c is not None)
+    kinds = Counter(e["filing"].kind if "filing" in e else e["docs"][0].kind for e in events)
+    return {
+        "events": len(events),
+        "years": dict(sorted(Counter(filing_ts(e).year for e in events).items())),
+        "forms": dict(sorted(kinds.items())),
+        "names": len({e["ticker"] for e in events}),
+        "input_chars": {"within_limit": len(lens), "skipped": len(events) - len(lens),
+                        "min": lens[0] if lens else None,
+                        "median": lens[len(lens) // 2] if lens else None,
+                        "max": lens[-1] if lens else None},
+    }
 
 
 def main() -> None:
@@ -177,10 +270,16 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--timeout-s", type=float, default=180)
     p.add_argument("--max-events", type=int, default=None,
-                   help="test job: run only the first N events (default: all)")
+                   help="test job: N events evenly spaced in filing-date order plus the longest "
+                        "inputs within the limit (hpc.test_sample; default: all events)")
+    p.add_argument("--print-max-model-len", action="store_true",
+                   help="print vLLM --max-model-len for --nodes and stop")
     p.add_argument("--check", action="store_true",
                    help="build everything from the register and stop (no server is called)")
     a = p.parse_args()
+    if a.print_max_model_len:
+        print(max_model_len(a.nodes))
+        return
     require_no_tracing()
     out = a.out if a.out.is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
@@ -214,10 +313,14 @@ def main() -> None:
         events = events_for(a.nodes)
         n_all = len(events)
         if a.max_events is not None:
-            events = events[:a.max_events]
+            length = input_chars_fn()
+            events = test_sample(events, a.max_events, length)
+            spread = sample_spread(events, length)
+            (out / "test_sample.json").write_text(json.dumps(spread, indent=2))
         if a.check:
             if a.max_events is not None:
-                print(f"--max-events {a.max_events}: first {len(events)} of {n_all} events")
+                print(f"--max-events {a.max_events}: test sample of {len(events)} of {n_all} "
+                      f"events: {json.dumps(spread)}")
             print(f"check passed: nodes {a.nodes}, {len(events)} events")
             for k, v in event_breakdown(events).items():
                 print(f"  {k}: {v}")

@@ -1,8 +1,13 @@
 """vLLM backend for the LLM role v2 graph nodes (HPC): an OpenAI-compatible server on localhost.
 
 Sampling settings come only from the decision register: llm_client.temperature, llm_client.seed,
-llm_client.max_output_tokens. Building the backend raises DecisionPending while any is pending.
+llm_client.max_output_tokens, and for gpt-oss models.gpt_oss_reasoning_effort (sent explicitly
+as reasoning_effort). Building the backend raises DecisionPending while any is pending.
 Only a localhost server is accepted (the HPC job serves the model on its own node).
+
+`count_prompt_tokens` asks the server's /tokenize for the prompt's length in the served model's
+own tokenizer, chat template applied, so a node can skip an input over its token limit
+(llm_roles.<node>.max_input_tokens) before sending it.
 
 `runtime_fingerprint` records what produced the answers: the GPUs (nvidia-smi), the vLLM version
 (the server's /version) and a fingerprint of the weights. For a Hugging Face snapshot the weight
@@ -36,18 +41,43 @@ class NotLocalError(ValueError):
     """The vLLM backend only talks to a server on this machine."""
 
 
+GPT_OSS = "gpt-oss"  # served model names containing this are gpt-oss (reasoning effort sent)
+
+
+def is_gpt_oss(model: str) -> bool:
+    return GPT_OSS in model.lower()
+
+
 @dataclass(frozen=True)
 class VLLMBackend(OpenAICompatBackend):
-    """OpenAICompatBackend with the register's temperature (its parent always sends 0)."""
+    """OpenAICompatBackend with the register's temperature (its parent always sends 0) and, for
+    gpt-oss, the register's reasoning effort."""
 
     temperature: float = 0.0
+    reasoning_effort: str | None = None
 
     @property
     def pin(self) -> str:
-        return f"{super().pin}|temperature={self.temperature:g}|vllm"
+        effort = f"|reasoning_effort={self.reasoning_effort}" if self.reasoning_effort else ""
+        return f"{super().pin}|temperature={self.temperature:g}{effort}|vllm"
 
     def _body(self, messages: list[Message]) -> dict:
-        return {**super()._body(messages), "temperature": self.temperature}
+        body = {**super()._body(messages), "temperature": self.temperature}
+        if self.reasoning_effort:
+            body["reasoning_effort"] = self.reasoning_effort
+        return body
+
+    def count_prompt_tokens(self, messages: list[Message]) -> int:
+        """Prompt length in the served model's tokenizer, chat template and generation prompt
+        applied (vLLM POST /tokenize)."""
+        root = self.base_url.rstrip("/").removesuffix("/v1")
+        body: dict[str, Any] = {"model": self.model, "messages": messages,
+                                "add_generation_prompt": True}
+        if self.reasoning_effort:
+            body["chat_template_kwargs"] = {"reasoning_effort": self.reasoning_effort}
+        resp = self.client.post(f"{root}/tokenize", json=body, timeout=self.timeout_s)
+        resp.raise_for_status()
+        return int(resp.json()["count"])
 
 
 def check_local(base_url: str) -> None:
@@ -60,12 +90,23 @@ def vllm_backend(client: httpx.Client, base_url: str, model: str, revision: str,
                  timeout_s: float) -> VLLMBackend:
     """The backend for the graph nodes; every sampling setting read from the register."""
     check_local(base_url)
+    effort = (str(decisions.get("models.gpt_oss_reasoning_effort")) if is_gpt_oss(model)
+              else None)
     return VLLMBackend(
         client=client, base_url=base_url, model=model, timeout_s=timeout_s, revision=revision,
         seed=int(decisions.get("llm_client.seed")),
         max_output_tokens=int(decisions.get("llm_client.max_output_tokens")),
         temperature=float(decisions.get("llm_client.temperature")),
+        reasoning_effort=effort,
     )
+
+
+def max_model_len(nodes: list[str]) -> int:
+    """vLLM --max-model-len for a job running `nodes`: the largest token limit on a prompt
+    (llm_roles.<node>.max_input_tokens) plus llm_client.max_output_tokens, so a prompt within its
+    limit plus the full output always fits and the server never refuses a request."""
+    limits = [int(decisions.get(f"llm_roles.{n}.max_input_tokens")) for n in nodes]
+    return max(limits) + int(decisions.get("llm_client.max_output_tokens"))
 
 
 Runner = Callable[[list[str]], str]

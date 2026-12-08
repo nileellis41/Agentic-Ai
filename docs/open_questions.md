@@ -185,3 +185,30 @@ Options are in the register and on the decision sheet, in no order of preference
 22-26. See the register notes for the counts. Found while counting 26: 2,921 of the 3,642
     text_features inputs are over max_input_chars (60,000 characters) and will be skipped as
     over_limit; 721 remain, 691 with an outcome.
+
+## 2026-12-08 decisions (Nile) on 23-34
+
+Approved and recorded: `llm_roles.text_features.outcome_sealed_overlap` (24),
+`llm_roles.text_features.outcome_incomplete` (25), `llm_roles.event_classifier.excerpt_label` (23,
+now read from the register), `models.gpt_oss_reasoning_effort` (32, medium, sent explicitly),
+`hpc.test_sample` (31). The empty-reply change was accepted. 22 and 26 stay pending.
+Added pending (30): `llm_roles.text_features.max_input_tokens`,
+`llm_roles.event_classifier.max_input_tokens`. Revision label hf-<commit>-mxfp4 for gpt-oss (33);
+jobs for llama31_8b, llama33_70b, llama4_scout (34) with the existing serving settings.
+
+Open (Claude's reading, implemented, for Nile to confirm or change):
+30a. The token limit counts the whole rendered prompt (system + user message with the
+     documents, chat template applied, via vLLM /tokenize), not the documents alone; then
+     max_model_len = the largest limit of the job's nodes + llm_client.max_output_tokens
+     guarantees vLLM never refuses a request. Alternative: count the documents only (then
+     max_model_len needs a margin for the template).
+30b. A prompt over the token limit and an input over max_input_chars are both counted as
+     over_limit; the node record keeps the token count, but skip_counts.json does not tell them
+     apart.
+31a. "The 5 longest inputs that fit within the limit": measured in characters against
+     max_input_chars (the token limit is pending and needs the server's tokenizer).
+31b. The evenly spaced events are taken over all events, including those a node will skip
+     (over the limit, no prior-year filing): with N=50, 40 of the 55 events are skipped.
+34.  Serving settings kept for the three new models (2 x H200, bf16, TP 2). Llama 3.1 8B needs
+     one GPU, not two; Llama 4 Scout in bf16 is about 218 GB of weights on 282 GB of GPU memory,
+     tight for the KV cache. Neither is changed without Nile.

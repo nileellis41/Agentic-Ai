@@ -292,15 +292,25 @@ def phrase_paragraphs(text: str, rule: dict[str, Any]) -> list[tuple[str | None,
     return out
 
 
+EXCERPT_FORM, EXCERPT_DATE = "<form>", "<YYYY-MM-DD>"
+
+
+def render_excerpt_label(label: str, filing: Doc) -> str:
+    """llm_roles.event_classifier.excerpt_label with the filing's form and filing date."""
+    return label.replace(EXCERPT_FORM, filing.kind).replace(
+        EXCERPT_DATE, f"{filing.release_ts:%Y-%m-%d}")
+
+
 def classifier_input(
     filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str],
     going_concern: bool, phrases: dict[str, Any] | None, excerpt: str | None,
-    missing_header: str | None, max_chars: int, sealed: int,
+    missing_header: str | None, max_chars: int, sealed: int, excerpt_label: str | None = None,
 ) -> tuple[NodeInput | None, str | None, tuple[str, ...]]:
     """The event's filing, if public before `asof` and either an 8-K carrying one of the items,
     or (going-concern trigger on) a 10-K/10-Q with a sentence matching the phrases: then each
     matching paragraph under its section header (llm_roles.event_classifier.missing_header_label
-    when no Item heading precedes it: kept, flagged section_header_missing).
+    when no Item heading precedes it: kept, flagged section_header_missing), each excerpt headed
+    by llm_roles.event_classifier.excerpt_label (<form> and <YYYY-MM-DD> filled in).
     Returns (input, None, flags) or (None, skip reason, ()): no_listed_item, over_limit (longer
     than max_chars: skipped, never cut, the same rule as text_features)."""
     if filing is None or not point_in_time([filing], ticker, asof, sealed):
@@ -319,7 +329,10 @@ def classifier_input(
             return None, "no_listed_item", ()
         if any(h is None for h, _ in paras):
             flags = ("section_header_missing",)
-        label = f"{filing.kind} filed {filing.release_ts:%Y-%m-%d}: going-concern language"
+        if excerpt_label is None:
+            raise ValueError("llm_roles.event_classifier.excerpt_label is needed for a "
+                             "going-concern excerpt")
+        label = render_excerpt_label(excerpt_label, filing)
         inp = NodeInput(ticker=ticker, asof=asof, sections=tuple(
             (f"{label} ({i} of {len(paras)})", f"{h or missing_header}\n\n{para}")
             for i, (h, para) in enumerate(paras, 1)))
@@ -462,17 +475,30 @@ def text_features_action(answer: Answer) -> dict[str, Any] | None:
 def _call(
     node: str, backend: Backend, template: Template, inp: NodeInput, extra: dict[str, str],
     schema: type[Answer], action: Callable[[Answer], Any], record: Recorder,
-    flags: tuple[str, ...] = (),
+    flags: tuple[str, ...] = (), max_tokens: int | None = None,
 ) -> dict[str, Any]:
+    """`max_tokens` (llm_roles.<node>.max_input_tokens): the rendered prompt is counted in the
+    model's own tokenizer before it is sent; over the limit it is skipped and counted as
+    over_limit, never cut."""
     fields = {"ticker": inp.ticker, "decision_date": f"{inp.asof:%Y-%m-%d}",
               "documents": inp.text(), **extra}
     check_text_only(fields)
     messages = template.render(fields)
+    counted = None
+    if max_tokens is not None:
+        counted = prompt_tokens(backend, messages)
+        if counted > max_tokens:
+            res = {"node": node, "ticker": inp.ticker, "asof": inp.asof.isoformat(),
+                   "ran": False, "skip_reason": "over_limit", "valid": False, "answer": None,
+                   "action": None, "prompt_tokens_counted": counted, "max_input_tokens": max_tokens}
+            record(res)
+            return res
     out = backend.complete(messages)
     ans, why = parse_answer(out.text, schema, inp.text())
     res = {
         "node": node, "ticker": inp.ticker, "asof": inp.asof.isoformat(), "ran": True,
         "skip_reason": None, "model": backend.model, "prompt_hash": prompt_hash(messages),
+        "model_version": out.model_version, "prompt_tokens_counted": counted,
         "raw": out.text, "finish_reason": out.finish_reason, "input_tokens": out.input_tokens,
         "output_tokens": out.output_tokens, "valid": ans is not None, "invalid_reason": why,
         "answer": None if ans is None else ans.model_dump(),
@@ -480,6 +506,16 @@ def _call(
     }
     record(res)
     return res
+
+
+def prompt_tokens(backend: Backend, messages: list[dict[str, str]]) -> int:
+    """The prompt's length in the backend model's own tokenizer. A backend that cannot count
+    raises: a token limit is never skipped silently."""
+    count = getattr(backend, "count_prompt_tokens", None)
+    if count is None:
+        raise TypeError(f"{type(backend).__name__} cannot count tokens; a token limit "
+                        "(llm_roles.<node>.max_input_tokens) needs the model's tokenizer")
+    return int(count(messages))
 
 
 def _skip(node: str, ticker: str, asof: datetime, why: str, record: Recorder) -> dict[str, Any]:
@@ -504,6 +540,7 @@ def build_text_features(backend: Backend, *, asof_col: str, record: Recorder) ->
     documents = decisions.get("llm_roles.text_features.documents")
     change_method = decisions.get("llm_roles.text_features.change_method")
     max_chars = int(decisions.get("llm_roles.text_features.max_input_chars"))
+    max_tokens = int(decisions.get("llm_roles.text_features.max_input_tokens"))
     decisions.get("llm_roles.text_features.action_map")
     if decisions.get("llm_roles.text_features.skip_without_prior_year") is not True:
         raise NotImplementedError("only the approved skip rule is built: no prior-year filing "
@@ -523,7 +560,7 @@ def build_text_features(backend: Backend, *, asof_col: str, record: Recorder) ->
         if inp is None:
             return _skip("text_features", ticker, asof, why, record)  # counted as missing
         return _call("text_features", backend, template, inp, extra, schema,
-                     text_features_action, record)
+                     text_features_action, record, max_tokens=max_tokens)
 
     return node
 
@@ -565,14 +602,16 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
         return None
     items, going_concern = filing_items(decisions.get("llm_roles.event_classifier.filing_items"))
     phrases: dict[str, Any] | None = None
-    excerpt = missing_header = None
+    excerpt = missing_header = excerpt_label = None
     if going_concern:
         phrases = decisions.get("llm_roles.event_classifier.going_concern_phrases")
         gc_match("", phrases)  # format check at build time
         excerpt = decisions.get("llm_roles.event_classifier.going_concern_excerpt")
         missing_header = str(decisions.get("llm_roles.event_classifier.missing_header_label"))
+        excerpt_label = str(decisions.get("llm_roles.event_classifier.excerpt_label"))
     values = enum_values(decisions.get("llm_roles.event_classifier.answer_enum"))
     max_chars = int(decisions.get("llm_roles.event_classifier.max_input_chars"))
+    max_tokens = int(decisions.get("llm_roles.event_classifier.max_input_tokens"))
     decisions.get("llm_roles.event_classifier.action_map")
     sealed = _sealed()
     schema = enum_schema("EventClass", values)
@@ -583,13 +622,14 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
         filing = event.get(FILING_KEY)
         inp, why, flags = classifier_input(
             filing, ticker, asof, items=items, going_concern=going_concern, phrases=phrases,
-            excerpt=excerpt, missing_header=missing_header, max_chars=max_chars, sealed=sealed)
+            excerpt=excerpt, missing_header=missing_header, max_chars=max_chars, sealed=sealed,
+            excerpt_label=excerpt_label)
         if inp is None:
             return _skip("event_classifier", ticker, asof, why, record)
         shown = ", ".join(filing.items) if filing.kind == "8-K" else GOING_CONCERN
         extra = {"answer_enum": ", ".join(str(v) for v in values), "items": shown}
         return _call("event_classifier", backend, template, inp, extra, schema,
-                     classifier_action, record, flags)
+                     classifier_action, record, flags, max_tokens=max_tokens)
 
     return node
 

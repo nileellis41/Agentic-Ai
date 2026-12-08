@@ -8,8 +8,11 @@ Entry: the open of the decision day. Exit: the close of the 60th trading day aft
 data/parquet/core_bars_open, daily opens and closes for all 95 names + SPY, split- and
 dividend-adjusted as core_bars (Alpaca adjustment=all; scripts/ingest_core_bars.py --opens).
 A subset of names is refused. The trading calendar is SPY's dates. A window that would reach
-into the sealed year has no outcome (status window_in_sealed_year); price rows in the sealed
-year are refused. A missing price is counted with a status, never filled.
+into the sealed year has no outcome (status window_in_sealed_year;
+llm_roles.text_features.outcome_sealed_overlap, Nile 2026-12-08); price rows in the sealed year
+are refused. A window past the end of the price data has no outcome now (status
+window_past_data_end; llm_roles.text_features.outcome_incomplete: scored in a later separate
+pass after a price refresh). A missing price is counted with a status, never filled.
 """
 
 from __future__ import annotations
@@ -23,6 +26,11 @@ import polars as pl
 import decisions
 from tc.analysis.text_ic import outcome_column
 
+SEALED_OVERLAP = ("no outcome for a filing whose 60-day window reaches into 2025: status "
+                  "window_in_sealed_year, counted; 2025 stays fully sealed")
+INCOMPLETE = ("no outcome now for a filing without a full 60-day window in the price data: "
+              "status window_past_data_end, counted; scored in a later separate pass after a "
+              "price refresh")
 EXITS = {"close of the 60th trading day after entry": "close"}
 PRICES = {"fetch daily opens for all 95 names, adjusted as core_bars": "core_bars_open"}
 BENCH = "SPY"
@@ -45,6 +53,10 @@ def _settings() -> tuple[int, str]:
     if exit_rule not in EXITS:
         raise ValueError(f"llm_roles.text_features.outcome_exit: {exit_rule!r} not built")
     exit_col = EXITS[exit_rule]
+    for key, built in (("outcome_sealed_overlap", SEALED_OVERLAP),
+                       ("outcome_incomplete", INCOMPLETE)):
+        if decisions.get(f"llm_roles.text_features.{key}") != built:
+            raise ValueError(f"llm_roles.text_features.{key}: only the approved rule is built")
     return int(decisions.get("llm_roles.text_features.horizon_days")), exit_col
 
 

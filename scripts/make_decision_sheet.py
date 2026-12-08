@@ -121,6 +121,17 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                                    "days of prices yet (92; cutoff moves with "
                                                    "each price refresh)",
                                                    [], "outcome builder; 2026 IC scoring", 2),
+    "llm_roles.text_features.max_input_tokens": ("text_features", "token limit on the rendered "
+                                                 "prompt (each model's tokenizer); also sets "
+                                                 "vLLM max_model_len",
+                                                 ["a number (depends on item 29)"],
+                                                 "text_features node; HPC job (max_model_len)", 8),
+    "llm_roles.event_classifier.max_input_tokens": ("event_classifier", "token limit on the "
+                                                    "rendered prompt (each model's tokenizer); "
+                                                    "also sets vLLM max_model_len",
+                                                    ["a number (depends on item 29)"],
+                                                    "event_classifier node; HPC job "
+                                                    "(max_model_len)", 6),
     "llm_roles.text_features.ic_min_cross_section": ("text_features", "thin monthly "
                                                      "cross-sections in the IC",
                                                      [], "IC scoring", 2),

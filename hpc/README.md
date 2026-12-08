@@ -38,7 +38,16 @@ Copy it to the cluster (PowerShell; use the login address you normally SSH to):
     uv run --with huggingface_hub huggingface-cli download meta-llama/Llama-3.1-70B-Instruct \
         --exclude "original/*"                            # after Meta approves your access
 
-Each model is about 140 GB; the downloads take a while. The weights' commit (needed below) is
+For the v2 nodes job (`hpc/v2_nodes.sbatch`, MODEL=llama | qwen | gptoss | llama31_8b |
+llama33_70b | llama4_scout), the other models, each one job, served the same way:
+
+    uv run --with huggingface_hub huggingface-cli download openai/gpt-oss-120b --exclude "original/*" "metal/*"
+    uv run --with huggingface_hub huggingface-cli download meta-llama/Llama-3.1-8B-Instruct --exclude "original/*"
+    uv run --with huggingface_hub huggingface-cli download meta-llama/Llama-3.3-70B-Instruct --exclude "original/*"
+    uv run --with huggingface_hub huggingface-cli download meta-llama/Llama-4-Scout-17B-16E-Instruct --exclude "original/*"
+
+The 70B models are about 140 GB each (gpt-oss-120b about 65 GB, Llama 3.1 8B about 16 GB,
+Llama 4 Scout about 218 GB); the downloads take a while. The weights' commit (needed below) is
 the folder name in:
 
     ls $HF_HOME/hub/models--meta-llama--Llama-3.1-70B-Instruct/snapshots/

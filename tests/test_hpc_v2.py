@@ -43,6 +43,10 @@ def fake_server(reply: str, seen: list[dict]) -> httpx.Client:
     def handle(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/version":
             return httpx.Response(200, json={"version": "0.0.test"})
+        if req.url.path == "/tokenize":
+            body = json.loads(req.content)
+            n = sum(len(m["content"]) for m in body["messages"]) // 4
+            return httpx.Response(200, json={"count": n, "max_model_len": 16384, "tokens": []})
         body = json.loads(req.content)
         seen.append(body)
         return httpx.Response(200, json={
@@ -267,4 +271,85 @@ def test_sbatch_cap_and_gptoss(tmp_path: Path) -> None:
     assert "CAP=${MAX_EVENTS:+--max-events $MAX_EVENTS}" in s
     assert s.count("run_v2_nodes.py --check --nodes $NODES $CAP") == 1
     assert s.count("run_v2_nodes.py --nodes $NODES $CAP") == 1
+    assert "--max-model-len \"$MAXLEN\"" in s and "16384" not in s
     assert "gptoss) HF_ID=openai/gpt-oss-120b" in s
+
+
+def test_gpt_oss_sends_the_register_reasoning_effort(register) -> None:  # noqa: ANN001
+    """models.gpt_oss_reasoning_effort (medium, Nile 2026-12-08): sent explicitly and part of the
+    pin; other models send none."""
+    register.set(SETTINGS)
+    seen: list[dict] = []
+    oss = vllm_backend(fake_server("ok", seen), "http://localhost:8000/v1", "openai/gpt-oss-120b",
+                       "hf-abc-mxfp4", 10)
+    oss.complete([{"role": "user", "content": "x"}])
+    assert seen[0]["reasoning_effort"] == "medium" and "reasoning_effort=medium" in oss.pin
+    llama = vllm_backend(fake_server("ok", seen), "http://localhost:8000/v1", SERVED, "r", 10)
+    llama.complete([{"role": "user", "content": "x"}])
+    assert "reasoning_effort" not in seen[1] and "reasoning_effort" not in llama.pin
+    register.make_pending("models.gpt_oss_reasoning_effort")
+    with pytest.raises(decisions.DecisionPending, match="reasoning_effort"):
+        vllm_backend(fake_server("ok", []), "http://localhost:8000/v1", "openai/gpt-oss-120b",
+                     "r", 10)
+
+
+def test_revision_label_changes_the_cache_key(register, tmp_path: Path) -> None:  # noqa: ANN001
+    """hf-<commit>-mxfp4 vs the old hf-<commit>-bf16: a different pin, so an entry stored under
+    the old label is never replayed; the record carries the label (model_version)."""
+    from tc.data.cache import DiskCache
+    from tc.llm.backend import CachedBackend
+
+    register.set(SETTINGS)
+    seen: list[dict] = []
+    msgs = [{"role": "user", "content": "x"}]
+    old = vllm_backend(fake_server("old", seen), "http://localhost:8000/v1",
+                       "openai/gpt-oss-120b", "hf-abc-bf16", 10)
+    new = vllm_backend(fake_server("new", seen), "http://localhost:8000/v1",
+                       "openai/gpt-oss-120b", "hf-abc-mxfp4", 10)
+    cache = DiskCache(tmp_path)
+    CachedBackend(old, cache, pin=old.pin).complete(msgs)
+    fresh = CachedBackend(new, cache, pin=new.pin)
+    out = fresh.complete(msgs)
+    assert out.text == "new" and fresh.cache_hits == 0 and fresh.calls == 1
+    assert out.model_version == "openai/gpt-oss-120b@hf-abc-mxfp4"
+
+
+def test_vllm_counts_prompt_tokens_on_the_server(register) -> None:  # noqa: ANN001
+    register.set(SETTINGS)
+    be = vllm_backend(fake_server("ok", []), "http://localhost:8000/v1", SERVED, "r", 10)
+    assert be.count_prompt_tokens([{"role": "user", "content": "x" * 40}]) == 10
+
+
+def test_max_model_len_is_the_token_limit_plus_the_output_limit(register) -> None:  # noqa: ANN001
+    from tc.llm.vllm import max_model_len
+
+    with pytest.raises(decisions.DecisionPending, match="max_input_tokens"):
+        max_model_len(["text_features"])
+    register.set({"llm_roles.text_features.max_input_tokens": 12000,
+                  "llm_roles.event_classifier.max_input_tokens": 3000})
+    assert max_model_len(["text_features"]) == 12000 + 1024
+    assert max_model_len(["text_features", "event_classifier"]) == 12000 + 1024
+
+
+def test_test_sample_even_spacing_plus_longest() -> None:
+    """hpc.test_sample (Nile 2026-12-08): N events evenly spaced in filing-date order, plus the
+    5 longest inputs within the limit not already taken; returned in filing-date order."""
+    from tc.agents.llm_nodes import Doc
+
+    m = _load("run_v2_nodes")
+
+    def ev(i: int) -> dict:
+        d = Doc(doc_id=f"a{i:03d}", kind="10-Q", ticker=f"T{i % 7}",
+                release_ts=datetime(2016 + i // 12, 1 + i % 12, 3), text="t")
+        return {"event_id": d.doc_id, "ticker": d.ticker, "docs": (d,)}
+
+    events = [ev(i) for i in range(100)][::-1]  # reversed: the sample sorts by filing date
+    lengths = {f"a{i:03d}": (None if i % 10 == 1 else i) for i in range(100)}
+    picked = m.test_sample(events, 5, lambda e: lengths[e["event_id"]])
+    ids = [e["event_id"] for e in picked]
+    spaced = ["a000", "a025", "a050", "a074", "a099"]  # round(k * 99 / 4)
+    longest = ["a098", "a097", "a096", "a095", "a094"]  # a099 taken already; a091 is None
+    assert ids == sorted(spaced + longest)
+    assert m.test_sample(events, 500, lambda e: 1) == sorted(events, key=lambda e: e["event_id"])
+    s = m.sample_spread(picked, lambda e: lengths[e["event_id"]])
+    assert s["events"] == 10 and s["forms"] == {"10-Q": 10} and s["input_chars"]["max"] == 99

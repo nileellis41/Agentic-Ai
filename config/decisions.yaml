@@ -20,6 +20,7 @@ base_book:
 models:
   primary:         {status: approved, value: [llama-3.1-70b, qwen2.5-72b], by: nile, date: 2026-12-06}
   additional:      {status: approved, value: [llama-3.1-8b, llama-3.3-70b, gpt-oss-120b, llama-4-scout], by: nile, date: 2026-12-07}
+  gpt_oss_reasoning_effort: {status: approved, value: medium, by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 32): the model's default, sent explicitly as reasoning_effort; part of the cache pin"}
 
 llm_roles:
   text_features:
@@ -31,6 +32,7 @@ llm_roles:
     horizon_days:  {status: approved, value: 60, by: nile, date: 2026-12-07}
     change_method:  {status: approved, value: sentence_diff, by: nile, date: 2026-12-07, note: "added and removed sentences per section, fed to the LLM with section headers"}
     max_input_chars: {status: approved, value: 60000, by: nile, date: 2026-12-07, note: "a diff longer than this is skipped and counted as over_limit"}
+    max_input_tokens: {status: pending, value: null, note: "added 2026-12-08 (item 30, mechanism approved by Nile): the rendered prompt is counted in each model's own tokenizer (vLLM /tokenize, chat template applied) before it is sent; over the limit it is skipped and counted as over_limit. vLLM --max-model-len = the largest limit of the job's nodes + llm_client.max_output_tokens. The number depends on item 29"}
     action_map:     {status: approved, value: score_only, by: nile, date: 2026-12-07, note: "no portfolio action until it passes; output logged only"}
     ic_method:      {status: approved, value: spearman, by: nile, date: 2026-12-07, note: "Spearman rank IC, features vs forward return relative to SPY"}
     ic_outcome:     {status: approved, value: excess_vs_spy, by: nile, date: 2026-12-07, note: "forward return relative to SPY"}
@@ -43,10 +45,8 @@ llm_roles:
     outcome_prices: {status: approved, value: "fetch daily opens for all 95 names, adjusted as core_bars", by: nile, date: 2026-12-07, note: "Nile: entry at the next open after the filing is accepted; splits and dividends adjusted the same way as core_bars (Alpaca adjustment=all); do not score a subset of names. Data: data/parquet/core_bars_open"}
     decision_time:  {status: approved, value: "next market open after acceptance", by: nile, date: 2026-12-07, note: "next open after EDGAR acceptance"}
     gate_bypass:    {status: approved, value: true, by: nile, date: 2026-12-07, note: "score_only covers every filing"}
-    outcome_sealed_overlap: {status: pending, value: null, note: "added 2026-12-08 (item 24): core_bars_open has no 2025 rows and 2025 is sealed; 94 in-scope filings (7 10-K, 87 10-Q), accepted 2024-10-07 16:20 to 2024-12-18 18:09 ET (decision days 2024-10-08 to 2024-12-19), need 2025 prices to finish the 60-day window. The outcome builder (tc.analysis.text_outcomes, written by Claude) currently gives them no outcome, status window_in_sealed_year",
-                             options: ["drop them and count as no_outcome (2025 stays fully sealed)", "allow 2025 prices for outcomes only"]}
-    outcome_incomplete: {status: pending, value: null, note: "added 2026-12-08 (item 25): prices end 2026-11-10, so filings accepted on or after 2026-08-17 09:30 ET (decision day 2026-08-18 or later) lack 60 trading days of prices: 92 filings (5 10-K, 87 10-Q). The cutoff moves with each price refresh. The outcome builder currently gives them no outcome, status window_past_data_end",
-                         options: ["count as no_outcome now and score in a later separate pass", "wait until the windows finish before scoring 2026"]}
+    outcome_sealed_overlap: {status: approved, value: "no outcome for a filing whose 60-day window reaches into 2025: status window_in_sealed_year, counted; 2025 stays fully sealed", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 24): 94 filings, accepted 2024-10-07 to 2024-12-18"}
+    outcome_incomplete: {status: approved, value: "no outcome now for a filing without a full 60-day window in the price data: status window_past_data_end, counted; scored in a later separate pass after a price refresh", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 25): currently 92 filings, accepted on or after 2026-08-17 09:30 ET (prices end 2026-11-10)"}
     ic_min_cross_section: {status: pending, value: null, note: "added 2026-12-08 (item 26): ic_grouping is month. All 3,785 filings with an outcome: 114 months, min 1, median 35, 27 below 10, 48 below 20. Inputs within max_input_chars (721) with an outcome (691): 107 months, min 1, median 6, 87 below 10, 106 below 20",
                            options: ["minimum events per month, months below it counted as skipped (Nile states the number)", "group by quarter instead of month", "leave as is"]}
   alert_explainer:
@@ -64,12 +64,12 @@ llm_roles:
     going_concern_phrases: {status: approved, value: {same_sentence: ["substantial doubt", "going concern"]}, by: nile, date: 2026-12-07, note: "both phrases in the same sentence"}
     going_concern_excerpt: {status: approved, value: "paragraph containing the matched sentence, plus its section header", by: nile, date: 2026-12-07, note: "Nile: on a going-concern match the classifier sees the full paragraph containing the matched sentence, plus that paragraph's section header. Header = the last 'Item ...' heading line before the paragraph; sub-headings inside an Item are not used. Several matching paragraphs are each shown under their own header; identical paragraphs repeated in the same filing are shown once. No Item heading found: the event is kept, under missing_header_label, and counted as section_header_missing in skip_counts.json"}
     missing_header_label: {status: approved, value: "Section unknown", by: nile, date: 2026-12-07, note: "header line used when no Item heading precedes a matching paragraph"}
-    excerpt_label: {status: confirm, value: "<form> filed <YYYY-MM-DD>: going-concern language", note: "added 2026-12-08 (item 23), e.g. '10-Q filed 2016-05-03: going-concern language'. Set by Claude to replace 'FYNone QNone'; same style as the text_features headers. In use as a literal in tc.agents.llm_nodes.classifier_input (not read from the register)",
-                    options: ["keep", "remove the filing date from both nodes' headers"]}
+    excerpt_label: {status: approved, value: "<form> filed <YYYY-MM-DD>: going-concern language", by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 23): keep the current value; e.g. '10-Q filed 2016-05-03: going-concern language'. Read by tc.agents.llm_nodes.classifier_input (<form> and <YYYY-MM-DD> filled in)"}
     going_concern_labels: {status: pending, value: null, note: "added 2026-12-08 (item 22): 36 of the 37 going-concern matches are from 2016-2017 (ASU 2014-15 adoption text) or describe a counterparty; likely zero real warnings. The role note says 'no scoring'",
                            options: ["hand-label all 37 (real / accounting-standard text / counterparty) before seeing classifier answers, then compare, and edit the role note to allow this one comparison", "keep pure logging, no false-alarm test"]}
     answer_enum:   {status: approved, value: "severe | moderate | benign", by: nile, date: 2026-12-07}
     max_input_chars: {status: approved, value: 60000, by: nile, date: 2026-12-07, note: "Nile 2026-12-07: an input longer than this is skipped and counted as over_limit, the same rule as text_features; never truncated; the over_limit count is reported with the results"}
+    max_input_tokens: {status: pending, value: null, note: "added 2026-12-08 (item 30, mechanism approved by Nile): same mechanism as llm_roles.text_features.max_input_tokens. The number depends on item 29"}
     action_map:    {status: approved, value: {severe: 0.0, moderate: 0.5, benign: hold}, by: nile, date: 2026-12-07, note: "share of the position kept; hold = unchanged"}
   auditor:         {status: pending, value: null, options: [memorization check only, memorization + point-in-time + rule-compliance check]}
   prompt_shows_price_data: {status: approved, value: false, by: nile, date: 2026-12-07}
@@ -195,3 +195,4 @@ hpc:   # NYU Torch job settings for hpc/v2_nodes.sbatch (rendered by scripts/ren
   partition: {status: approved, value: h200_tandon, by: nile, date: 2026-12-07, note: "checked with sbatch --test-only: h200_tandon accepted (start ~16:38 on gh124); h200 rejected"}
   gres:      {status: approved, value: "gpu:h200:2", by: nile, date: 2026-12-07}
   time:      {status: approved, value: "04:00:00", by: nile, date: 2026-12-07}
+  test_sample: {status: approved, value: {order: filing_date, spacing: even, plus_longest_within_limit: 5}, by: nile, date: 2026-12-08, note: "Nile 2026-12-08 (item 31): MAX_EVENTS=N takes N events evenly spaced across the sample in filing-date order, plus the 5 longest inputs that fit within the limit"}
