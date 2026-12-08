@@ -97,12 +97,18 @@ class Sleeve:
         from tc.agents.sleeves import windows
         return windows(self.name)
 
-    def returns(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
+    def returns(self, rules: Any, panel: pl.DataFrame | None = None,  # noqa: ANN401
+                fitted: tuple[Any, float] | None = None) -> pl.DataFrame:
+        """`panel`/`fitted`: the prepared panel and its fit, loaded once and reused across rule
+        variants (tc.experiments.resumable); None: load and fit here."""
         from tc.agents.sleeves import decide, sleeve_returns
+        if panel is None:
+            panel = self.prepared_panel()
+        return sleeve_returns(panel, decide(panel, self.name, rules, fitted), self.name)
+
+    def prepared_panel(self) -> pl.DataFrame:
         panel = self.panel()
-        if self.name == "equity":
-            panel = equity_inputs(panel)
-        return sleeve_returns(panel, decide(panel, self.name, rules), self.name)
+        return equity_inputs(panel) if self.name == "equity" else panel
 
     def run(self, rules: Any) -> pl.DataFrame:  # noqa: ANN401
         return self.returns(rules).select("date", "ret", "turnover")
@@ -128,23 +134,37 @@ class HYSleeve:
         from tc.agents.sleeves import windows
         return windows("hy")
 
-    def returns(self, rules: Any, panel: pl.DataFrame | None = None) -> pl.DataFrame:  # noqa: ANN401
-        from tc.agents.books import columns, make_highvol_gate, make_nodes, quant_risk  # noqa: F401
-        from tc.agents.cases import build_case, fit_scaler
-        from tc.agents.pm import PMParams, fit_band
+    @staticmethod
+    def with_ts(panel: pl.DataFrame) -> pl.DataFrame:
         from tc.agents.sleeves import _ts
-        from tc.control.event_graph import run_event
-        panel = (self.panel() if panel is None else panel).with_columns(pl.col("date").map_elements(
+        return panel.with_columns(pl.col("date").map_elements(
             _ts, return_dtype=pl.Datetime).alias("decision_ts"))
+
+    def fit(self, panel: pl.DataFrame) -> tuple[Any, float]:
+        """(scaler, band) from the fit window of `panel` (with decision_ts); reads no rule and
+        no outcome column."""
+        from tc.agents.books import columns, specs
+        from tc.agents.cases import build_case, fit_scaler
+        from tc.agents.pm import fit_band
+        from tc.agents.sleeves import _ts
         a, b = self.windows()["fit"]
-        from tc.agents.books import specs
         bull, bear = specs("hy")
-        cols = columns("hy")
         pit = panel.drop("hy_ret_next", "ust_ret_next", "cash_next")
-        scaler = fit_scaler(pit, cols, ts_col="decision_ts", start=_ts(a), end=_ts(b))
+        scaler = fit_scaler(pit, columns("hy"), ts_col="decision_ts", start=_ts(a), end=_ts(b))
         fit_rows = pit.filter((pl.col("date") >= a) & (pl.col("date") <= b)).to_dicts()
         band = fit_band(fit_rows, lambda r: build_case("bull", r, bull, scaler, r["decision_ts"]),
                         lambda r: build_case("bear", r, bear, scaler, r["decision_ts"]))
+        return scaler, band
+
+    def returns(self, rules: Any, panel: pl.DataFrame | None = None,  # noqa: ANN401
+                fitted: tuple[Any, float] | None = None) -> pl.DataFrame:
+        """`fitted`: fit(panel) computed once and reused across rule variants; None: fit here."""
+        from tc.agents.books import make_highvol_gate, make_nodes
+        from tc.agents.pm import PMParams
+        from tc.control.event_graph import run_event
+        panel = self.with_ts(self.panel() if panel is None else panel)
+        scaler, band = self.fit(panel) if fitted is None else fitted
+        pit = panel.drop("hy_ret_next", "ust_ret_next", "cash_next")
         nodes = make_nodes("hy", scaler, PMParams(book="hy", band=band), make_highvol_gate(0.0),
                            asof_col="decision_ts")
         rules = rules.model_copy(update={"highvol_gate": False})

@@ -155,9 +155,12 @@ def nodes(sleeve: str, scaler: Scaler, band: float) -> EventNodes:
         pm=pm, risk=risk, audit=lambda e: 1.0)  # Auditor inactive: no LLM evidence
 
 
-def decide(panel: pl.DataFrame, sleeve: str, rules: Rules) -> pl.DataFrame:
-    """One graph pass per (date, instrument): date, instrument, net, position."""
-    scaler, band = fit(panel, sleeve)
+def decide(panel: pl.DataFrame, sleeve: str, rules: Rules,
+           fitted: tuple[Scaler, float] | None = None) -> pl.DataFrame:
+    """One graph pass per (date, instrument): date, instrument, net, position. `fitted`: the
+    (scaler, band) of fit(panel, sleeve) computed once and reused across rule variants (the fit
+    reads no rule); None: fit here."""
+    scaler, band = fit(panel, sleeve) if fitted is None else fitted
     ev_nodes = nodes(sleeve, scaler, band)
     key = "ticker" if sleeve == "equity" else "instrument"
     rules = rules.model_copy(update={"highvol_gate": False})  # the sleeves have no gate

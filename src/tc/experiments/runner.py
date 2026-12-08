@@ -93,50 +93,55 @@ def _ledger(path: Path) -> list[dict[str, Any]]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
-def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFrame:
-    exp = load(path)
-    run_id = run_id or datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = runs / exp["name"] / run_id
-    out.mkdir(parents=True, exist_ok=False)  # never overwrite a run
-    reg = register_hash()
-    bps = {"base_cost": float(decisions.get("evaluation.costs_bp")),
-           "stress_cost": float(decisions.get("evaluation.costs_bp_stress"))}
-    variants = [{"name": "base"}, *exp["variants"]]
+def bps() -> dict[str, float]:
+    return {"base_cost": float(decisions.get("evaluation.costs_bp")),
+            "stress_cost": float(decisions.get("evaluation.costs_bp_stress"))}
+
+
+def write_item(out: Path, exp: dict[str, Any], run_id: str, reg: str, book_name: str,
+               v: dict[str, Any], df: pl.DataFrame) -> None:
+    """One (book, variant): returns.parquet, then manifest.json (written last: a folder with a
+    manifest is complete)."""
+    d = out / book_name / v["name"]
+    d.mkdir(parents=True, exist_ok=True)
+    df.write_parquet(d / "returns.parquet")
+    (d / "manifest.json").write_text(json.dumps({
+        "experiment": exp["name"], "family": exp["family"], "run_id": run_id,
+        "register_hash": reg, "book": book_name, "variant": v,
+        "rules": rules_for(v).model_dump(), "created": datetime.now().isoformat(
+            timespec="seconds")}, indent=1, default=str))
+
+
+def item_done(out: Path, book_name: str, vname: str, reg: str) -> bool:
+    m = out / book_name / vname / "manifest.json"
+    return m.is_file() and json.loads(m.read_text(encoding="utf-8"))["register_hash"] == reg
+
+
+def finalize(path: Path, exp: dict[str, Any], out: Path, runs: Path, run_id: str, reg: str,
+             results: dict[tuple[str, str], pl.DataFrame], blocked: dict[str, str]
+             ) -> pl.DataFrame:
+    """Ledger (every variant ever run counts as a trial) and the comparison table. Resumable:
+    the ledger append is recorded in <out>/ledger_appended, so a restart never appends twice."""
+    costs = bps()
     ledger_path = runs / "ledger.jsonl"
-    rows, new_trials = [], []
-    results: dict[tuple[str, str], pl.DataFrame] = {}
-    blocked = {}
-    for book_name in exp["books"]:
-        book = get_book(book_name)
-        try:
-            windows = book.windows()
-            if hasattr(book, "panel"):
-                book.panel()
-        except BookDataMissingError as exc:  # blocked: listed in the comparison, not run
-            blocked[book_name] = str(exc)
-            continue
-        for v in variants:
-            df = run_variant(book_name, v)
-            results[(book_name, v["name"])] = df
-            d = out / book_name / v["name"]
-            d.mkdir(parents=True)
-            df.write_parquet(d / "returns.parquet")
-            (d / "manifest.json").write_text(json.dumps({
-                "experiment": exp["name"], "family": exp["family"], "run_id": run_id,
-                "register_hash": reg, "book": book_name, "variant": v,
-                "rules": rules_for(v).model_dump(), "created": datetime.now().isoformat(
-                    timespec="seconds")}, indent=1, default=str))
-            for wname, (a, b) in windows.items():
+    marker = out / "ledger_appended"
+    if not marker.is_file():
+        new_trials = []
+        for (book_name, vname), df in results.items():
+            book = get_book(book_name)
+            for wname, (a, b) in book.windows().items():
                 w = df.filter((pl.col("date") >= a) & (pl.col("date") <= b))
                 st = series_stats(w["ret"].to_numpy(), w["turnover"].to_numpy(),
-                                  book.periods_per_year, bps["base_cost"])
+                                  book.periods_per_year, costs["base_cost"])
                 new_trials.append({"family": exp["family"], "book": book_name, "window": wname,
                                    "experiment": exp["name"], "run_id": run_id,
-                                   "variant": v["name"], "sr_period": st.get("sr_period")})
-    with ledger_path.open("a", encoding="utf-8") as fh:  # every variant ever run counts
-        for t in new_trials:
-            fh.write(json.dumps(t) + "\n")
+                                   "variant": vname, "sr_period": st.get("sr_period")})
+        with ledger_path.open("a", encoding="utf-8") as fh:
+            for t in new_trials:
+                fh.write(json.dumps(t) + "\n")
+        marker.write_text(datetime.now().isoformat(timespec="seconds"), encoding="utf-8")
     ledger = _ledger(ledger_path)
+    rows = []
     for (book_name, vname), df in results.items():
         book = get_book(book_name)
         for wname, (a, b) in book.windows().items():
@@ -144,7 +149,7 @@ def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFram
             trials = [t["sr_period"] for t in ledger if t["family"] == exp["family"]
                       and t["book"] == book_name and t["window"] == wname
                       and t["sr_period"] is not None]
-            for cost_name, bp in bps.items():
+            for cost_name, bp in costs.items():
                 st = series_stats(w["ret"].to_numpy(), w["turnover"].to_numpy(),
                                   book.periods_per_year, bp)
                 dsr = deflated_sharpe(st.get("sr_period"), st["periods"], st.get("skew", 0),
@@ -158,8 +163,36 @@ def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFram
     rows += [{"book": b, "variant": "blocked", "window": why} for b, why in blocked.items()]
     table = pl.DataFrame(rows, infer_schema_length=None)
     table.write_csv(out / "comparison.csv")
+    variants = [{"name": "base"}, *exp["variants"]]
     (out / "manifest.json").write_text(json.dumps({
         "experiment": exp["name"], "family": exp["family"], "run_id": run_id,
         "register_hash": reg, "books": exp["books"], "variants": variants,
         "source": str(path)}, indent=1, default=str))
     return table
+
+
+def run(path: Path, runs: Path = RUNS, run_id: str | None = None) -> pl.DataFrame:
+    """Serial run in one call (tc.experiments.resumable runs the same items in parallel and
+    resumes)."""
+    exp = load(path)
+    run_id = run_id or datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = runs / exp["name"] / run_id
+    out.mkdir(parents=True, exist_ok=False)  # never overwrite a run
+    reg = register_hash()
+    variants = [{"name": "base"}, *exp["variants"]]
+    results: dict[tuple[str, str], pl.DataFrame] = {}
+    blocked = {}
+    for book_name in exp["books"]:
+        book = get_book(book_name)
+        try:
+            book.windows()
+            if hasattr(book, "panel"):
+                book.panel()
+        except BookDataMissingError as exc:  # blocked: listed in the comparison, not run
+            blocked[book_name] = str(exc)
+            continue
+        for v in variants:
+            df = run_variant(book_name, v)
+            results[(book_name, v["name"])] = df
+            write_item(out, exp, run_id, reg, book_name, v, df)
+    return finalize(path, exp, out, runs, run_id, reg, results, blocked)
