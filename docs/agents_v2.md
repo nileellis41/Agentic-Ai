@@ -1,6 +1,10 @@
 # Agents v2: Bull, Bear, Portfolio Manager on LangGraph (design, 2026-12-06)
 
-Status: design, approved direction (user 2026-12-06). Nothing here is built yet. Read with
+Status (2026-12-08): built. Every graph is a LangGraph `StateGraph`; the section 3 regression
+tests pass and the old orchestrator is retired; the experiment runner (section 4) and the
+universe sleeves (section 10) are built and tested on synthetic data; the sleeves' real data
+(Bloomberg) is not on this machine yet (`reports/universe/audit.md`). Approved direction (user
+2026-12-06). Read with
 `docs/process_map.md` (section 6 points here) and `docs/Project_Proposal_v4.md`, which wins on
 conflict. **The research question and H1 to H9 do not change.**
 
@@ -83,6 +87,18 @@ flowchart LR
   keep rule 4 (temperature 0, pinned model) but are *not* deterministic; their run-to-run
   agreement is measured, not assumed.
 
+**As built (2026-12-08).** `tc.control.event_graph.build_event_graph` (langgraph 1.1.10,
+langchain-core 1.9.1, both pinned): gate -> Bull || Bear -> PM -> Risk Manager -> Auditor ->
+book, one pass per event (equity), per week (HY, gate off) or per (date, instrument) (sleeves).
+The book node records the signed position and turnover; book construction across passes (vol
+target, gross cap, costs) is in `tc.portfolio.engine` and `tc.agents.sleeves`. LLM nodes sit at
+`graph.llm_node_position`. Regression: `tests/test_regression_graph.py` reproduces the A0b
+baseline (score-only path, 30 events; HY graph, 60 synthetic weeks) field by field, and
+`tests/test_pipeline_e2e.py::test_langgraph_reproduces_orchestrator` the v1 pipeline's saved
+outputs: both pass. The old orchestrator is retired to `tc.control.legacy`; `RunStateStore`
+stays as the run graph's resume store (`graph.run_state_store`, confirm).
+`reports/architecture/status.md` has the details.
+
 ## 4. Rules: always on vs switchable
 
 | Always on (integrity) | Switchable for the on/off study (decision rules) |
@@ -97,6 +113,16 @@ flowchart LR
 Switching off an integrity rule would leak future data and make the result meaningless, so the
 config refuses it. The study runs: all on; all decision rules off; each one off alone.
 Reported: return, Sharpe, deflated Sharpe, drawdown, turnover, trade count.
+
+**Experiment runner (2026-12-08).** `scripts/run_experiment.py experiments/<name>.yaml`
+(`tc.experiments.runner`): a base run plus variants of decision-rule switches and register
+overrides, each in its own run folder (run ID, register hash, variant), one comparison table
+per run (return, vol, Sharpe, deflated Sharpe, max drawdown, turnover, trades, at 10 and 20 bp,
+per window). Overrides live in memory for that run only; integrity rules and integrity keys
+(`decisions.INTEGRITY_KEYS`) are refused. The deflated Sharpe counts every variant ever run per
+family, book and window (`reports/experiments/ledger.jsonl`). `experiments/rule_study.yaml` is
+this section's study; `investigator_protocol` has no switch (no Investigator node in the agents
+v2 graphs). How to write one: `docs/experiments.md`.
 
 ## 5. Test bed 1: equities
 
@@ -201,6 +227,20 @@ Off: the v1 overlay's weekly whole-book call and its pre- and post-earnings trig
 prompts are frozen (`frozen_C.json`) and unchanged. Open questions:
 `docs/open_questions.md`, "2026-12-07 register migration".
 
+**Current rules (2026-12-08), replacing what the table above says where they differ:**
+- `change_method` = `cleaned_sentence_diff`: moved sentences, reformatting-only changes and number
+  tables are dropped, number-only changes kept, near-duplicate pairs (difflib ratio >= 0.9)
+  shown once as an "edited" line with the words that changed; text_features only.
+- One token limit, `max_input_tokens` = 31,488 for text_features and event_classifier (replaces
+  `max_input_chars`, retired): the whole rendered prompt counted in every served model's
+  tokenizer; run or skip decided once per event on the highest count, so every model runs the
+  same events; skips counted as over_limit. gpt-oss output limit 4,096 tokens.
+- Transcripts are not used (`documents` = Item 1A from 10-Ks, MD&A from 10-Ks and 10-Qs).
+- Outcome: entry at the next open after acceptance, exit at the close of trading day 60,
+  relative to SPY; a window reaching 2025 has no outcome (`window_in_sealed_year`); a 2026
+  window past the price data has none yet (`window_past_data_end`). Months with fewer than 10
+  events are skipped from the IC series. The verdict comes from `models.primary`.
+
 **Decisions of 2026-12-07 (Nile), applied:**
 - One gate: `alert_explainer` runs only when `graph.gate.signal` fired.
 - `event_classifier` runs on 8-K items 4.02, 2.06, 4.01, 2.05, and on 10-K/10-Q text with
@@ -251,3 +291,36 @@ vocabulary per section, frozen (`scripts/fit_text_control.py`,
 `reports/text_features/control_freeze.json`). IC uses declared signs
 (`evaluation.text_features_ic_sign`). Outcome builder: `tc.analysis.text_outcomes` (SPY-relative,
 60 trading days; not run on any result).
+
+## 10. Universe sleeves (Nile 2026-12-08)
+
+Approved scope extension (Nile 2026-12-08); the research question and H1 to H9 do not change.
+Every sleeve is quant agent books on the same LangGraph graph and node functions: one pass per
+decision date (and instrument), gate -> Bull || Bear -> PM -> Risk Manager -> Auditor -> book.
+Code: `tc.agents.sleeves`, runner books `tc.experiments.books`, evaluation
+`tc.experiments.evaluate`. Data: Bloomberg market prices, survey medians and release times
+(raw files never in git, the bundle or reports); macro data stays on ALFRED/Banxico vintages.
+
+| Sleeve | Frequency | Bull evidence (Bear = negated) | PM | Version A |
+|---|---|---|---|---|
+| Equity | monthly | momentum 12-1, 3-month BEST_EPS revision, latest surprise after its release (`base_book.bull_evidence`) | long-only tilt of the index weight by net vs a fit-window band (`sleeves.equity.tilt`, confirm), name cap 10% | SPXT |
+| HY (section 6) | weekly | book H's lists | HY weight 0..1, rest Treasuries, max weekly change | 100% HY; 60/40 HY/Treasury |
+| International bonds | monthly | momentum over vol; carry 10Y-2Y | direction from net vs band, inverse-vol weights | LEGATRUH |
+| FX | monthly | momentum over vol; 1M forward carry | same | (each pair's carry-free benchmark: none set) |
+| Commodities | monthly | momentum over vol; first/second contract carry | same | BCOMTR |
+
+- Version A: the benchmark, no agents. Version B: quant agents through the full node order;
+  the Auditor is in the graph and inactive (no LLM evidence). Version C (LLM): slots exist; for
+  equity it is built: the text_features answers join Bull/Bear as Evidence items (pre_cases),
+  signed by `evaluation.text_features_ic_sign`; B vs C on the 95 names
+  (`experiments/equity_llm.yaml`); it runs on real answers once `sleeves.equity.llm_answers`
+  names a Torch run. The plan for the other sleeves: `docs/llm_universe_plan.md`.
+- Combined book: inverse-vol risk parity over the sleeves' trailing year, macro sleeves scaled
+  by (1 + net / 4) with net clipped to -2..+2, 10% vol target, gross cap 2.0, monthly, trade at
+  the next close (`sleeves.combined.*`).
+- Return series per sleeve: `sleeves.return_series.*`. Windows: HY fit 1998-2019, others fit
+  2017-2019; test 2020-2024; 2025 sealed; 2026 reported apart (`sleeves.windows.*`, confirm).
+- Every decision rule is a switch of the experiment runner; integrity rules are not.
+- **Fit-window mismatch (reported, not changed):** section 5 says the equity fit window is
+  2016-2019; `book_builder.E.windows` says fit 2017-2019 (confirm). The sleeves use
+  `sleeves.windows.other` (2017-2019, confirm).

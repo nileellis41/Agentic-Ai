@@ -7,6 +7,7 @@ Read before any work:
 - `docs/Project_Proposal_v4.md`: hypotheses H1 to H9 and design (wins on conflict)
 - `docs/session_handoff.md`: current state, decisions, blockers, next steps
 - `docs/agents_v2.md`: approved scope extension (2026-12-06, the user is the project's sole lead): Bull/Bear/PM agents, LangGraph, the high-yield test bed. Not a conflict with the proposal; H1 to H9 unchanged
+- `docs/agents_v2.md` section 10, Universe sleeves: approved scope extension (Nile 2026-12-08): equity, HY, international bonds, FX, commodities as quant agent books on the LangGraph graph, a combined book, and the equity LLM harness. H1 to H9 unchanged
 
 ## Hard rules
 
