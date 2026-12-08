@@ -8,3 +8,7 @@ __pycache__/
 .ruff_cache/
 ~$*
 hpc/*.zip
+
+# Bloomberg (licensed): never in git or the HPC bundle
+data/manual/bloomberg/
+data/bloomberg/

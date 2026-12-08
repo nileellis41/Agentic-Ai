@@ -40,6 +40,8 @@ DATA_TABLES = (
     "data/parquet/event_classifier/going_concern_filings.parquet",
 )
 DATA_SUFFIXES = (".parquet", ".jsonl", ".csv")
+# Licensed Bloomberg data (raw files and the universe tables built from them) never ships.
+BLOOMBERG = ("data/manual/bloomberg/", "data/bloomberg/", "data/parquet/universe/")
 PERIOD_COLUMNS = frozenset({"report_date"})  # period labels, not release dates
 DATE_KEY = re.compile(r"(^|_)(date|ts|et|asof|time|day)($|_)", re.I)
 ISO = re.compile(r"^(\d{4})-\d{2}-\d{2}")
@@ -85,7 +87,8 @@ def check(root: Path, files: list[Path], sealed: int,
           skip: frozenset[str] = frozenset()) -> None:
     rel = [f.relative_to(root) for f in files]
     bad = [str(r) for r in rel if r.name.startswith(".env")
-           or (r.parts[0] == "data" and r.as_posix() not in DATA_TABLES)]
+           or (r.parts[0] == "data" and r.as_posix() not in DATA_TABLES)
+           or any(r.as_posix().startswith(x) for x in BLOOMBERG)]
     if bad:
         raise SystemExit(f"refusing to bundle {bad}")
     leaks = {str(r): h for f, r in zip(files, rel, strict=True)
