@@ -3,15 +3,19 @@ llm_roles.text_features.horizon_days (60) trading days relative to SPY, entered 
 decision time (next market open after EDGAR acceptance). Written, not run on any result until
 Nile says so.
 
-Entry: the open of the decision day. Exit: per llm_roles.text_features.outcome_exit (pending).
-The trading calendar is SPY's dates. A window that would reach into the sealed year has no
-outcome (status window_in_sealed_year); price rows in the sealed year are refused. A missing
-price is counted with a status, never filled. Prices are split-adjusted (data/parquet/prices).
+Entry: the open of the decision day. Exit: the close of the 60th trading day after entry
+(llm_roles.text_features.outcome_exit). Prices (llm_roles.text_features.outcome_prices):
+data/parquet/core_bars_open, daily opens and closes for all 95 names + SPY, split- and
+dividend-adjusted as core_bars (Alpaca adjustment=all; scripts/ingest_core_bars.py --opens).
+A subset of names is refused. The trading calendar is SPY's dates. A window that would reach
+into the sealed year has no outcome (status window_in_sealed_year); price rows in the sealed
+year are refused. A missing price is counted with a status, never filled.
 """
 
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import polars as pl
@@ -19,9 +23,10 @@ import polars as pl
 import decisions
 from tc.analysis.text_ic import outcome_column
 
-EXITS = {"open of the 60th trading day after entry": "open",
-         "close of the 60th trading day after entry": "close"}
+EXITS = {"close of the 60th trading day after entry": "close"}
+PRICES = {"fetch daily opens for all 95 names, adjusted as core_bars": "core_bars_open"}
 BENCH = "SPY"
+TABLES = Path(__file__).resolve().parents[3] / "data" / "parquet"
 
 
 class SealedYearError(RuntimeError):
@@ -36,7 +41,10 @@ def _settings() -> tuple[int, str]:
     if decisions.get("llm_roles.text_features.decision_time") != \
             "next market open after acceptance":
         raise ValueError("only decision_time = next market open after acceptance is built")
-    exit_col = EXITS[decisions.get("llm_roles.text_features.outcome_exit")]
+    exit_rule = decisions.get("llm_roles.text_features.outcome_exit")
+    if exit_rule not in EXITS:
+        raise ValueError(f"llm_roles.text_features.outcome_exit: {exit_rule!r} not built")
+    exit_col = EXITS[exit_rule]
     return int(decisions.get("llm_roles.text_features.horizon_days")), exit_col
 
 
@@ -78,3 +86,18 @@ def forward_excess(events: pl.DataFrame, prices: pl.DataFrame) -> pl.DataFrame:
             continue
         out.append({**rec, col: legs[0] - legs[1], "status": "ok"})
     return pl.DataFrame(out, infer_schema_length=None)
+
+
+def load_prices(tables: Path = TABLES) -> pl.DataFrame:
+    """symbol, date, open, close from the outcome_prices dataset. Every core_bars symbol (the 95
+    names + SPY) must be present with opens: a subset is refused (Nile 2026-12-07)."""
+    rule = decisions.get("llm_roles.text_features.outcome_prices")
+    if rule not in PRICES:
+        raise ValueError(f"llm_roles.text_features.outcome_prices: {rule!r} not built")
+    px = pl.read_parquet(tables / PRICES[rule] / "*.parquet").select(
+        "symbol", "date", "open", "close")
+    want = set(pl.read_parquet(tables / "core_bars" / "*.parquet")["symbol"].unique())
+    have = set(px.drop_nulls("open")["symbol"].unique())
+    if want - have:
+        raise ValueError(f"no open prices for {sorted(want - have)}: a subset is not scored")
+    return px

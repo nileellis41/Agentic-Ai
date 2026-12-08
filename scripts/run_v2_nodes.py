@@ -9,7 +9,8 @@ nodes and the events (each raises DecisionPending while a key it needs is pendin
 called before all are built), write the runtime fingerprint (GPUs, vLLM version, weights), then
 run every event through the graph (gate -> [LLM nodes] -> Bull || Bear -> PM -> Risk Manager ->
 Auditor). Every LLM call is a graph node; there is no direct call here. Node records (answers,
-skips, prompt hashes) go to <out>/node_records.jsonl.
+skips, prompt hashes) go to <out>/node_records.jsonl; per node, the count of calls run and of
+each skip reason (over_limit included) goes to <out>/skip_counts.json and is printed.
 
 Events: text_features, one per in-scope filing of data/parquet/text_features/
 periodic_filings.parquet; event_classifier (case study), one per 8-K of
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -123,9 +125,12 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     log = (out / "node_records.jsonl").open("a", encoding="utf-8")
 
+    counts: dict[str, Counter] = defaultdict(Counter)
+
     def record(r: dict[str, Any]) -> None:
         log.write(json.dumps(r, default=str) + "\n")
         log.flush()
+        counts[r["node"]]["ran" if r["ran"] else r["skip_reason"]] += 1
 
     with httpx.Client() as http:
         inner = vllm_backend(http, a.base_url, a.model, a.revision, a.timeout_s)
@@ -142,7 +147,10 @@ def main() -> None:
                           out / "runtime.json")
         results = [run_event(nodes, rules, e, llm) for e in events]
     log.close()
+    (out / "skip_counts.json").write_text(json.dumps(counts, indent=2, sort_keys=True))
     print(f"{len(results)} events; {backend.calls} LLM calls, {backend.cache_hits} cached")
+    for node, c in sorted(counts.items()):
+        print(f"{node}: " + ", ".join(f"{k} {v}" for k, v in sorted(c.items())))
 
 
 if __name__ == "__main__":

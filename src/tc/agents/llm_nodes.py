@@ -254,8 +254,12 @@ def filing_items(value: Any) -> tuple[frozenset[str], bool]:  # noqa: ANN401
     return items, gc
 
 
-EXCERPTS = ("paragraphs containing a phrase",
-            "the filing from the start, clipped at max_input_chars")
+EXCERPT = "paragraph containing the matched sentence, plus its section header"
+
+# A 10-K/10-Q section heading line: "Item 7. Management's ...", "PART II - ITEM 1A ...", or a
+# table cell "| ITEM 8. | ...". Same item pattern as tc.data.periodic.
+_HEADER = re.compile(r"(?im)^[ \t|]*(?:part[ \t]+i{1,3}v?[\s\.\:\-|,]*)?"
+                     r"items?[ \t]+\d{1,2}[a-c]?\b.*$")
 
 
 def gc_match(sentence: str, rule: dict[str, Any]) -> bool:
@@ -267,41 +271,57 @@ def gc_match(sentence: str, rule: dict[str, Any]) -> bool:
     return all(p.lower() in low for p in rule["same_sentence"])
 
 
-def phrase_paragraphs(text: str, rule: dict[str, Any]) -> list[str]:
-    """Paragraphs (blank-line separated) with a sentence that matches the rule, in order."""
-    return [para.strip() for para in re.split(r"\n\s*\n", text)
-            if any(gc_match(x, rule) for x in sentences(para))]
+def phrase_paragraphs(text: str, rule: dict[str, Any]) -> list[tuple[str | None, str]]:
+    """(section header, paragraph) for each blank-line-separated paragraph with a sentence that
+    matches the rule, in order. The header is the last Item heading line before the paragraph
+    (None if there is none)."""
+    out = []
+    pos = 0
+    for k, chunk in enumerate(re.split(r"(\n\s*\n)", text)):
+        start, pos = pos, pos + len(chunk)
+        para = chunk.strip()
+        if k % 2 or not para or not any(gc_match(x, rule) for x in sentences(para)):
+            continue
+        heads = [h.group(0).strip(" \t|") for h in _HEADER.finditer(text, 0, start)]
+        out.append((heads[-1] if heads else None, para))
+    return out
 
 
 def classifier_input(
     filing: Doc | None, ticker: str, asof: datetime, *, items: frozenset[str],
     going_concern: bool, phrases: dict[str, Any] | None, excerpt: str | None, max_chars: int,
     sealed: int,
-) -> NodeInput | None:
+) -> tuple[NodeInput | None, str | None]:
     """The event's filing, if public before `asof` and either an 8-K carrying one of the items,
-    or (going-concern trigger on) a 10-K/10-Q whose text contains one of the phrases."""
+    or (going-concern trigger on) a 10-K/10-Q with a sentence matching the phrases: then each
+    matching paragraph under its section header. Returns (input, None) or (None, skip reason):
+    no_listed_item, section_header_missing, over_limit (longer than max_chars: skipped, never
+    cut, the same rule as text_features)."""
     if filing is None or not point_in_time([filing], ticker, asof, sealed):
-        return None
+        return None, "no_listed_item"
     if filing.kind == "8-K":
         if not items & set(filing.items):
-            return None
-        return NodeInput(ticker=ticker, asof=asof,
-                         sections=((f"8-K items {', '.join(filing.items)}",
-                                    _clip(filing.text, max_chars)),))
-    if filing.kind in ("10-K", "10-Q") and going_concern:
+            return None, "no_listed_item"
+        inp = NodeInput(ticker=ticker, asof=asof,
+                        sections=((f"8-K items {', '.join(filing.items)}", filing.text),))
+    elif filing.kind in ("10-K", "10-Q") and going_concern:
+        if excerpt != EXCERPT:
+            raise ValueError(f"llm_roles.event_classifier.going_concern_excerpt: {excerpt!r}")
         paras = phrase_paragraphs(filing.text, phrases)
         if not paras:
-            return None
-        if excerpt == EXCERPTS[0]:
-            body = "\n\n".join(paras)
-        elif excerpt == EXCERPTS[1]:
-            body = filing.text
-        else:
-            raise ValueError(f"llm_roles.event_classifier.going_concern_excerpt: {excerpt!r}")
-        return NodeInput(ticker=ticker, asof=asof, sections=(
-            (f"{filing.kind} FY{filing.fiscal_year} Q{filing.fiscal_quarter}: going-concern "
-             "language", _clip(body, max_chars)),))
-    return None
+            return None, "no_listed_item"
+        if any(h is None for h, _ in paras):
+            return None, "section_header_missing"
+        label = (f"{filing.kind} FY{filing.fiscal_year} Q{filing.fiscal_quarter}: "
+                 "going-concern language")
+        inp = NodeInput(ticker=ticker, asof=asof, sections=tuple(
+            (f"{label} ({i} of {len(paras)})", f"{h}\n\n{para}")
+            for i, (h, para) in enumerate(paras, 1)))
+    else:
+        return None, "no_listed_item"
+    if len(inp.text()) > max_chars:
+        return None, "over_limit"
+    return inp, None
 
 
 # --- schemas and validation ---------------------------------------------------------------------
@@ -553,11 +573,11 @@ def build_event_classifier(backend: Backend, *, asof_col: str, record: Recorder)
     def node(event: dict[str, Any]) -> dict[str, Any]:
         ticker, asof = event[TICKER_KEY], event[asof_col]
         filing = event.get(FILING_KEY)
-        inp = classifier_input(filing, ticker, asof, items=items, going_concern=going_concern,
-                               phrases=phrases, excerpt=excerpt, max_chars=max_chars,
-                               sealed=sealed)
+        inp, why = classifier_input(filing, ticker, asof, items=items,
+                                    going_concern=going_concern, phrases=phrases,
+                                    excerpt=excerpt, max_chars=max_chars, sealed=sealed)
         if inp is None:
-            return _skip("event_classifier", ticker, asof, "no_listed_item", record)
+            return _skip("event_classifier", ticker, asof, why, record)
         shown = ", ".join(filing.items) if filing.kind == "8-K" else GOING_CONCERN
         extra = {"answer_enum": ", ".join(str(v) for v in values), "items": shown}
         return _call("event_classifier", backend, template, inp, extra, schema,

@@ -27,6 +27,7 @@ from tc.agents.llm_nodes import (
     filing_items,
     missing_quotes,
     parse_answer,
+    phrase_paragraphs,
     point_in_time,
     sentence_diff,
     text_features_input,
@@ -85,7 +86,8 @@ TEST_VALUES = {
     "llm_roles.event_classifier.filing_items": ["4.02", "2.06", "going-concern language"],
     "llm_roles.event_classifier.going_concern_phrases": {
         "same_sentence": ["substantial doubt", "going concern"]},
-    "llm_roles.event_classifier.going_concern_excerpt": "paragraphs containing a phrase",
+    "llm_roles.event_classifier.going_concern_excerpt":
+        "paragraph containing the matched sentence, plus its section header",
     "llm_roles.event_classifier.answer_enum": ["restatement", "other"],
     "llm_roles.event_classifier.action_map": {"restatement": "X", "other": "Y"},
     "llm_roles.event_classifier.max_input_chars": 5000,
@@ -158,12 +160,13 @@ def _quant(seen: dict) -> EventNodes:
 # --- build time: pending keys raise ------------------------------------------------------------
 
 
-def test_text_features_builds_from_the_shipped_register() -> None:
-    """Every text_features key was approved 2026-12-07 (score-only)."""
-    assert build_text_features(FakeLLM(), asof_col="asof", record=lambda r: None) is not None
+@pytest.mark.parametrize("build", [build_text_features, build_event_classifier])
+def test_node_builds_from_the_shipped_register(build) -> None:  # noqa: ANN001
+    """Every text_features and event_classifier key was approved 2026-12-07."""
+    assert build(FakeLLM(), asof_col="asof", record=lambda r: None) is not None
 
 
-@pytest.mark.parametrize("build", [build_alert_explainer, build_event_classifier])
+@pytest.mark.parametrize("build", [build_alert_explainer])
 def test_each_node_raises_while_its_keys_are_pending(build) -> None:  # noqa: ANN001
     with pytest.raises(decisions.DecisionPending):
         build(FakeLLM(), asof_col="asof", record=lambda r: None)
@@ -276,13 +279,16 @@ def test_filing_items() -> None:
 def test_event_classifier_going_concern_phrase_in_10q(approved) -> None:  # noqa: ANN001
     llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
     node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
-    q = DOCS[1].model_copy(update={"text": "Sales rose.\n\nThere is substantial doubt about "
-                                           "our ability to continue as a going concern."
-                                           "\n\nOther text."})
+    q = DOCS[1].model_copy(update={"text": "Item 1. Financial Statements\n\nSales rose.\n\n"
+                                           "Note 2. Liquidity\n\nThere is substantial doubt "
+                                           "about our ability to continue as a going concern."
+                                           " We plan to raise capital.\n\nOther text."})
     res = node(_event(filing=q))
     assert res["ran"] and res["action"] == "Y"
     shown = llm.seen[0][1]["content"]
-    assert "substantial doubt" in shown and "Sales rose" not in shown  # phrase paragraphs only
+    # the full matched paragraph under its Item heading; nothing else
+    assert "Item 1. Financial Statements" in shown and "We plan to raise capital." in shown
+    assert "Sales rose" not in shown and "Other text" not in shown
     plain = DOCS[1]  # no phrase: not run
     assert node(_event(filing=plain))["skip_reason"] == "no_listed_item"
     apart = DOCS[1].model_copy(
@@ -494,3 +500,25 @@ def test_score_only_path_logs_and_passes_through(approved) -> None:  # noqa: ANN
     out = run_event(score_only_nodes(), Rules(highvol_gate=False), _event(), llm)
     assert out["trace"][0] == "text_features" and out["final_size"] == 0.0
     assert log[0]["valid"] and log[0]["action"] is None
+
+
+def test_classifier_paragraph_header_is_last_item_heading() -> None:
+    rule = {"same_sentence": ["substantial doubt", "going concern"]}
+    text = ("PART I\n\nItem 1A. Risk Factors\n\nRisks.\n\nPART II - ITEM 7. Management's "
+            "Discussion\n\nLiquidity.\n\nSubstantial doubt exists about our going concern.")
+    assert phrase_paragraphs(text, rule) == [
+        ("PART II - ITEM 7. Management's Discussion",
+         "Substantial doubt exists about our going concern.")]
+    assert phrase_paragraphs("Substantial doubt about the going concern.", rule) == [
+        (None, "Substantial doubt about the going concern.")]
+
+
+def test_classifier_skips_missing_header_and_over_limit(approved) -> None:  # noqa: ANN001
+    """Over max_input_chars: skipped and counted as over_limit, never cut (Nile 2026-12-07)."""
+    llm = FakeLLM()
+    node = build_event_classifier(llm, asof_col="asof", record=lambda r: None)
+    bare = DOCS[1].model_copy(update={"text": "There is substantial doubt about our ability "
+                                              "to continue as a going concern."})
+    assert node(_event(filing=bare))["skip_reason"] == "section_header_missing"
+    long_8k = FILING.model_copy(update={"text": EIGHT_K + " x" * 5000})
+    assert node(_event(filing=long_8k))["skip_reason"] == "over_limit" and llm.seen == []

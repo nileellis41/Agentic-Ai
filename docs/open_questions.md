@@ -119,3 +119,26 @@ New keys: `book_builder.{E,O,H}.*` (confirm, from config/portfolio.yaml; `costs`
 `llm_roles.text_features.skip_without_prior_year` (approved),
 `llm_roles.event_classifier.going_concern_phrases`, `.going_concern_excerpt` (pending).
 Removed: `llm_risk.keep_fractions` (merged), `llm_roles.alert_explainer.gate_signal` (one gate).
+
+## 2026-12-07 decisions (Nile) applied, second set
+
+Approved: `llm_roles.text_features.outcome_exit` (close of trading day 60 after entry),
+`llm_roles.text_features.outcome_prices` (opens for all 95 names, adjusted as core_bars; fetched
+to data/parquet/core_bars_open; a subset is refused), `llm_roles.event_classifier.going_concern_excerpt`
+(the matched paragraph plus its section header). The classifier's over-limit rule was recorded
+on the existing key `llm_roles.event_classifier.max_input_chars` (note), not a new
+`over_limit` key: inputs over 60,000 characters are skipped and counted as over_limit, never
+cut; run_v2_nodes writes the counts to skip_counts.json.
+
+13. **`evaluation.control_ic_sign`: which change score is the TF-IDF control compared
+    against?** Rule approved: copy that score's sign from `evaluation.text_features_ic_sign`.
+    The control has two columns (sim_change_risk_factors, sim_change_mdna) and three LLM
+    fields are change scores with different signs. Still pending.
+    - guidance_change (+1)
+    - customer_concentration_change (-1)
+    - tone_change (+1)
+14. **Going-concern excerpt, Claude's reading, for sign-off:**
+    - "section header" = the last Item heading line before the paragraph (e.g. "PART II -
+      ITEM 7. Management's Discussion ..."), not a sub-heading inside the Item
+    - several matching paragraphs in one filing: each is shown, under its own header
+    - no Item heading before the paragraph: skipped and counted as section_header_missing
