@@ -114,6 +114,7 @@ graph:
     signal:             {status: pending, value: null, note: "was config/agentic_risk.yaml gate.rule (null); also the alert_explainer's trigger: one gate (Nile 2026-12-07)"}
     thresholds:         {status: pending, value: null, note: "was config/agentic_risk.yaml gate.thresholds (null)"}
   llm_node_position: {status: approved, value: {text_features: pre_cases, event_classifier: log_only}, by: nile, date: 2026-12-07, note: "text_features output goes to Bull/Bear as evidence items; in score_only mode it is logged only. event_classifier: logged only, outside the book path"}
+  regression_sample: {status: confirm, value: "score-only: first 20 text_features + first 10 event_classifier events, stub backend seed 20261208, synthetic token counts; HY: 60 synthetic weeks, seed 20261208", note: "Claude 2026-12-08 (A0b; not Nile's): the section 3 regression baseline (tc.control.regression, tests/regression/). The HY sample is synthetic because panel_H has never been built (no HY data step output); replace with real weeks when the HY panel exists"}
   score_only_path: {status: approved, value: "gate bypass -> text_features -> log; Bull/Bear/PM pass through", by: nile, date: 2026-12-07, note: "base_book bull_evidence, bear_evidence, pm_rule stay pending"}
 
 books:
