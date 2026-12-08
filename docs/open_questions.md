@@ -285,3 +285,29 @@ counting (one encode per distinct tokenizer + per-model overhead, 50 full-render
 model) took 146 s vs 98 s for a full render of every model (0.67x: slower at that size,
 dominated by the checks); counts identical. On the full 3,777 prompts the three Llama models
 took 163 s together; no clean full-render timing to compare.
+
+## 2026-12-08 LangGraph, rules as configuration, universe sleeves (Nile)
+
+Blocked: none of the Bloomberg files is on this laptop (reports/universe/audit.md). Every sleeve,
+the combined book, the A vs B tables, the rule study and placebo on real data wait for them.
+Tell Claude the path (USB or OneDrive folder) and it runs B1/B2 (loaders, return series), then
+the experiments.
+
+Confirm keys added (Claude's choices, each undone by changing the key):
+- graph.regression_sample: the regression baseline's samples; the HY sample is synthetic
+  (panel_H was never built).
+- graph.run_state_store: RunStateStore kept as the run graph's resume store; the old
+  orchestrator retired (section 3).
+- sleeves.equity.tilt: the tilt formula w = index weight x max(0, 1 + clip(net / band, -1, 1)).
+- sleeves.equity.max_tilt (2.0), sleeves.macro.max_position (1.0): pm_limits bounds.
+- sleeves.combined.sleeve_net: a macro sleeve's net = mean of its instruments' nets.
+- sleeves.combined.vol_window: 12 months for the vol target's trailing vol.
+- Nile's own "(confirm)" values: sleeves.windows.hy, sleeves.windows.other,
+  sleeves.benchmarks.spy_standin (SPXT), sleeves.benchmarks.sixty_forty (60/40 SPXT/LEGATRUH).
+Pending: sleeves.equity.llm_answers (the Torch run whose answers version C reads).
+
+Spec conflicts (reports/architecture/spec_compliance.md): size_only_shrinks switchable
+(section 4) vs never enlarge (section 2); RunStateStore vs the orchestrator (section 3); equity
+fit window 2016-2019 (section 5) vs book_builder.E.windows 2017-2019.
+Not migrated to the graph (pre-existing): the V1 enhanced index, alloc and the v1 overlay.
+Version C's active Auditor needs llm_roles.auditor and auditor.role_for_llm_cuts (pending).
