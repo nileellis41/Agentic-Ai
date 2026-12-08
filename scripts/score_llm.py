@@ -64,6 +64,7 @@ def main() -> None:
     if res["dry_run"]:  # stub answers: their own family, never the real one (runner.check_family)
         from tc.experiments.runner import STUB_FAMILY_SUFFIX
         exp["family"] += STUB_FAMILY_SUFFIX
+        exp["name"] += STUB_FAMILY_SUFFIX  # its run folders: reports/experiments/equity_llm_stub/
     for v in exp["variants"]:
         v.setdefault("overrides", {})["sleeves.equity.llm_answers"] = [str(r) for r in a.runs]
     tmp = out / "equity_llm.yaml"
