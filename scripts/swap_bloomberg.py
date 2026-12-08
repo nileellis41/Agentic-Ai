@@ -112,6 +112,7 @@ def main() -> None:
         data = ROOT / "data" / "parquet" / f"universe_{a.tag}"  # a test: main data untouched
     os.environ["TC_UNIVERSE_DIR"] = str(data)       # every step below reads and writes here
     os.environ["TC_UNIVERSE_REPORTS"] = str(reports)
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")  # steps print non-ASCII names to a log
     print(f"tag {a.tag}: data {data}, reports {reports}", flush=True)
     py("scripts/audit_bloomberg.py", str(a.folder))
     choice = decisions_from_audit(a.folder, reports)
