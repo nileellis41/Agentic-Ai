@@ -6,7 +6,8 @@ pending):
 1. Render every prompt once (no model, login node):
        uv run --offline python scripts/run_v2_nodes.py --render-prompts \
            --nodes text_features event_classifier --out reports/v2_nodes/prompts
-   -> prompts.jsonl (one rendered prompt per event with an input), render_skips.jsonl (events
+   -> prompts.jsonl (one rendered prompt per event with an input), prompts_index.csv (node,
+   event_id, ticker, form, year of each), render_skips.jsonl (events
    without an input and why), models.json (served models, their chat-template arguments and the
    register hash the prompts were rendered under).
 2. Count them with every served model's tokenizer: hpc/count_prompt_tokens.py ->
@@ -245,7 +246,9 @@ def render_prompts(nodes: list[str], out: Path,
     out.mkdir(parents=True, exist_ok=True)
     counts: dict[str, Counter] = defaultdict(Counter)
     with (out / "prompts.jsonl").open("w", encoding="utf-8") as fp, \
-            (out / "render_skips.jsonl").open("w", encoding="utf-8") as fs:
+            (out / "render_skips.jsonl").open("w", encoding="utf-8") as fs, \
+            (out / "prompts_index.csv").open("w", encoding="utf-8") as fi:
+        fi.write("node,event_id,ticker,form,year\n")
         for e in events:
             node = node_of(e)
             spec = specs.get(node)
@@ -260,6 +263,7 @@ def render_prompts(nodes: list[str], out: Path,
                 continue
             fp.write(json.dumps({**row, "prompt_hash": prompt_hash(msgs), "messages": msgs})
                      + "\n")
+            fi.write(f"{node},{e['event_id']},{e['ticker']},{row['form']},{row['year']}\n")
             counts[node]["rendered"] += 1
     (out / "models.json").write_text(json.dumps(
         {"prompt_register_hash": prompt_register_hash(), "nodes": nodes,

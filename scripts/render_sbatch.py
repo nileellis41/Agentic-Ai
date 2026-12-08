@@ -58,4 +58,5 @@ if __name__ == "__main__":
     for p in done:
         print(p.relative_to(ROOT))
     for m in waiting:
-        print(f"waiting: {m} (hpc.serving.{SERVED[m].job} is {decisions.status(f'hpc.serving.{SERVED[m].job}')})")
+        key = f"hpc.serving.{SERVED[m].job}"
+        print(f"waiting: {m} ({key} is {decisions.status(key)})")

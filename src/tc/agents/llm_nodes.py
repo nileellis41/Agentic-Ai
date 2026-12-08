@@ -679,7 +679,8 @@ def _call(
     counts = tokens.counts(messages)
     runs, top, top_model = run_or_skip(counts, limit)
     base = {"node": spec.node, "event_id": event_id, "ticker": inp.ticker,
-            "asof": inp.asof.isoformat(), "prompt_tokens": counts, "prompt_tokens_max": top, "prompt_tokens_max_model": top_model,
+            "asof": inp.asof.isoformat(), "prompt_tokens": counts, "prompt_tokens_max": top,
+            "prompt_tokens_max_model": top_model,
             "max_input_tokens": limit}
     if not runs:
         res = {**base, "ran": False, "skip_reason": "over_limit", "valid": False, "answer": None,

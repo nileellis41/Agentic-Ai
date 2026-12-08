@@ -221,3 +221,46 @@ def skipped_tail_control_ic(control: pl.DataFrame, outcomes: pl.DataFrame,
         out.append(ic.with_columns(pl.lit(name).alias("subset"),
                                    pl.lit(sub.height).alias("filings")))
     return pl.concat(out, how="diagonal_relaxed")
+
+
+def incremental_ic_by_form(df: pl.DataFrame, feature: str, controls: dict[str, list[str]],
+                           outcome: str, form_col: str = "form") -> dict[str, float]:
+    """evaluation.incremental_ic_controls (Nile 2026-12-08): controls per form (10-K: both TF-IDF
+    controls + V1 composite; 10-Q: MD&A + V1 composite). Per calendar month (months below
+    ic_min_cross_section counted and skipped), the feature's ranks (declared sign applied) are
+    regressed on the controls' ranks within each form (OLS with an intercept; a form with too
+    few rows for its regression is left out of that month), and the pooled residuals are
+    rank-correlated with the outcome. Mean, t-stat and hit rate over months."""
+    import numpy as np
+
+    sign = feature_signs([feature])[feature]
+    minimum = min_cross_section()
+    d = df.drop_nulls([feature, outcome, form_col]).with_columns(
+        pl.col("date").dt.truncate("1mo").alias("_g"))
+    ics, below = [], 0
+    for _, g in d.group_by("_g"):
+        if g.height < minimum:
+            below += 1
+            continue
+        res, ys = [], []
+        for form, cols in controls.items():
+            h = g.filter(pl.col(form_col) == form).drop_nulls(cols)
+            if h.height <= len(cols) + 2:
+                continue
+            x = np.column_stack([np.ones(h.height)] + [h[c].rank("average").to_numpy()
+                                                       for c in cols])
+            f = (h[feature].cast(pl.Float64) * sign).rank("average").to_numpy()
+            res.append(f - x @ np.linalg.lstsq(x, f, rcond=None)[0])
+            ys.append(h[outcome].to_numpy())
+        if not res:
+            continue
+        r = pl.DataFrame({"a": np.concatenate(res), "b": np.concatenate(ys)}).select(
+            pl.corr("a", "b", method="spearman"))[0, 0]
+        if r is not None and not math.isnan(r):
+            ics.append(float(r))
+    n = len(ics)
+    mean = sum(ics) / n if n else float("nan")
+    sd = math.sqrt(sum((v - mean) ** 2 for v in ics) / (n - 1)) if n > 1 else float("nan")
+    return {"feature": feature, "groups": n, "groups_below_min": below, "mean_ic": mean,
+            "t_stat": mean / (sd / math.sqrt(n)) if n > 1 and sd > 0 else float("nan"),
+            "hit_rate": sum(v > 0 for v in ics) / n if n else float("nan")}

@@ -212,3 +212,76 @@ Open (Claude's reading, implemented, for Nile to confirm or change):
 34.  Serving settings kept for the three new models (2 x H200, bf16, TP 2). Llama 3.1 8B needs
      one GPU, not two; Llama 4 Scout in bf16 is about 218 GB of weights on 282 GB of GPU memory,
      tight for the KV cache. Neither is changed without Nile.
+
+## 2026-12-08 v2 "ready to submit" steps 1-14 (Nile)
+
+Approved and recorded (by: nile, 2026-12-08): cleaned sentence diff (change_method,
+near_duplicate_measure, near_duplicate_threshold 0.9); max_input_chars of both nodes retired;
+max_input_tokens 31,488 for both nodes (no YaRN); llm_client.max_output_tokens_by_model
+{gpt-oss-120b: 4096}; ic_min_cross_section 10; evaluation.skipped_tail_control_ic;
+hpc.test_sample (run set, 5 longest, n_default 50); hpc.serving for llama, qwen, gptoss,
+llama31_8b (1 x H200), llama33_70b; going_concern_labels and the role note. hpc.gres retired
+(replaced by hpc.serving.<job>.gres).
+
+Choices Claude made that the instructions did not cover, each a `confirm` key in the register
+(each one is undone by changing that key):
+
+1. `hpc.serving.llama4_scout` = 2 x H200. Claude cannot reach Torch (NYU login + Duo), so the
+   --test-only check was not run. Run on the login node:
+
+       sbatch --test-only --account=torch_pr_1393_tandon_advanced --partition=h200_tandon \
+           --gres=gpu:h200:4 --cpus-per-task=16 --mem=128G --time=04:00:00 --wrap="hostname"
+
+   Accepted ("Job ... to start at ..."): set the key to gpu:h200:4 and approve it. Rejected:
+   approve it as is. Until then no Scout job file is rendered or submitted.
+2. `llm_roles.text_features.cleanup_details`: how the table cut, near-duplicate pairing and the
+   edited-line format work where the instruction left them open.
+3. `models.training_cutoff`: per-model cutoffs from docs/overlay_v2_prereg.md (to verify on the
+   model cards); Qwen2.5 states none, its release month 2024-09 is used (fewer years count).
+4. `evaluation.incremental_ic_controls`: sim_change_mdna (sim_change_risk_factors is null for
+   every 10-Q) and V1's composite score at the last month-end before the decision (the three
+   V1 z-scores are not stored separately).
+5. `evaluation.pass_rule_unit`: the pass rule is checked per (model, feature).
+6. `hpc.token_count_host`: prompts are rendered and counted on the login node, in the vLLM
+   container, once per bundle.
+7. `llm_roles.event_classifier.going_concern_label_unit`: one label row per matching paragraph
+   (44 in 37 filings); mixed-label filings are listed apart in the comparison.
+
+Real scoring (scripts/score_run.py) reads 3-5 and refuses until they are approved; the stub dry
+run reads them with `decisions.get(..., dry_run=True)` and lists them in its report.
+
+Other notes:
+- The local coverage report counts Llama 3.1/3.3/4 with the unsloth mirrors' tokenizer files
+  (Meta's repositories are gated) and Llama 3.1 70B with the 8B files (same tokenizer and chat
+  template). On Torch the counts come from the real snapshots inside the vLLM container, so the
+  run set there can differ slightly; the job records vLLM's own count for every prompt
+  (prompt_tokens_server) and run_summary.json reports how many differ.
+- gpt-oss: vLLM may render its prompt with the Harmony format rather than the Hugging Face chat
+  template; the difference is caught by the same server count.
+- Added dependencies: matplotlib (report charts), transformers (dev group: local token counts).
+
+## Deferred equity LLM work (resume after this task)
+
+Nile 2026-12-08 stopped the v2 "ready to submit" task to start the LangGraph / sleeves task.
+Approved and recorded before stopping: token counting grouped by tokenizer file hash with the
+chat-template overhead measured once per model (hpc.token_count_method); Llama 4 Scout 2 x H200
+for now (hpc.serving.llama4_scout); Qwen training cutoff 2024-09 (models.training_cutoff);
+incremental-IC controls per form plus V1's composite (evaluation.incremental_ic_controls);
+verdict from models.primary, passes vs chance reported (evaluation.pass_rule_unit;
+evaluation.chance_pass_method is confirm).
+
+Deferred steps of that task, in order:
+- Step 4: coverage report (scripts/token_coverage.py is written; local counts for all six
+  models are in data/v2_nodes/prompts/prompt_tokens.csv). Preliminary (two models):
+  text_features 3,130 run / 512 skipped at 31,488; event_classifier 135 / 0.
+- Step 6: test-job sample spread (code done; report the spread from the counts).
+- Step 10: stub end-to-end dry run.
+- Step 11: scripts/score_run.py run on the dry run; control-only IC (scripts/score_control.py).
+- Step 12: scripts/make_report.py from the dry run and the control-only results.
+- Step 14: wrap-up (sheet, tests, bundle, report).
+
+Token-count speed-up, measured 2026-12-08 on the laptop: on 400 sampled prompts, grouped
+counting (one encode per distinct tokenizer + per-model overhead, 50 full-render checks per
+model) took 146 s vs 98 s for a full render of every model (0.67x: slower at that size,
+dominated by the checks); counts identical. On the full 3,777 prompts the three Llama models
+took 163 s together; no clean full-render timing to compare.

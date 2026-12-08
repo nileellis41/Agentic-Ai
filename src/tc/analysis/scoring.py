@@ -26,7 +26,7 @@ from tc.analysis.text_ic import (
     CONTROL_COLUMNS,
     baseline_table,
     control_features,
-    incremental_ic,
+    incremental_ic_by_form,
     outcome_column,
     score_ic,
     skipped_tail_control_ic,
@@ -176,9 +176,20 @@ def _ic_years(feats: pl.DataFrame, outcomes: pl.DataFrame, years: list[int]) -> 
     return pl.concat(out, how="diagonal_relaxed") if out else pl.DataFrame()
 
 
+def chance_pass(groups_per_year: list[int]) -> float:
+    """evaluation.chance_pass_method: P(pass) without signal = product over years of
+    P(t > 2 | months - 1 degrees of freedom) x 0.5 (incremental IC > 0)."""
+    from scipy.stats import t as student_t
+    p = 0.5
+    for n in groups_per_year:
+        p *= float(student_t.sf(2.0, n - 1)) if n > 1 else 0.0
+    return p
+
+
 def pass_status(ic_years: pl.DataFrame, incr: pl.DataFrame) -> pl.DataFrame:
     """evaluation.text_features_pass_rule per feature (evaluation.pass_rule_unit): every year
-    with an IC has mean > 0 and t > 2, and the pooled incremental IC is > 0."""
+    with an IC has mean > 0 and t > 2, and the pooled incremental IC is > 0. p_chance: the
+    probability of passing without signal (chance_pass)."""
     rows = []
     for f in sorted(set(ic_years["feature"])) if ic_years.height else []:
         y = ic_years.filter((pl.col("feature") == f) & (pl.col("groups") > 0))
@@ -191,7 +202,8 @@ def pass_status(ic_years: pl.DataFrame, incr: pl.DataFrame) -> pl.DataFrame:
         inc_ok = not math.isnan(inc_ic) and inc_ic > 0
         rows.append({"feature": f, "years": y.height, "years_pass": years_ok,
                      "incremental_ic": inc_ic, "incremental_pass": inc_ok,
-                     "status": "pass" if years_ok and inc_ok else "fail"})
+                     "status": "pass" if years_ok and inc_ok else "fail",
+                     "p_chance": chance_pass([int(n) for n in y["groups"]])})
     return pl.DataFrame(rows)
 
 
@@ -227,6 +239,28 @@ def funnel(run: Run, outcomes: pl.DataFrame, table: pl.DataFrame | None = None
     return out
 
 
+def filing_forms() -> pl.DataFrame:
+    """accession -> form (10-K, 10-Q) from the text_features filing table."""
+    return pl.read_parquet(ROOT / "data" / "parquet" / "text_features" /
+                           "periodic_filings.parquet", columns=["accession", "form"])
+
+
+def verdict(models: dict[str, Any], primary: list[str]) -> dict[str, Any]:
+    """The verdict comes from models.primary (Nile 2026-12-08); the other models are robustness
+    checks. Per set: tests, tests passed, passes expected by chance (sum of p_chance)."""
+    out = {}
+    for name, members in (("primary", [m for m in models if m in primary]),
+                          ("robustness", [m for m in models if m not in primary])):
+        tests = [(m, r) for m in members for r in models[m]["pass"].to_dicts()
+                 if r.get("status") in ("pass", "fail")]
+        out[name] = {"models": members, "tests": len(tests),
+                     "passed": sum(r["status"] == "pass" for _, r in tests),
+                     "expected_by_chance": round(sum(r["p_chance"] for _, r in tests), 4),
+                     "passing": [f"{m}: {r['feature']}" for m, r in tests
+                                 if r["status"] == "pass"]}
+    return out
+
+
 def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFrame | None,
                prices: pl.DataFrame | None = None, panel: pl.DataFrame | None = None,
                allow_mixed: bool = False) -> dict[str, Any]:
@@ -235,8 +269,11 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
     dry = all(r.model == STUB for r in runs)
     reader = Reader(dry_run=dry)
     reader.get("evaluation.text_features_pass_rule")
-    reader.get("evaluation.pass_rule_unit")
-    controls = list(reader.get("evaluation.incremental_ic_controls"))
+    unit = reader.get("evaluation.pass_rule_unit")
+    reader.get("evaluation.chance_pass_method")
+    controls = {k: list(v) for k, v in reader.get("evaluation.incremental_ic_controls").items()}
+    primary = list(decisions.get(f"models.{unit['verdict_models']}"))
+    forms = filing_forms()
     seen = check_compatible(runs, allow_mixed)
     y = outcome_column()
     out: dict[str, Any] = {"hashes": seen, "dry_run": dry, "models": {}}
@@ -254,7 +291,8 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
         ctl_ic = _ic_years(ctl.with_columns(pl.lit(None).alias("event_id")), oc, post)
         base = []
         for yr in sorted(set(ic["year"])) if ic.height else []:
-            rows = pl.concat([ic.filter(pl.col("year") == yr), ctl_ic.filter(pl.col("year") == yr)],
+            rows = pl.concat([ic.filter(pl.col("year") == yr),
+                              ctl_ic.filter(pl.col("year") == yr)],
                              how="diagonal_relaxed")
             try:
                 base.append(baseline_table(rows).with_columns(pl.lit(yr).alias("year")))
@@ -263,15 +301,21 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
         df = (feats.filter(pl.col("date").dt.year().is_in(post))
               .join(oc.select("event_id", y), on="event_id")
               .join(control.select("accession", *CONTROL_COLUMNS),
-                    left_on="event_id", right_on="accession", how="left"))
-        if V1_COL in controls:
+                    left_on="event_id", right_on="accession", how="left")
+              .join(forms, left_on="event_id", right_on="accession", how="left"))
+        if any(V1_COL in c for c in controls.values()):
             df = with_v1(df, v1_panel() if panel is None else panel)
         fcols = [c for c in feats.columns if c not in ("date", "ticker", "event_id")]
-        incr = pl.DataFrame([incremental_ic(df.with_columns(
+        incr = pl.DataFrame([incremental_ic_by_form(df.with_columns(
             pl.col(f).cast(pl.Float64)), f, controls, y) for f in fcols]) if df.height else \
             pl.DataFrame()
+        in_post = pl.col("date").dt.year().is_in(post)
+        pooled = (pl.concat([score_ic(feats.filter(in_post).drop("event_id"), oc),
+                             score_ic(ctl.filter(in_post), oc)], how="diagonal_relaxed")
+                  if post and feats.height else pl.DataFrame())
         out["models"][run.model] = {
             "run": str(run.path), "label": run.manifest.get("label"),
+            "manifest": run.manifest, "ic_pooled": pooled,
             "post_cutoff_years": post, "ic_by_year": ic, "control_ic_by_year": ctl_ic,
             "baseline": pl.concat(base) if base else pl.DataFrame(),
             "incremental": incr, "pass": pass_status(ic, incr), "rates": rates(run),
@@ -280,6 +324,7 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
     if runs_flag is not None and all_out:
         oc_all = pl.concat(all_out).unique("event_id")
         out["skipped_tail"] = skipped_tail_control_ic(control, oc_all, runs_flag)
+    out["verdict"] = verdict(out["models"], primary)
     out["confirm_keys_read"] = sorted(set(reader.confirm_read))
     out["controls"] = controls
     return out
@@ -288,16 +333,17 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
 def write_scores(res: dict[str, Any], out: Path) -> None:
     """CSV per table and scores.json (scalars) in `out`."""
     out.mkdir(parents=True, exist_ok=True)
-    js: dict[str, Any] = {k: res[k] for k in ("hashes", "dry_run", "confirm_keys_read",
+    js: dict[str, Any] = {k: res[k] for k in ("hashes", "dry_run", "confirm_keys_read", "verdict",
                                               "controls")}
     js["models"] = {}
     for model, m in res["models"].items():
         tag = model.replace("/", "_")
-        for k in ("ic_by_year", "control_ic_by_year", "baseline", "incremental", "pass"):
+        for k in ("ic_pooled", "ic_by_year", "control_ic_by_year", "baseline", "incremental",
+                  "pass"):
             if isinstance(m[k], pl.DataFrame) and m[k].height:
                 m[k].write_csv(out / f"{tag}_{k}.csv")
         js["models"][model] = {k: m[k] for k in ("run", "label", "post_cutoff_years", "rates",
-                                                 "funnel")}
+                                                 "funnel", "manifest")}
         js["models"][model]["pass"] = m["pass"].to_dicts() if m["pass"].height else []
     if isinstance(res.get("skipped_tail"), pl.DataFrame):
         res["skipped_tail"].write_csv(out / "skipped_tail_control_ic.csv")

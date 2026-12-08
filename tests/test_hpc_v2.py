@@ -399,7 +399,8 @@ def test_test_sample_even_spacing_plus_longest() -> None:
     assert m.test_sample(events, 500, lambda e: 1) == sorted(events, key=lambda e: e["event_id"])
     s = m.sample_spread(picked, lambda e: int(e["event_id"][1:]))
     assert s["events"] == 10 and s["forms"] == {"10-Q": 10}
-    assert s["max_prompt_tokens"]["max"] == 99 and s["companies"] == len({e["ticker"] for e in picked})
+    assert s["max_prompt_tokens"]["max"] == 99
+    assert s["companies"] == len({e["ticker"] for e in picked})
 
 
 def test_run_set_drops_over_limit_events(register) -> None:  # noqa: ANN001

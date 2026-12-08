@@ -216,6 +216,24 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
     "hpc.serving.llama4_scout": ("HPC", "GPUs for Llama 4 Scout (4 x H200 if sbatch "
                                  "--test-only accepts gpu:h200:4, else 2)",
                                  [], "the llama4_scout job file (not rendered until approved)", 2),
+    "llm_roles.text_features.cleanup_details": ("text_features", "cleaned-diff details the "
+                                                "instruction left open (table cut, pairing, "
+                                                "edited-line format)", [],
+                                                "text_features prompts (all models)", 7),
+    "llm_roles.event_classifier.going_concern_label_unit": ("event_classifier", "one label row "
+                                                            "per paragraph; mixed filings apart",
+                                                            [], "going-concern comparison", 1),
+    "models.training_cutoff": ("evaluation", "training cutoff per model: which years count",
+                               [], "every scored LLM result (score_run refuses until approved)",
+                               6),
+    "evaluation.incremental_ic_controls": ("evaluation", "controls of the incremental IC in the "
+                                           "pass rule", [], "text_features verdict", 5),
+    "evaluation.pass_rule_unit": ("evaluation", "the pass rule checked per (model, feature)", [],
+                                  "text_features verdict", 5),
+    "evaluation.chance_pass_method": ("evaluation", "how 'passes expected by chance' is "
+                                      "computed", [], "report only (verdict unchanged)", 2),
+    "hpc.token_count_host": ("HPC", "where prompts are rendered and counted before the jobs",
+                             [], "submit scripts", 2),
     "cases.scaler_min_obs": ("book builder", "fewest fit-window rows per evidence column",
                              ["keep current (20)", "another minimum"],
                              "scaler fit for every book", 4),

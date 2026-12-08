@@ -10,29 +10,29 @@ import pytest
 
 import decisions
 from tc.agents.llm_nodes import (
+    NEAR_DUP_MEASURE,
     PROMPTS,
     ActionMapError,
     Doc,
     MarketDataInPromptError,
+    PromptNotCountedError,
     SealedYearError,
     Template,
+    TokenTable,
     alert_action,
     build_alert_explainer,
     build_event_classifier,
     build_text_features,
     check_text_only,
     classifier_action,
+    cleaned_sentence_diff,
     enum_schema,
     features_schema,
     filing_items,
     missing_quotes,
+    number_table_span,
     parse_answer,
     phrase_paragraphs,
-    NEAR_DUP_MEASURE,
-    PromptNotCountedError,
-    TokenTable,
-    cleaned_sentence_diff,
-    number_table_span,
     point_in_time,
     sentence_diff,
     served_models,
@@ -230,7 +230,8 @@ def test_node_position_pending_blocks_the_graph(approved) -> None:  # noqa: ANN0
 def test_score_only_logs_features_without_action(approved) -> None:  # noqa: ANN001
     approved.set({"llm_roles.text_features.action_map": "score_only"})
     log: list = []
-    res = build_text_features(FakeLLM(), asof_col="asof", record=log.append, tokens=TOKENS)(_event())
+    res = build_text_features(FakeLLM(), asof_col="asof", record=log.append,
+                              tokens=TOKENS)(_event())
     assert res["valid"] and res["answer"]["control_issue"] == "yes" and res["action"] is None
 
 
@@ -242,7 +243,8 @@ def test_node_without_a_position_is_pending(approved) -> None:  # noqa: ANN001
 
 def test_disabled_node_is_not_built(approved) -> None:  # noqa: ANN001
     approved.set({"llm_roles.alert_explainer.enabled": False})
-    assert build_alert_explainer(FakeLLM(), asof_col="asof", record=lambda r: None, tokens=TOKENS) is None
+    assert build_alert_explainer(FakeLLM(), asof_col="asof", record=lambda r: None,
+                                 tokens=TOKENS) is None
 
 
 # --- wiring -------------------------------------------------------------------------------------
@@ -676,10 +678,12 @@ def test_going_concern_excerpt_label_is_read_from_the_register(approved) -> None
     q = DOCS[1].model_copy(update={"text": "Item 7. MD&A\n\nThere is substantial doubt about our "
                                            "ability to continue as a going concern."})
     llm = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
-    build_event_classifier(llm, asof_col="asof", record=lambda r: None, tokens=TOKENS)(_event(filing=q))
+    build_event_classifier(llm, asof_col="asof", record=lambda r: None,
+                           tokens=TOKENS)(_event(filing=q))
     assert f"[10-Q filed {q.release_ts:%Y-%m-%d}: going-concern language (1 of 1)]" in \
         llm.seen[0][1]["content"]
     approved.set({"llm_roles.event_classifier.excerpt_label": "<form>: going-concern language"})
     llm2 = FakeLLM({"which class": {"answer": "other", "evidence": ["substantial doubt about"]}})
-    build_event_classifier(llm2, asof_col="asof", record=lambda r: None, tokens=TOKENS)(_event(filing=q))
+    build_event_classifier(llm2, asof_col="asof", record=lambda r: None,
+                           tokens=TOKENS)(_event(filing=q))
     assert "[10-Q: going-concern language (1 of 1)]" in llm2.seen[0][1]["content"]
