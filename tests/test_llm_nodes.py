@@ -32,6 +32,7 @@ from tc.agents.llm_nodes import (
     missing_quotes,
     number_table_span,
     parse_answer,
+    QuoteRule,
     phrase_paragraphs,
     point_in_time,
     sentence_diff,
@@ -404,6 +405,51 @@ def test_evidence_quotes_must_appear_in_input() -> None:
     ans, why = parse_answer('```json\n{"answer": "a", "evidence": ["made up"]}\n```', s, src)
     assert ans is None and why.startswith("quote_not_in_input")
     assert parse_answer("cut it", s, src) == (None, "not_json")
+
+
+LOOSE = QuoteRule("letters_digits_ellipsis", 20)
+
+
+def test_quote_rule_letters_digits_and_ellipsis() -> None:
+    src = ("The well-known Company said: “demand was weak.” Revenue fell in the fourth "
+           "quarter of fiscal 2024. Refer to Note 8 for details on the restructuring plan.")
+    wf, ld = QuoteRule("word_for_word"), QuoteRule("letters_digits")
+    q_typo = "well‑known Company said: \"demand  was weak.\""
+    assert missing_quotes([q_typo], src, wf) == [q_typo]
+    assert missing_quotes([q_typo], src, ld) == []
+    assert missing_quotes(["Refer to Note 10"], src, LOOSE) == ["Refer to Note 10"]  # word changed
+    assert missing_quotes(["ell-known company"], src, LOOSE) == ["ell-known company"]  # part word
+    joined = "Revenue fell in the fourth quarter ... Note 8 for details on the restructuring"
+    assert missing_quotes([joined], src, ld) == [joined]
+    assert missing_quotes([joined], src, LOOSE) == []
+    assert missing_quotes(["Note 8 for details on the restructuring ... Revenue fell in the "
+                           "fourth quarter"], src, LOOSE) != []                    # order
+    assert missing_quotes(["Revenue fell ... restructuring plan"], src, LOOSE) != []  # < 20
+    assert missing_quotes(["demand was weak…"], src, LOOSE) == []           # one piece
+
+
+def test_answer_parsing_rules() -> None:
+    s = features_schema({"g": {"type": "enum", "values": [-1, 0, 1]}, "b": {"type": "bool"}})
+    src = "The board approved a buyback."
+    ok = '{"g": "0", "b": "false", "evidence": ["approved a buyback"]}'
+    kw = {"quote_rule": QuoteRule("word_for_word")}
+    assert parse_answer(ok, s, src, parsing="strict", **kw)[1].startswith("schema")
+    ans, why = parse_answer(ok, s, src, parsing="text_values", **kw)
+    assert why is None and ans.g == 0 and ans.b is False
+    for bad in ('"+1"', '" 0"', '"2"'):
+        assert parse_answer(ok.replace('"0"', bad), s, src, parsing="text_values",
+                            **kw)[1].startswith("schema")
+    assert parse_answer(ok.replace('"false"', '"False"'), s, src, parsing="text_values",
+                        **kw)[1].startswith("schema")
+    wrapped = f"Here is the JSON object:\n\n```\n{ok}\n```"
+    assert parse_answer(wrapped, s, src, parsing="text_values", **kw) == (None, "not_json")
+    assert parse_answer(wrapped, s, src, parsing="text_values_and_extract", **kw)[1] is None
+    assert parse_answer(f"{ok}\n{ok}", s, src, parsing="text_values_and_extract",
+                        **kw) == (None, "several_json_objects")
+    cut = '{"g": 0, "b": false, "evidence": ["approved a buyback"], "x": {"y": 1}, "z": '
+    assert parse_answer(cut, s, src, parsing="text_values_and_extract", **kw) == (None, "not_json")
+    assert parse_answer("no json", s, src, parsing="text_values_and_extract",
+                        **kw) == (None, "not_json")
 
 
 def test_invalid_answer_has_no_action_and_is_recorded(approved) -> None:  # noqa: ANN001

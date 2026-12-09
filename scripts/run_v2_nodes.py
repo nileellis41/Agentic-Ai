@@ -395,6 +395,8 @@ def run_summary(model: str, n_all: int, n_run: int, wall: float, calls: int, cac
         nodes[node] = {
             "ran": ran, "valid": a["valid"], "invalid": a["invalid"],
             "invalid_rate": round(a["invalid"] / ran, 4) if ran else None,
+            "valid_strict": a["valid_strict"],
+            "valid_strict_rate": round(a["valid_strict"] / ran, 4) if ran else None,
             "finish_reason_length": a["finish_reason_length"],
             "finish_reason_length_rate": round(a["finish_reason_length"] / ran, 4) if ran else None,
             "output_tokens": a["output_tokens"],
@@ -435,6 +437,7 @@ def run_job(*, nodes: list[str], backend: Any, events: list[dict[str, Any]],  # 
         if r["ran"]:
             a = answers[r["node"]]
             a["valid" if r["valid"] else "invalid"] += 1
+            a["valid_strict"] += bool(r.get("valid_strict"))
             if not r["valid"]:
                 a[f"invalid_reason: {str(r['invalid_reason']).split(':')[0]}"] += 1
             if r.get("finish_reason") == "length":

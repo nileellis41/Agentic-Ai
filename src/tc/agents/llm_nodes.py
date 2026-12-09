@@ -23,6 +23,8 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import typing
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -541,13 +543,123 @@ def field_spec_text(fields: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def missing_quotes(quotes: Sequence[str], source: str) -> list[str]:
-    """Quotes that do not appear word for word in the input (empty quotes count as missing)."""
-    return [q for q in quotes if not q.strip() or q not in source]
+QUOTE_RULES = ("word_for_word", "letters_digits", "letters_digits_ellipsis")
+PARSING_RULES = ("strict", "text_values", "text_values_and_extract")
+_ELLIPSIS = re.compile(r"\.\.\.|…")
 
 
-def parse_answer(text: str, schema: type[Answer], source: str) -> tuple[Answer | None, str | None]:
-    """(answer, None) or (None, why). One JSON object; a single ``` fence is allowed."""
+@dataclass(frozen=True)
+class QuoteRule:
+    """llm_roles.evidence_quote_match. word_for_word: the quote occurs in the input as is.
+    letters_digits: the quote's words (runs of letters and digits, NFKC, lower case) occur in
+    the input's words as a whole-word sequence: hyphen and space characters, quote marks,
+    bullets, other punctuation and spacing are ignored. letters_digits_ellipsis: also pieces
+    joined with '...', each piece found that way, at least `piece_min_chars` letters and digits
+    long, in the input in the quote's order, not overlapping."""
+
+    rule: str
+    piece_min_chars: int = 0
+
+    @staticmethod
+    def from_register(value: Any) -> QuoteRule:  # noqa: ANN401
+        if not isinstance(value, dict) or value.get("rule") not in QUOTE_RULES:
+            raise ValueError(f"llm_roles.evidence_quote_match: rule must be one of "
+                             f"{QUOTE_RULES}, got {value!r}")
+        if value["rule"] != "letters_digits_ellipsis":
+            return QuoteRule(value["rule"])
+        if value.get("ellipsis_pieces_in_order") is not True:
+            raise ValueError("llm_roles.evidence_quote_match: only ellipsis_pieces_in_order: "
+                             "true is implemented")
+        return QuoteRule(value["rule"], int(value["ellipsis_piece_min_chars"]))
+
+
+def _words(s: str) -> str:
+    return " ".join(re.findall(r"[0-9a-z]+", unicodedata.normalize("NFKC", s).lower()))
+
+
+def quote_found(q: str, source: str, rule: QuoteRule, source_words: str | None = None) -> bool:
+    if not q.strip():
+        return False
+    if q in source:
+        return True
+    if rule.rule == "word_for_word":
+        return False
+    sw = f" {_words(source) if source_words is None else source_words} "
+    qw = _words(q)
+    if qw and f" {qw} " in sw:
+        return True
+    if rule.rule != "letters_digits_ellipsis":
+        return False
+    pieces = [p for p in (_words(x) for x in _ELLIPSIS.split(unicodedata.normalize("NFKC", q)))
+              if p]
+    if len(pieces) < 2 or any(len(p.replace(" ", "")) < rule.piece_min_chars for p in pieces):
+        return False
+    pos = 0
+    for p in pieces:
+        i = sw.find(f" {p} ", pos)
+        if i < 0:
+            return False
+        pos = i + len(p) + 1  # the next piece may start at this piece's trailing space
+    return True
+
+
+def missing_quotes(quotes: Sequence[str], source: str,
+                   rule: QuoteRule = QuoteRule("word_for_word")) -> list[str]:
+    """Quotes not found in the input under `rule` (empty quotes count as missing)."""
+    sw = None if rule.rule == "word_for_word" else _words(source)
+    return [q for q in quotes if not quote_found(q, source, rule, sw)]
+
+
+def _json_objects(s: str) -> tuple[list[Any], str]:
+    """Top-level JSON objects in `s`, and the text outside them."""
+    dec, objs, rest, i = json.JSONDecoder(), [], [], 0
+    while (j := s.find("{", i)) >= 0:
+        try:
+            obj, end = dec.raw_decode(s, j)
+        except json.JSONDecodeError:
+            rest.append(s[i:j + 1])
+            i = j + 1
+            continue
+        rest.append(s[i:j])
+        objs.append(obj)
+        i = end
+    rest.append(s[i:])
+    return objs, "".join(rest)
+
+
+def _text_values(obj: Any, schema: type[Answer]) -> Any:  # noqa: ANN401
+    """Enum fields with integer values: exactly "-1", "0", "1" (as listed) -> the integer; bool
+    fields: exactly "true" / "false" -> the bool. Nothing else is converted."""
+    if not isinstance(obj, dict):
+        return obj
+    out = dict(obj)
+    for name, f in schema.model_fields.items():
+        v = out.get(name)
+        if not isinstance(v, str):
+            continue
+        if typing.get_origin(f.annotation) is Literal:
+            ints = {str(x): x for x in typing.get_args(f.annotation)
+                    if isinstance(x, int) and not isinstance(x, bool)}
+            if v in ints:
+                out[name] = ints[v]
+        elif f.annotation is bool and v in ("true", "false"):
+            out[name] = v == "true"
+    return out
+
+
+def parse_answer(text: str, schema: type[Answer], source: str, *, quote_rule: QuoteRule | None = None,
+                 parsing: str | None = None) -> tuple[Answer | None, str | None]:
+    """(answer, None) or (None, why). Rules default to the register (llm_roles.answer_parsing,
+    llm_roles.evidence_quote_match). strict: one JSON object, a single ``` fence allowed.
+    text_values: also "-1"/"0"/"1" and "true"/"false" written as text (_text_values).
+    text_values_and_extract: also the one JSON object taken out of text around it, when the
+    reply holds exactly one and no other brace."""
+    if quote_rule is None:
+        quote_rule = QuoteRule.from_register(decisions.get("llm_roles.evidence_quote_match"))
+    if parsing is None:
+        parsing = (decisions.get("llm_roles.answer_parsing") or {}).get("rule")
+    if parsing not in PARSING_RULES:
+        raise ValueError(f"llm_roles.answer_parsing: rule must be one of {PARSING_RULES}")
     s = text.strip()
     m = _FENCE.match(s)
     if m:
@@ -555,15 +667,34 @@ def parse_answer(text: str, schema: type[Answer], source: str) -> tuple[Answer |
     try:
         obj = json.loads(s)
     except json.JSONDecodeError:
-        return None, "not_json"
+        if parsing != "text_values_and_extract":
+            return None, "not_json"
+        objs, rest = _json_objects(text)
+        if len(objs) > 1:
+            return None, "several_json_objects"
+        if len(objs) != 1 or "{" in rest or "}" in rest:
+            return None, "not_json"
+        obj = objs[0]
+    if parsing != "strict":
+        obj = _text_values(obj, schema)
     try:
         ans = schema.model_validate(obj)
     except ValidationError as exc:
         return None, f"schema: {exc.errors()[0]['msg']}"
-    bad = missing_quotes(ans.evidence, source)
+    bad = missing_quotes(ans.evidence, source, quote_rule)
     if bad:
         return None, f"quote_not_in_input: {bad[0][:80]!r}"
     return ans, None
+
+
+def strict_valid(text: str, schema: type[Answer], source: str) -> bool:
+    """evaluation.strict_validity_report: valid under its strict rules (reported next to the
+    results; the results use the register's rules)."""
+    v = decisions.get("evaluation.strict_validity_report")
+    ans, _ = parse_answer(text, schema, source,
+                          quote_rule=QuoteRule.from_register({"rule": v["quote_match"]}),
+                          parsing=v["answer_parsing"])
+    return ans is not None
 
 
 # --- actions (pure: the answer -> the register's action table) ----------------------------------
@@ -697,6 +828,7 @@ def _call(
         "prompt_tokens_server": None if count is None else int(count(messages)),
         "raw": out.text, "finish_reason": out.finish_reason, "input_tokens": out.input_tokens,
         "output_tokens": out.output_tokens, "valid": ans is not None, "invalid_reason": why,
+        "valid_strict": strict_valid(out.text, spec.schema, inp.text()),
         "answer": None if ans is None else ans.model_dump(),
         "action": None if ans is None else spec.action(ans), "flags": list(flags),
     }
@@ -854,6 +986,7 @@ def build_alert_explainer(backend: Backend, *, asof_col: str, record: Recorder,
                "raw": out.text, "finish_reason": out.finish_reason,
                "input_tokens": out.input_tokens, "output_tokens": out.output_tokens,
                "valid": ans is not None, "invalid_reason": why,
+               "valid_strict": strict_valid(out.text, schema, inp.text()),
                "answer": None if ans is None else ans.model_dump(),
                "action": None if ans is None else alert_action(ans), "flags": []}
         record(res)

@@ -209,7 +209,8 @@ def pass_status(ic_years: pl.DataFrame, incr: pl.DataFrame) -> pl.DataFrame:
 
 def rates(run: Run) -> list[dict[str, Any]]:
     return [{"model": run.model, "node": node, "ran": n["ran"], "invalid": n["invalid"],
-             "invalid_rate": n["invalid_rate"], "cut_off": n["finish_reason_length"],
+             "invalid_rate": n["invalid_rate"], "valid_strict": n.get("valid_strict"),
+             "valid_strict_rate": n.get("valid_strict_rate"), "cut_off": n["finish_reason_length"],
              "cut_off_rate": n["finish_reason_length_rate"]}
             for node, n in sorted(run.summary["nodes"].items())]
 

@@ -68,7 +68,7 @@ Needed by the LLM role v2 nodes: `graph.llm_node_position`,
    - copy into the register as `confirm` for the record, code unchanged
 3. **`llm_risk.keep_fractions` vs `risk.cut_fractions`.** The LLM Risk Manager uses shares of
    the PM size *kept*; the register has *cut* fractions. Same decision?
-   - same: `risk.cut_fractions`, code converts keep = 1 - cut
+   - same: `risk.cut_fractions`, coSSSSde converts keep = 1 - cut
    - separate keys
 4. **LLM Risk Manager node vs the approved architecture.** `tc.agents.llm_risk` lets the LLM
    pick `keep_fraction`, i.e. a size; `architecture.llm_sets_size_or_timing` is approved
@@ -382,3 +382,27 @@ Options:
 1. strict, as now
 2. also accept exactly "-1", "0", "1", "true", "false" written as text; nothing else converted
 3. as 2, plus take the one JSON object out of text around it
+Resolved 2026-12-09 (Nile): both keys approved, option 3 each.
+- llm_roles.evidence_quote_match = letters_digits_ellipsis, each "..." piece at least 20 letters
+  and digits, pieces in the quote's order. Claude's reading of "every word must match": the quote's
+  words (runs of letters and digits, NFKC, lower case) must occur as a whole-word sequence, so a
+  quote cannot start or end mid-word; case is ignored.
+- llm_roles.answer_parsing = text_values_and_extract: exactly "-1"/"0"/"1"/"true"/"false" as text
+  are converted; the JSON object is taken out of surrounding text only when the reply holds
+  exactly one JSON object and no other brace (two or more: several_json_objects).
+- evaluation.strict_validity_report (new, approved): the share valid under word-for-word quotes
+  and strict JSON is reported per model and node next to the results (node records valid_strict,
+  run_summary.json valid_strict / valid_strict_rate, tc.analysis.scoring.rates).
+- Integrity: set after test jobs 26068506-11, before any scoring, on format failures only; applies
+  identically to all models.
+
+Test jobs re-checked under the new rules (scripts/quote_diagnostic.py; quotes against the whole
+user message), text_features valid of 53, new rules / strict:
+gpt-oss-120b 31 / 14, llama-3.3-70b 41 / 25, llama-4-scout 32 / 0, qwen2.5-72b 31 / 2,
+llama-3.1-70b 30 / 1, llama-3.1-8b 23 / 3. The strict counts equal the cluster's own counts.
+Still invalid: changed-wording quotes (12-22 per model), cut-off replies (llama-3.1-8b 17 not JSON,
+qwen2.5-72b 10, llama-3.1-70b 8, llama-4-scout 3), one several_json_objects (llama-4-scout).
+
+Found while testing (pre-existing, not changed): an integer enum field also accepts true/false
+(read as 1/0) and 0.0 / 1.0 (pydantic's default Literal check). No valid answer in the six test
+runs relies on it.

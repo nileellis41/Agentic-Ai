@@ -68,7 +68,11 @@ def run(run_dir: Path) -> dict:
                                              if e["event_id"] in ids])
         prompts = {(p["node"], p["event_id"]): p for p in
                    map(json.loads, (Path(tmp) / "prompts.jsonl").open(encoding="utf-8"))}
+    from tc.agents import llm_nodes as ln
+    schemas = {"text_features": ln.text_features_spec("decision_ts").schema,
+               "event_classifier": ln.event_classifier_spec("decision_ts").schema}
     quotes, answers, hashes, examples = Counter(), Counter(), Counter(), []
+    rules = Counter()
     for r in ran:
         p = prompts.get((r["node"], r["event_id"]))
         if p is None:
@@ -76,6 +80,18 @@ def run(run_dir: Path) -> dict:
             continue
         hashes["same" if p["prompt_hash"] == r.get("prompt_hash") else "different"] += 1
         src = "\n".join(m["content"] for m in p["messages"] if m["role"] == "user")
+        # validity under the register's rules and under evaluation.strict_validity_report;
+        # quotes are checked against the whole user message (the node uses the documents in it)
+        raw = r.get("raw") or ""
+        ans, why = ln.parse_answer(raw, schemas[r["node"]], src)
+        rules[f"{r['node']}: rules {'valid' if ans else str(why).split(':')[0]}"] += 1
+        rules[f"{r['node']}: strict {'valid' if ln.strict_valid(raw, schemas[r['node']], src) else 'invalid'}"] += 1
+        if ans is not None:  # pre-existing: an enum field also takes true/false or 0.0
+            objs = ln._json_objects(raw)[0]
+            o = objs[0] if objs else {}
+            if any(type(getattr(ans, k, None)) is int and isinstance(v, (bool, float))
+                   for k, v in o.items()):
+                rules[f"{r['node']}: valid, an enum field written as true/false or a decimal"] += 1
         ev = evidence(r.get("raw") or "")
         if ev is None:
             answers[f"{r['node']}: not parsed"] += 1
@@ -92,7 +108,8 @@ def run(run_dir: Path) -> dict:
                if "wording_differs" in cls else "formatting_or_ellipsis_only")
         answers[f"{r['node']}: {key}"] += 1
     out = {"run": str(run_dir), "prompt_hash": dict(hashes), "quotes": dict(quotes),
-           "answers": dict(sorted(answers.items())), "wording_differs_examples": examples}
+           "answers": dict(sorted(answers.items())), "rules": dict(sorted(rules.items())),
+           "wording_differs_examples": examples}
     (run_dir / "quote_diagnostic.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     return out
 
@@ -101,7 +118,7 @@ def main() -> None:
     for d in sys.argv[1:]:
         o = run(Path(d))
         print(Path(d).name, "| prompt hash:", o["prompt_hash"], "| quotes:", o["quotes"])
-        for k, v in o["answers"].items():
+        for k, v in {**o["answers"], **o["rules"]}.items():
             print(f"   {v:4d}  {k}")
 
 
