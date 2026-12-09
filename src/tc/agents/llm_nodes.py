@@ -29,9 +29,17 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, create_model
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictBool,
+    ValidationError,
+    create_model,
+)
 
 import decisions
 from tc.llm.backend import Backend, prompt_hash
@@ -507,6 +515,14 @@ def enum_schema(name: str, values: tuple[str | int, ...]) -> type[Answer]:
     return create_model(name, __base__=Answer, answer=(Literal[values], ...))
 
 
+def _json_integer(v: Any) -> Any:  # noqa: ANN401
+    """Integer enum fields: a JSON integer only (true/false and decimals such as 0.0 are
+    rejected); text forms are converted before validation (llm_roles.answer_parsing)."""
+    if type(v) is not int:
+        raise ValueError(f"must be a JSON integer, got {v!r}")
+    return v
+
+
 def features_schema(fields: dict[str, dict[str, Any]]) -> type[Answer]:
     """Output fields from llm_roles.text_features.fields: name -> {type: number, min, max},
     {type: enum, values: [...]} (strings or integers) or {type: bool}."""
@@ -519,7 +535,11 @@ def features_schema(fields: dict[str, dict[str, Any]]) -> type[Answer]:
         if f.get("type") == "number":
             spec[name] = (float, Field(ge=f.get("min"), le=f.get("max")))
         elif f.get("type") == "enum":
-            spec[name] = (Literal[enum_values(f["values"])], ...)
+            vals = enum_values(f["values"])
+            lit = Literal[vals]
+            if all(isinstance(v, int) for v in vals):  # JSON integers only: no true/false, 0.0
+                lit = Annotated[lit, BeforeValidator(_json_integer)]
+            spec[name] = (lit, ...)
         elif f.get("type") == "bool":
             spec[name] = (StrictBool, ...)
         else:

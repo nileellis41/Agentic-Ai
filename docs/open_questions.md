@@ -406,3 +406,5 @@ qwen2.5-72b 10, llama-3.1-70b 8, llama-4-scout 3), one several_json_objects (lla
 Found while testing (pre-existing, not changed): an integer enum field also accepts true/false
 (read as 1/0) and 0.0 / 1.0 (pydantic's default Literal check). No valid answer in the six test
 runs relies on it.
+Closed 2026-12-09 (Nile, final touches 1): integer enum fields take JSON integers or the exact
+text forms only; true/false and decimals are rejected. Test-run counts unchanged.

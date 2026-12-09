@@ -436,11 +436,15 @@ def test_answer_parsing_rules() -> None:
     assert parse_answer(ok, s, src, parsing="strict", **kw)[1].startswith("schema")
     ans, why = parse_answer(ok, s, src, parsing="text_values", **kw)
     assert why is None and ans.g == 0 and ans.b is False
-    for bad in ('"+1"', '" 0"', '"2"'):
+    for bad in ('"+1"', '" 0"', '"2"', "true", "false", "0.0", "1.0"):
         assert parse_answer(ok.replace('"0"', bad), s, src, parsing="text_values",
                             **kw)[1].startswith("schema")
     assert parse_answer(ok.replace('"false"', '"False"'), s, src, parsing="text_values",
                         **kw)[1].startswith("schema")
+    plain = '{"g": -1, "b": false, "evidence": ["approved a buyback"]}'
+    for p in ("strict", "text_values"):  # a JSON integer passes under every rule
+        assert parse_answer(plain, s, src, parsing=p, **kw)[0].g == -1
+    assert parse_answer(ok.replace('"0"', "1"), s, src, parsing="text_values", **kw)[0].g == 1
     wrapped = f"Here is the JSON object:\n\n```\n{ok}\n```"
     assert parse_answer(wrapped, s, src, parsing="text_values", **kw) == (None, "not_json")
     assert parse_answer(wrapped, s, src, parsing="text_values_and_extract", **kw)[1] is None
