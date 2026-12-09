@@ -32,7 +32,7 @@ cut-off rates, server token counts that differ from the table) are written.
 --max-events [N] (test job; hpc.test_sample): N events (default n_default) evenly spaced in
 filing-date order, drawn only from the events that will run, plus the plus_longest_in_run_set
 longest (highest count) events that run; the spread goes to test_sample.json.
---print-max-model-len: this model's highest count over the run set + its output limit.
+--print-max-model-len: the largest node max_input_tokens + this model's output limit.
 --check: build everything, check the counts cover every event, call nothing.
 --stub SEED: a stub backend with random valid answers (tc.llm.stub) instead of vLLM, for dry
 runs; --stub-invalid-rate and --stub-cutoff-rate set its bad-reply rates.
@@ -523,8 +523,7 @@ def main() -> None:
     counts = load_counts(counts_path, a.nodes)
     model = "stub" if a.stub is not None else by_served_name(a.model)
     if a.print_max_model_len:
-        print(max_model_len(counts, [n for n in a.nodes if n in LIMITED], model,
-                            output_limit(model)))
+        print(max_model_len([n for n in a.nodes if n in LIMITED], model, output_limit(model)))
         return
 
     events = events_for(a.nodes)
@@ -542,8 +541,7 @@ def main() -> None:
         test = {"n": n, **sample_spread(events, length)}
     serving = ("stub" if a.stub is not None else decisions.get(f"hpc.serving.{SERVED[model].job}"))
     max_len = (None if a.stub is not None else
-               max_model_len(counts, [n for n in a.nodes if n in LIMITED], model,
-                             output_limit(model)))
+               max_model_len([n for n in a.nodes if n in LIMITED], model, output_limit(model)))
 
     with httpx.Client() as http:
         if a.stub is not None:

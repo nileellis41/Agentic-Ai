@@ -5,8 +5,8 @@ counted with every served model's own tokenizer and chat template
 (hpc/count_prompt_tokens.py -> prompt_tokens.csv: node, event_id, prompt_hash, model, tokens,
 tokenizer). An event runs on every model when its highest count over the served models is
 within llm_roles.<node>.max_input_tokens; otherwise it is skipped as over_limit on every
-model, so every model runs exactly the same event set. Each model's vLLM --max-model-len is its
-own highest count over the run set plus its output limit (tc.llm.vllm.output_limit).
+model, so every model runs exactly the same event set. Each model's vLLM --max-model-len is the
+largest node limit plus its output limit (tc.llm.vllm.output_limit; Nile 2026-12-09).
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import polars as pl
 
 import decisions
 from tc.agents.llm_nodes import TokenTable, served_models
+from tc.llm.served import SERVED
 
 COLUMNS = ("node", "event_id", "prompt_hash", "model", "tokens", "tokenizer")
 
@@ -67,14 +68,18 @@ def with_run_flag(counts: pl.DataFrame) -> pl.DataFrame:
         lambda r: r["max_tokens"] <= limits[r["node"]], return_dtype=pl.Boolean).alias("runs"))
 
 
-def max_model_len(counts: pl.DataFrame, nodes: list[str], model: str, output: int) -> int:
-    """`model`'s highest count over the run set of `nodes`, plus its output limit."""
-    runs = with_run_flag(counts.filter(pl.col("node").is_in(nodes)))
-    keep = runs.filter(pl.col("runs")).select("node", "event_id")
-    mine = counts.filter(pl.col("model") == model).join(keep, on=["node", "event_id"])
-    if not mine.height:
-        raise ValueError(f"no event of {nodes} runs: nothing to serve")
-    return int(mine["tokens"].max()) + int(output)
+def max_model_len(nodes: list[str], model: str, output: int) -> int:
+    """Nile 2026-12-09 (final touches 3): the largest llm_roles.<node>.max_input_tokens over
+    `nodes` plus `model`'s output limit, the same rule for every job whatever the run set holds.
+    Raises when that is over the model's native context (tc.llm.served)."""
+    if not nodes:
+        raise ValueError("no token-limited node: nothing to serve")
+    n = max(limit(node) for node in nodes) + int(output)
+    native = SERVED[model].native_context if model in SERVED else None
+    if native is not None and n > native:
+        raise ValueError(f"{model}: max_model_len {n} (max_input_tokens + output limit {output}) "
+                         f"is over its native context {native}")
+    return n
 
 
 def event_set_hash(events: list[dict]) -> str:

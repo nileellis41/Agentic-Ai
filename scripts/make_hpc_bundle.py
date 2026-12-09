@@ -125,7 +125,31 @@ def bundle_info(root: Path, files: list[Path]) -> dict:
     return {"commit": head + ("-dirty" if dirty else ""), "packages": graph_versions()}
 
 
+LIMITED_NODES = ("text_features", "event_classifier")
+
+
+def check_max_model_len() -> dict[str, int]:
+    """Nile 2026-12-09 (final touches 3): every job's --max-model-len = the largest enabled
+    node's max_input_tokens + that model's output limit, within the model's native context.
+    Any violation stops the build."""
+    from tc.agents.token_counts import max_model_len
+    from tc.llm.served import SERVED
+    from tc.llm.vllm import output_limit
+    nodes = [n for n in LIMITED_NODES if decisions.get(f"llm_roles.{n}.enabled") is True]
+    lens, bad = {}, []
+    for model in SERVED:
+        try:
+            lens[model] = max_model_len(nodes, model, output_limit(model))
+        except ValueError as exc:
+            bad.append(str(exc))
+    if bad:
+        raise SystemExit("max_model_len check failed: " + "; ".join(bad))
+    return lens
+
+
 def build(root: Path, out: Path) -> int:
+    for model, n in check_max_model_len().items():
+        print(f"max_model_len {model}: {n}")
     sealed = int(decisions.get("evaluation.sealed_year"))
     basis = decisions.get("evaluation.sealed_year_basis")
     if basis != "filing_date":

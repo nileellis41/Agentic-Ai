@@ -16,7 +16,7 @@
 # The run writes reports/v2_nodes/runs/llama_<job id>/ (never overwritten); a resubmitted job
 # replays answered prompts from data/cache, so nothing is sent twice.
 # The revision label is hf-<commit>-bf16; it is part of the cache key and of every node
-# record. --max-model-len: this model's highest prompt count over the run set + its output limit.
+# record. --max-model-len: the largest node max_input_tokens + this model's output limit (Nile 2026-12-09).
 #SBATCH --job-name=v2-llama
 #SBATCH --account=torch_pr_1393_tandon_advanced
 #SBATCH --partition=h200_tandon

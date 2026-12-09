@@ -368,9 +368,25 @@ def test_run_set_and_max_model_len_from_the_counts(register) -> None:  # noqa: A
     assert flag["runs"].to_list() == [True, False, False]  # b: 98 + 3 > 100 on one model
     assert flag["max_model"][0] == "llama-4-scout"
     assert output_limit("gpt-oss-120b") == 4096 and output_limit("qwen2.5-72b") == 1024
-    assert max_model_len(c, ["text_features"], "qwen2.5-72b", 1024) == 90 + 1024
-    assert max_model_len(c, ["text_features"], "gpt-oss-120b",
-                         output_limit("gpt-oss-120b")) == 90 + 4096
+    # Nile 2026-12-09: max_model_len = largest node max_input_tokens + the model's output limit
+    assert max_model_len(["text_features"], "qwen2.5-72b", 1024) == 100 + 1024
+    assert max_model_len(["text_features"], "gpt-oss-120b",
+                         output_limit("gpt-oss-120b")) == 100 + 4096
+    register.set({"llm_roles.text_features.max_input_tokens": 32000})
+    with pytest.raises(ValueError, match="native context 32768"):
+        max_model_len(["text_features"], "qwen2.5-72b", 1024)
+
+
+def test_bundle_check_max_model_len_with_the_register() -> None:
+    """The real register: 31,488 + 1,024 = 32,512 fits Qwen's 32,768; the others 2,048 / 4,096."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "make_hpc_bundle", Path(__file__).resolve().parents[1] / "scripts" / "make_hpc_bundle.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    lens = mod.check_max_model_len()
+    assert lens["qwen2.5-72b"] == 31488 + 1024 and lens["gpt-oss-120b"] == 31488 + 4096
+    assert lens["llama-3.3-70b"] == 31488 + 2048
 
 
 def test_vllm_backend_uses_the_per_model_output_limit(register) -> None:  # noqa: ANN001
