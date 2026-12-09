@@ -435,3 +435,9 @@ Options:
 1. Qwen2.5-72B keeps 1,024 output tokens; every other model 2,048 (gpt-oss-120b 4,096)
 2. lower max_input_tokens for every model to 30,464 (32,768 - 2,048 - 256); fewer events run
 3. Qwen2.5-72B with YaRN rope scaling past 32,768 tokens
+Resolved 2026-12-09 (Nile): option 1. llm_client.max_output_tokens = 2,048 (Llama 3.1 70B, Llama
+3.1 8B, Llama 3.3 70B, Llama 4 Scout); max_output_tokens_by_model {gpt-oss-120b: 4096,
+qwen2.5-72b: 1024}. Each model's cut-off rate is reported next to its results
+(tc.analysis.scoring.rates: cut_off, cut_off_rate per model and node). Step 3 rule: each job's
+--max-model-len = the largest node max_input_tokens (31,488) + that model's output limit; the
+bundle build fails if a job is over its model's native context.

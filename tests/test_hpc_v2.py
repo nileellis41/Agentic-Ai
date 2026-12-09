@@ -57,11 +57,12 @@ def fake_server(reply: str, seen: list[dict]) -> httpx.Client:
 
 
 def test_backend_reads_approved_settings(register) -> None:  # noqa: ANN001
-    """llm_client.* approved 2026-12-07: temperature 0, seed 1234, max tokens 1024."""
+    """llm_client.* approved 2026-12-07: temperature 0, seed 1234; max tokens 2048 for Llama 3.1
+    70B (Nile 2026-12-09)."""
     seen: list[dict] = []
     be = vllm_backend(fake_server("ok", seen), "http://localhost:8000/v1", SERVED, "r", 10)
     be.complete([{"role": "user", "content": "x"}])
-    assert (seen[0]["temperature"], seen[0]["seed"], seen[0]["max_tokens"]) == (0.0, 1234, 1024)
+    assert (seen[0]["temperature"], seen[0]["seed"], seen[0]["max_tokens"]) == (0.0, 1234, 2048)
     register.make_pending("llm_client.seed")
     with pytest.raises(decisions.DecisionPending, match="llm_client"):
         vllm_backend(fake_server("{}", []), "http://localhost:8000/v1", SERVED, "r", 10)
