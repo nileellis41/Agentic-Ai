@@ -1,0 +1,5 @@
+feature,groups,groups_below_min,mean_ic,std_ic,t_stat,hit_rate,method,grouping,outcome,subset,filings
+sim_change_risk_factors,10,89,0.044736579122800366,0.19325902625120206,0.7320200639348238,0.7,spearman,month,fwd_ret_60d,runs,2888
+sim_change_mdna,79,35,-0.0021203108829002735,0.23749278705380691,-0.07935287461213703,0.5189873417721519,spearman,month,fwd_ret_60d,runs,2888
+sim_change_risk_factors,10,43,0.12289300301276809,0.20277695913147414,1.9164987959322928,0.7,spearman,month,fwd_ret_60d,skipped_over_limit,572
+sim_change_mdna,11,82,0.019863632143472254,0.3136474431986747,0.21004543866729283,0.45454545454545453,spearman,month,fwd_ret_60d,skipped_over_limit,572
