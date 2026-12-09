@@ -1,0 +1,14 @@
+{
+ "test": {
+  "actual_sharpe": -0.22473405686018916,
+  "draws": 1000,
+  "percentile": 0.268,
+  "placebo_median": 0.06007602779905324
+ },
+ "final": {
+  "actual_sharpe": 0.07764902299173848,
+  "draws": 1000,
+  "percentile": 0.566,
+  "placebo_median": -0.12848515259919235
+ }
+}
