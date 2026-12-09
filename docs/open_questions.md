@@ -336,3 +336,17 @@ month-end, as the monthly series are):
 Resolved 2026-12-08 (Nile, decision 1): sleeves.combined.hy_month approved: no week-to-month
 convention; weekly weights held from the trade date on daily LF98TRUU returns, compounded by
 calendar month (tc.experiments.books.hy_monthly).
+
+## 2026-12-09: how exactly must an evidence quote match the input? (llm_roles.evidence_quote_match, pending)
+
+gpt-oss-120b test job 26068506 (50-event sample + 5 longest): text_features 39 of 53 answers
+invalid, 38 for quote_not_in_input. scripts/quote_diagnostic.py on the run (prompt hashes equal to
+the cluster's on all 55): of 85 rejected quotes, 55 differ only in characters (gpt-oss writes
+U+2011 non-breaking hyphens and U+202F narrow spaces; curly quotes, bullets, spacing), 4 join
+verbatim pieces with "...", 26 change words (e.g. "Refer to Note 10" for the filing's "Note 8";
+"material" for "significant"). Per answer: 15 valid as is, 18 rejected only for characters or
+"...", 21 with a changed-wording quote. The other five models' test runs are still to come.
+Options (the 21 changed-wording answers stay invalid under each):
+1. word for word, as now
+2. the same letters and digits in the same order (characters and spacing ignored)
+3. as 2, plus verbatim pieces joined with "..." (each piece must match)

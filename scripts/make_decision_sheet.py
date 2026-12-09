@@ -258,6 +258,12 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                        "equity and combined pass/fail", 3),
     "sleeves.benchmarks.sixty_forty": ("sleeves", "the 60/40 benchmark", [],
                                        "combined book report", 2),
+    "llm_roles.evidence_quote_match": ("text_features", "how exactly an evidence quote must "
+                                       "match the input", ["word for word (now)",
+                                                           "same letters and digits in order",
+                                                           "that, plus verbatim pieces joined "
+                                                           "with ..."],
+                                       "every LLM answer's validity (all nodes)", 9),
     "sleeves.hy_cash": ("sleeves", "short rate HY and the equity stand-in are measured over",
                         ["keep DTB3", "another short rate (state it)"],
                         "HY sleeve, equity excess returns", 4),

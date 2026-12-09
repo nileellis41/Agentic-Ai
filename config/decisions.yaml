@@ -76,6 +76,7 @@ llm_roles:
     action_map:    {status: approved, value: {severe: 0.0, moderate: 0.5, benign: hold}, by: nile, date: 2026-12-07, note: "share of the position kept; hold = unchanged"}
   auditor:         {status: approved, value: memorization check only, by: nile, date: 2026-12-08, note: "Nile 2026-12-08: point-in-time and rule compliance are enforced by the integrity rules"}
   prompt_shows_price_data: {status: approved, value: false, by: nile, date: 2026-12-07}
+  evidence_quote_match: {status: pending, value: null, options: ["word for word, as now (tc.agents.llm_nodes.missing_quotes)", "the same letters and digits in the same order (hyphen/space characters, curly quotes, bullets and spacing ignored; every word must match)", "as the second option, plus verbatim pieces joined with ... (each piece must match)"], note: "Claude 2026-12-09: gpt-oss-120b test job 26068506, text_features: 15 of 53 answers valid as is; 18 rejected only because quotes use other hyphen/space characters (U+2011, U+202F) or join verbatim pieces with ...; 21 have a quote with changed words (e.g. Note 10 for the filing's Note 8), which every option still rejects. scripts/quote_diagnostic.py"}
 
 risk:
   cut_fractions:            {status: approved, value: [0.0, 0.5], by: nile, date: 2026-12-07, note: "shares of the position KEPT (Nile 2026-12-07); merged with llm_risk.keep_fractions"}
