@@ -441,3 +441,13 @@ qwen2.5-72b: 1024}. Each model's cut-off rate is reported next to its results
 (tc.analysis.scoring.rates: cut_off, cut_off_rate per model and node). Step 3 rule: each job's
 --max-model-len = the largest node max_input_tokens (31,488) + that model's output limit; the
 bundle build fails if a job is over its model's native context.
+## 2026-12-09: register keys the full run and score_run read (final touches 4)
+
+Traced every decisions.get during: a stub run of run_v2_nodes.py (both nodes), run_v2_nodes.py
+--check for llama-3.3-70b (vLLM backend settings), scripts/render_sbatch.py (job files), and
+scripts/score_run.py on the stub dry run. 65 distinct keys; none is pending or confirm.
+Confirm keys the code does not read but that describe what the full run does:
+- llm_roles.text_features.cleanup_details: the cleaned-diff details in every text_features prompt
+- hpc.token_count_host: prompts counted on the login node in the vLLM container
+Not on this path: llm_roles.event_classifier.going_concern_label_unit (confirm; read only by
+scripts/compare_going_concern.py). Nothing approved here.
