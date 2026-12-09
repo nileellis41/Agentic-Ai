@@ -264,6 +264,11 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                                            "that, plus verbatim pieces joined "
                                                            "with ..."],
                                        "every LLM answer's validity (all nodes)", 9),
+    "llm_roles.answer_parsing": ("text_features", "how strictly an answer's JSON is read "
+                                 "(numbers and true/false written as text)",
+                                 ["strict (now)", "also accept \"0\", \"false\" etc. as text",
+                                  "that, plus take the JSON out of text around it"],
+                                 "every LLM answer's validity (all nodes)", 9),
     "sleeves.hy_cash": ("sleeves", "short rate HY and the equity stand-in are measured over",
                         ["keep DTB3", "another short rate (state it)"],
                         "HY sleeve, equity excess returns", 4),

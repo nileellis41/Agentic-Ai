@@ -350,3 +350,35 @@ Options (the 21 changed-wording answers stay invalid under each):
 1. word for word, as now
 2. the same letters and digits in the same order (characters and spacing ignored)
 3. as 2, plus verbatim pieces joined with "..." (each piece must match)
+
+Update 2026-12-09 (all six test jobs, 26068506-11, same 55 events, prompt hashes equal on all):
+text_features answers that parse, sorted by quotes only (schema problems not counted here),
+word for word / characters or "..." only / changed words:
+
+| model | word for word | characters or "..." only | changed words |
+|---|---|---|---|
+| gpt-oss-120b | 14 | 18 | 21 |
+| llama-3.1-70b | 26 | 5 | 14 |
+| llama-3.1-8b | 19 | 4 | 13 |
+| llama-3.3-70b | 26 | 15 | 12 |
+| llama-4-scout | 22 | 9 | 17 |
+| qwen2.5-72b | 18 | 13 | 12 |
+
+The gpt-oss count of 15 above was a miscount; it is 14. Character-only rejections occur in every
+model, most in gpt-oss and Llama 3.3 70B.
+
+## 2026-12-09: how strictly must an answer's JSON be read? (llm_roles.answer_parsing, pending)
+
+Same six test jobs. Four models write most enum and bool fields as text ("0", "false") where the
+schema needs the JSON numbers -1/0/1 and true/false (tc.agents.llm_nodes.parse_answer: Literal
+enum, StrictBool), so the answer is rejected as schema. text_features answers rejected as schema
+(of 53): llama-3.1-70b 42, llama-4-scout 46, qwen2.5-72b 39, llama-3.1-8b 29, gpt-oss-120b 1,
+llama-3.3-70b 1. Valid answers in the runs: gpt-oss 14, llama-3.3-70b 25, llama-3.1-70b 1,
+qwen2.5-72b 2, llama-3.1-8b 3, llama-4-scout 0.
+Not JSON: llama-3.1-70b 8 (7 cut off at max_output_tokens 1,024), qwen2.5-72b 10 (all cut off),
+llama-3.1-8b 17 (13 cut off), llama-4-scout 5 (4 with text around the JSON, e.g. "Here is the
+JSON object ..."). The output limit (llm_client.max_output_tokens, approved 1,024) is not changed.
+Options:
+1. strict, as now
+2. also accept exactly "-1", "0", "1", "true", "false" written as text; nothing else converted
+3. as 2, plus take the one JSON object out of text around it
