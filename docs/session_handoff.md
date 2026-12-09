@@ -2,6 +2,8 @@
 
 Read `CLAUDE.md`, then this file, then `docs/process_map.md` as needed. The user wants building to move fast: fix small doc conflicts inline and stop only at hard gates (CLAUDE.md stop points, new dependencies, research-design decisions).
 
+## START HERE 2026-12-09: read `docs/handoff_2026-12-09_v2_full_run.md` (v2 LLM nodes full run on Torch: job ids, what to do when the runs are done, the freeze gate before scoring)
+
 ## START HERE 2026-12-08: read `docs/handoff_2026-12-08_em_fx.md` (EM FX morning session, data APIs, open decisions)
 
 ## RESUME HERE (paused 2026-12-06 night)
