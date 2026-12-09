@@ -408,3 +408,30 @@ Found while testing (pre-existing, not changed): an integer enum field also acce
 runs relies on it.
 Closed 2026-12-09 (Nile, final touches 1): integer enum fields take JSON integers or the exact
 text forms only; true/false and decimals are rejected. Test-run counts unchanged.
+## 2026-12-09: 2,048 output tokens do not fit Qwen2.5-72B's context (llm_client.qwen_output_fit, pending)
+
+Final touches step 2 (llm_client.max_output_tokens = 2,048, gpt-oss-120b stays 4,096) stopped
+before any change. Qwen2.5-72B's native context is 32,768 tokens (no YaRN). With 2,048 output
+tokens, the input limit 31,488 gives 33,536 (step 3's formula), and the run set's longest Qwen
+prompt (31,455, local count) gives 33,503 (the current per-job rule): vLLM refuses a
+--max-model-len above the model's context. Every other model has room (Llama 3.1/3.3 and gpt-oss
+131,072; Scout more).
+Output tokens of valid replies in the test jobs (register rules), text_features:
+
+| model | valid | median | p90 | max | replies cut at the limit |
+|---|---|---|---|---|---|
+| gpt-oss-120b (limit 4,096) | 31 | 1,260 | 1,763 | 2,194 | 0 |
+| llama-3.3-70b | 41 | 249 | 373 | 954 | 0 |
+| llama-3.1-70b | 30 | 228 | 402 | 956 | 7 |
+| llama-4-scout | 32 | 339 | 524 | 779 | 1 |
+| qwen2.5-72b | 31 | 333 | 588 | 732 | 10 |
+| llama-3.1-8b | 23 | 389 | 815 | 862 | 13 |
+
+event_classifier (2 events per model): every valid reply under 400 tokens.
+Also for step 3: the approved rule (llm_roles.text_features.max_input_tokens note) sets each job's
+--max-model-len to its highest prompt count over the run set + its output limit; step 3 asks for
+31,488 + the output limit. Which one the bundle check enforces is Nile's call.
+Options:
+1. Qwen2.5-72B keeps 1,024 output tokens; every other model 2,048 (gpt-oss-120b 4,096)
+2. lower max_input_tokens for every model to 30,464 (32,768 - 2,048 - 256); fewer events run
+3. Qwen2.5-72B with YaRN rope scaling past 32,768 tokens

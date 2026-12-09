@@ -264,6 +264,11 @@ INFO: dict[str, tuple[str, str, list[str], str, int]] = {
                                                            "that, plus verbatim pieces joined "
                                                            "with ..."],
                                        "every LLM answer's validity (all nodes)", 9),
+    "llm_client.qwen_output_fit": ("text_features", "how 2,048 output tokens fit Qwen2.5-72B's "
+                                   "32,768-token context",
+                                   ["Qwen keeps 1,024", "max_input_tokens 30,464 for all",
+                                    "YaRN for Qwen"],
+                                   "llm_client.max_output_tokens; the full run", 9),
     "llm_roles.answer_parsing": ("text_features", "how strictly an answer's JSON is read "
                                  "(numbers and true/false written as text)",
                                  ["strict (now)", "also accept \"0\", \"false\" etc. as text",
