@@ -121,7 +121,7 @@ Open, not blocking the run: confirm keys `llm_roles.text_features.cleanup_detail
   re-render and recount (~25 min).
 - **Home folder file limit (30,000) was hit on 2026-12-09.** Llama 3.1 70B, Qwen and Scout failed at
   start ("Failed to initialize cache at /home/ne2420/.cache/uv ... Disk quota exceeded"); the
-  uv (14,793 files) and vLLM (15,196) caches were moved to `\$SCRATCH/cache` on 2026-12-10. Until a
+  uv (14,793 files) and vLLM (15,196) caches were moved to `$SCRATCH/cache` on 2026-12-10. Until a
   new bundle ships (after the full run, so every run keeps bundle 8bdfcb3), run this in the login
   shell before any sbatch: `export XDG_CACHE_HOME=$SCRATCH/cache UV_CACHE_DIR=$SCRATCH/cache/uv
   VLLM_CACHE_ROOT=$SCRATCH/cache/vllm TRITON_CACHE_DIR=$SCRATCH/cache/triton`. The job template
