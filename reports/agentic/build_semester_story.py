@@ -494,6 +494,59 @@ block(s, 6.25, 1.2, 3.35, 3.9, [
                  "flagged in 2017-19, so it was left out."])], size=10)
 caption(s, "Annual return after costs, equity sleeve (equal-weight index) on the LLM's 95 names. Run reports/experiments/equity_llm/llama33_snapshot_20261210b.", y=3.55)
 
+# 12a. two ways the LLM plugged in --------------------------------------------------------------
+s = new_slide("P A R T   0 5", "Two Ways the LLM Plugged In", "Inside the graph vs on top of it",
+              "We used the LLM in two different ways this semester, and it matters for how to read "
+              "the results. In equities, the top row, the LLM is an agent inside the LangGraph: it "
+              "reads the filing and hands evidence to the Bull and Bear agents, before the PM. The PM "
+              "still sets the position, and the Risk Manager and Auditor still check it, so every "
+              "position goes through the full system. In bonds, FX and high yield, the bottom row, "
+              "the graph produced the rule's positions as usual, and then, as a quick experiment, a "
+              "separate script let the LLM override them for the whole sleeve. That final decision "
+              "never passed back through the Risk Manager or the Auditor. Its menu stayed within the "
+              "same position limits, but structurally it bypassed the checks. The next step is to "
+              "move the bond LLM inside the graph, before the PM, like equities.")
+# row 1: equities, inside the graph
+block(s, 0.35, 1.15, 9.3, 0.35, [(None, ["Equities (Results 1-2): the LLM is an agent inside the LangGraph"])],
+      size=11, color=PURPLE)
+y1 = 1.65
+node(s, 0.35, y1, 1.15, 0.6, "LLM node\nreads filing", fill=ORANGE)
+node(s, 1.8, y1, 1.15, 0.6, "Bull + Bear\n+ LLM evidence")
+node(s, 3.25, y1, 1.05, 0.6, "PM\nsets position")
+node(s, 4.6, y1, 1.15, 0.6, "Risk Mgr\nonly shrinks")
+node(s, 6.05, y1, 1.0, 0.6, "Auditor\nchecks")
+node(s, 7.35, y1, 1.0, 0.6, "Book\nfinal position", fill=TEAL)
+for x in (1.5, 2.95, 4.3, 5.75, 7.05):
+    arrow(s, x, y1 + 0.3, x + 0.3, y1 + 0.3)
+block(s, 8.45, y1 - 0.05, 1.25, 0.7, [(None, ["Every check applies"])], size=9.5, color=TEAL)
+# row 2: bonds, override on top
+block(s, 0.35, 2.6, 9.3, 0.35, [(None, ["Bonds, FX, HY (Result 3): the LLM overrides the graph's output, outside it"])],
+      size=11, color=PURPLE)
+y2 = 3.1
+node(s, 0.35, y2, 1.15, 0.6, "Bull + Bear\nrules only")
+node(s, 1.8, y2, 1.05, 0.6, "PM\nrule position")
+node(s, 3.15, y2, 1.15, 0.6, "Risk Mgr\nonly shrinks")
+node(s, 4.6, y2, 1.0, 0.6, "Auditor")
+node(s, 5.9, y2, 1.0, 0.6, "Rule's\nposition", fill=LAV)
+node(s, 7.2, y2, 1.15, 0.6, "LLM override\nscript", fill=ORANGE)
+for x in (1.5, 2.85, 4.3, 5.6, 6.9):
+    arrow(s, x, y2 + 0.3, x + 0.3, y2 + 0.3)
+node(s, 8.55, y2, 1.05, 0.6, "Final\nposition", fill=TEAL)
+arrow(s, 8.35, y2 + 0.3, 8.55, y2 + 0.3)
+graph_box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.25), Inches(y2 - 0.12),
+                               Inches(6.75), Inches(0.84))
+graph_box.adjustments[0] = 0.1
+graph_box.fill.background()
+graph_box.line.color.rgb = PURPLE
+graph_box.line.width = Pt(1.25)
+graph_box.line.dash_style = 4
+block(s, 0.25, y2 + 0.74, 6.75, 0.3, [(None, ["inside the LangGraph"])], size=9, color=PURPLE)
+block(s, 6.95, y2 + 0.74, 2.75, 0.5, [(None, ["outside: skips Risk Mgr and Auditor"])], size=9,
+      color=ORANGE)
+block(s, 0.35, 4.3, 9.3, 0.6, [(None, [
+    "Next: move the bond LLM inside the graph as an evidence node before the PM, so every position "
+    "passes the same checks."])], size=10.5)
+
 # 12. LLM result 2 -----------------------------------------------------------------------------
 s = new_slide("P A R T   0 5", "Result 3: The LLM Runs Bonds, FX, HY",
               "Version C",
