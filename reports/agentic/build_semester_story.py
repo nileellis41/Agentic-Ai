@@ -467,8 +467,35 @@ block(s, 2.8, 4.0, 6.8, 0.9, [(None, [
     "Right direction on every feature; none significant (pass rule needs t > 2 each year). "
     "No verdict yet: partial run, and the primary models are still running."])], size=10)
 
+# 11b. equity version C -------------------------------------------------------------------------
+s = new_slide("P A R T   0 5", "Result 2: Does the LLM Improve the Stock Book?",
+              "Equity version C",
+              "This is the core question of the semester and of the HPC run: does the LLM make the "
+              "pre-LLM equity portfolio better? Version C feeds Llama 3.3 70B's answers about each "
+              "company's filings into the same Bull and Bear agents as extra evidence, so they tilt "
+              "the same stock book. Same 95 stocks, same rules, same dates; the only difference is "
+              "the LLM's evidence. In 2024 the LLM version earned a bit less, 14.5 versus 15.9 "
+              "percent; in 2026 a bit more, 8.3 versus 6.3 percent, with a better Sharpe ratio. It "
+              "also trades less. So: no clear improvement yet, one year each way, on a partial run. "
+              "Years before 2024 are shown but marked contaminated, because they are inside the "
+              "model's training data.")
+table(s, 0.4, 1.3, 5.6, [
+    ["Stock book, 95 names", "Rules (B)", "Rules + LLM (C)"],
+    ["2024 (evidence)", "+15.9%, Sharpe 1.12", "+14.5%, 1.09"],
+    ["2026 (evidence)", "+6.3%, 0.60", "+8.3%, 0.74"],
+    ["2020-23 (contaminated)", "+12.1%, 0.69", "+10.1%, 0.61"],
+    ["Turnover per month", "0.32", "0.27"]], [2.0, 1.8, 1.8], size=9.5, height=2.0,
+      hl={(2, 2)})
+block(s, 6.25, 1.2, 3.35, 3.9, [
+    ("What changes", ["Llama's answers on each filing (guidance, new risks, impairments, tone) "
+                      "become extra Bull/Bear evidence. Same stocks, rules and dates."]),
+    ("Result", ["2024 slightly worse, 2026 better; trades ~15% less. No clear gain yet."]),
+    ("Caveats", ["Partial run (first ~2/3 of tickers); one model; 'going concern' never "
+                 "flagged in 2017-19, so it was left out."])], size=10)
+caption(s, "Annual return after costs, equity sleeve (equal-weight index) on the LLM's 95 names. Run reports/experiments/equity_llm/llama33_snapshot_20261210b.", y=3.55)
+
 # 12. LLM result 2 -----------------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 2: The LLM Runs Bonds, FX, HY",
+s = new_slide("P A R T   0 5", "Result 3: The LLM Runs Bonds, FX, HY",
               "Version C",
               "Version C asks: given the right environment, can the LLM manage the sleeves the "
               "rules could not? Each month, weekly for HY, Llama 3.3 70B reads the latest Fed "
