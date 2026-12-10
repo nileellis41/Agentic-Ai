@@ -1,6 +1,6 @@
 {
- "frozen_at": "2026-12-10T08:48:47",
- "git_commit": "c6e734550b39591ec15d1ea8be4c10d6782aee06",
+ "frozen_at": "2026-12-10T09:15:12",
+ "git_commit": "c26dc7eb3e4247daee7a71eb03508b7f1716f683",
  "rule": "written and committed before the first score_run on real runs; score_run refuses a real run when the freeze file is missing or any listed file's hash differs",
  "files": {
   "config/decisions.yaml": "the register",
@@ -215,7 +215,7 @@
   "reports/text_features/control_freeze.json": "TF-IDF control freeze (2026-12-07)"
  },
  "sha256": {
-  "config/decisions.yaml": "3147e15297ac489e082095e32c7fb1c9ba1b2cbc3d9a6b837e263e95af9d7dac",
+  "config/decisions.yaml": "80818df0fafe18c0322fd4ee4a6340a889b5a18edd384d65325c61fbb7ef09c0",
   "config/enhanced.yaml": "81ba946f85c1061213adc523a7c178e3d62be445799418d2693f2756fc3eb086",
   "docs/agents_v2.md": "577fa59ee75d36c84fff17eaf3af3c2ff57b9de1a2ef76d82fc7e3cb58b7c9de",
   "docs/prompts/llm_text_features.md": "69fe7b06082603f7b4d11f1f59fd85f810bcc38dd1532d7ff61d2af2d1acea31",
@@ -431,6 +431,14 @@
    "previous_git_commit": "3c5be3361358c25c5a535a4d3a7b893c29a1a836",
    "previous_frozen_at": "2026-12-10T08:14:35",
    "reason": "llm_roles.macro_override (version C for the macro and HY sleeves) added to the register; not read by text_features scoring; no score used the previous freeze",
+   "changed_files": [
+    "config/decisions.yaml"
+   ]
+  },
+  {
+   "previous_git_commit": "c6e734550b39591ec15d1ea8be4c10d6782aee06",
+   "previous_frozen_at": "2026-12-10T08:48:47",
+   "reason": "sleeves.equity.llm_answers approved and sleeves.equity.llm_constant_fields added (equity version C); not read by text_features scoring",
    "changed_files": [
     "config/decisions.yaml"
    ]
