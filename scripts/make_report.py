@@ -187,7 +187,18 @@ def main() -> None:
     out = a.out
     out.mkdir(parents=True, exist_ok=True)
     tag = " (DRY RUN)" if dry else ""
+    part = {m: v["partial"] for m, v in js["models"].items() if v.get("partial")}
+    if part:
+        tag += " (PRELIMINARY SNAPSHOT: PARTIAL RUNS)"
     L = [f"# LLM role v2: text_features results{tag}", ""]
+    if part:
+        L += ["**Preliminary snapshot (evaluation.preliminary_snapshot).** These runs were still "
+              "going when scored: " + "; ".join(f"{m} {p['events_recorded']:,} of "
+                                                f"{p['events_planned']:,} events"
+                                                for m, p in part.items())
+              + ". Events run in order (text_features by ticker, then filing date), so a partial "
+              "run covers the first tickers alphabetically, not a random sample. No verdict; the "
+              "full runs replace these numbers.", ""]
     if dry:
         L += ["**Dry run.** Every answer below comes from a stub backend that returns random "
               "valid answers with a fixed seed (and invalid and cut-off replies at set rates). "

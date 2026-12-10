@@ -70,12 +70,56 @@ class Reader:
 
 
 def load_run(path: Path) -> Run:
-    recs = [json.loads(line) for line in (path / "node_records.jsonl").open(encoding="utf-8")
-            if line.strip()]
-    return Run(path=path,
-               manifest=json.loads((path / "manifest.json").read_text(encoding="utf-8")),
-               records=recs,
-               summary=json.loads((path / "run_summary.json").read_text(encoding="utf-8")))
+    """A run folder. A run still going or stopped early (no run_summary.json, or fewer events
+    recorded than the manifest planned) is loaded as partial (evaluation.preliminary_snapshot):
+    its summary is rebuilt from the records, a half-written last line is dropped, and
+    summary['partial'] says how far it got."""
+    lines = [x for x in (path / "node_records.jsonl").read_text(encoding="utf-8").split("\n")
+             if x.strip()]
+    recs = []
+    for i, line in enumerate(lines):
+        try:
+            recs.append(json.loads(line))
+        except json.JSONDecodeError:
+            if i != len(lines) - 1:  # only the line being written may be cut
+                raise
+    manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    sp = path / "run_summary.json"
+    summary = json.loads(sp.read_text(encoding="utf-8")) if sp.is_file() else \
+        summary_from_records(recs, manifest)
+    done = len({r.get("event_id") for r in recs if r.get("event_id") is not None})
+    planned = int(manifest.get("events") or 0)
+    summary["partial"] = ({"events_recorded": done, "events_planned": planned,
+                           "has_run_summary": sp.is_file()} if done < planned else None)
+    if summary["partial"] and sp.is_file():  # a crashed job still writes a summary
+        summary = {**summary_from_records(recs, manifest), "partial": summary["partial"]}
+    return Run(path=path, manifest=manifest, records=recs, summary=summary)
+
+
+def summary_from_records(recs: list[dict[str, Any]], manifest: dict[str, Any]
+                         ) -> dict[str, Any]:
+    """run_summary.json's per-node counts, from the records (as scripts/run_v2_nodes.py)."""
+    nodes: dict[str, dict[str, Any]] = {}
+    for r in recs:
+        if not r.get("ran"):
+            continue
+        n = nodes.setdefault(r["node"], {"ran": 0, "valid": 0, "invalid": 0, "valid_strict": 0,
+                                         "finish_reason_length": 0, "output_tokens": 0,
+                                         "invalid_reasons": {}})
+        n["ran"] += 1
+        n["valid" if r.get("valid") else "invalid"] += 1
+        n["valid_strict"] += bool(r.get("valid_strict"))
+        n["finish_reason_length"] += r.get("finish_reason") == "length"
+        n["output_tokens"] += int(r.get("output_tokens") or 0)
+        if not r.get("valid"):
+            why = str(r.get("invalid_reason")).split(":")[0]
+            n["invalid_reasons"][why] = n["invalid_reasons"].get(why, 0) + 1
+    for n in nodes.values():
+        k = n["ran"]
+        n["invalid_rate"] = round(n["invalid"] / k, 4) if k else None
+        n["valid_strict_rate"] = round(n["valid_strict"] / k, 4) if k else None
+        n["finish_reason_length_rate"] = round(n["finish_reason_length"] / k, 4) if k else None
+    return {"model": manifest.get("model"), "nodes": nodes, "rebuilt_from_records": True}
 
 
 def check_compatible(runs: list[Run], allow_mixed: bool = False) -> dict[str, list[str]]:
@@ -327,12 +371,21 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
             "post_cutoff_years": post, "ic_by_year": ic, "control_ic_by_year": ctl_ic,
             "baseline": pl.concat(base) if base else pl.DataFrame(),
             "incremental": incr, "pass": pass_status(ic, incr), "rates": rates(run),
-            "funnel": funnel(run, oc),
+            "funnel": funnel(run, oc), "partial": run.summary.get("partial"),
         }
     if runs_flag is not None and all_out:
         oc_all = pl.concat(all_out).unique("event_id")
         out["skipped_tail"] = skipped_tail_control_ic(control, oc_all, runs_flag)
     out["verdict"] = verdict(out["models"], primary)
+    part = {m: v["partial"] for m, v in out["models"].items() if v.get("partial")}
+    if part:  # evaluation.preliminary_snapshot: never a verdict
+        if not dry:
+            reader.get("evaluation.preliminary_snapshot")
+        out["verdict"]["status"] = ("no verdict, preliminary snapshot of partial runs ("
+                                    + "; ".join(f"{m}: {p['events_recorded']} of "
+                                                f"{p['events_planned']} events"
+                                                for m, p in part.items()) + "); "
+                                    + out["verdict"]["status"])
     out["confirm_keys_read"] = sorted(set(reader.confirm_read))
     out["controls"] = controls
     return out
@@ -350,8 +403,8 @@ def write_scores(res: dict[str, Any], out: Path) -> None:
                   "pass"):
             if isinstance(m[k], pl.DataFrame) and m[k].height:
                 m[k].write_csv(out / f"{tag}_{k}.csv")
-        js["models"][model] = {k: m[k] for k in ("run", "label", "post_cutoff_years", "rates",
-                                                 "funnel", "manifest")}
+        js["models"][model] = {k: m.get(k) for k in ("run", "label", "post_cutoff_years",
+                                                     "rates", "funnel", "manifest", "partial")}
         js["models"][model]["pass"] = m["pass"].to_dicts() if m["pass"].height else []
     if isinstance(res.get("skipped_tail"), pl.DataFrame):
         res["skipped_tail"].write_csv(out / "skipped_tail_control_ic.csv")

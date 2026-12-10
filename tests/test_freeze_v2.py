@@ -51,3 +51,22 @@ def test_verdict_waits_for_the_primaries() -> None:
     v = verdict({**models, "llama-3.1-70b": {"pass": p}, "qwen2.5-72b": {"pass": p}},
                 ["llama-3.1-70b", "qwen2.5-72b"])
     assert v["status"] == "verdict from llama-3.1-70b, qwen2.5-72b"
+
+
+def test_partial_run_is_loaded_and_labelled(tmp_path: Path) -> None:
+    from tc.analysis.scoring import load_run
+    (tmp_path / "manifest.json").write_text(json.dumps({"model": "m", "events": 3}))
+    rec = {"node": "text_features", "event_id": "a", "ran": True, "valid": True,
+           "valid_strict": False, "finish_reason": "stop", "output_tokens": 5}
+    (tmp_path / "node_records.jsonl").write_text(
+        json.dumps(rec) + "\n" + json.dumps({**rec, "event_id": "b", "valid": False,
+                                             "invalid_reason": "not_json"}) + "\n{\"node\": \"te")
+    run = load_run(tmp_path)  # no run_summary.json, last line cut mid-write
+    assert run.summary["partial"] == {"events_recorded": 2, "events_planned": 3,
+                                      "has_run_summary": False}
+    n = run.summary["nodes"]["text_features"]
+    assert (n["ran"], n["valid"], n["valid_strict"], n["invalid_reasons"]) == \
+        (2, 1, 0, {"not_json": 1})
+    # a crashed job's summary claiming every event is replaced by the records' counts
+    (tmp_path / "run_summary.json").write_text(json.dumps({"events_run": 3, "nodes": {}}))
+    assert load_run(tmp_path).summary["nodes"]["text_features"]["ran"] == 2
