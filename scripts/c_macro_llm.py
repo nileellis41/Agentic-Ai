@@ -133,6 +133,34 @@ SYSTEM = ("You manage the {what} sleeve of a multi-asset portfolio. At each deci
           'statement or a full instrument line. Do not summarize or rephrase.')
 
 
+# prompt v2 (Nile 2026-12-10): a specialist PM framing per sleeve, run as a second trial after v1;
+# same model, inputs, menu and quote check. v1 results are kept and reported next to v2.
+PERSONA = {
+    "rates": ("You are an experienced rates portfolio manager. Think like one: the Fed's direction "
+              "drives the front end and the trend in yields; in a hiking cycle or when the statement "
+              "turns more concerned about inflation, cut duration; in a cutting cycle or when it "
+              "turns more concerned about growth and employment, add duration. Respect the recent "
+              "trend in prices over 3 to 12 months; carry is worth holding only when the trend "
+              "agrees. Changes in the statement's wording from one meeting to the next matter more "
+              "than its level. "),
+    "fx": ("You are an experienced FX portfolio manager. Think like one: currencies move with "
+           "interest-rate differentials and with the Fed's direction relative to other central "
+           "banks; a hawkish Fed tends to lift the US dollar, a dovish Fed to weaken it; respect "
+           "the recent trend, and hold carry only when the trend agrees. "),
+    "hy": ("You are an experienced high-yield credit portfolio manager. Think like one: hold credit "
+           "when spreads are wide or tightening, volatility (VIX, MOVE) is calm or falling and the "
+           "Fed is not tightening into weakness; move to Treasuries when spreads widen, volatility "
+           "jumps or the Fed tightens into a slowing economy. "),
+}
+SLEEVE_PERSONA = {"us_rates": "rates", "intl_bonds": "rates", "fx": "fx", "hy": "hy"}
+PROMPT_VERSION = "v1"
+
+
+def system_text(sleeve: str, **kw: str) -> str:
+    text = SYSTEM.format(**kw)
+    return PERSONA[SLEEVE_PERSONA[sleeve]] + text if PROMPT_VERSION == "v2" else text
+
+
 def pct(x: float | None) -> str:
     return "n/a" if x is None or not np.isfinite(x) else f"{100 * x:+.1f}%"
 
@@ -176,8 +204,8 @@ def run_macro(sleeve: str, st: pl.DataFrame, key: str, workers: int) -> dict:
                 f"{pct(trailing(own, 24))}.")
         legend = ("long = +1 in every instrument, half_long = +0.5, flat = 0, half_short = -0.5, "
                   "short = -1; follow_rule keeps the rule's positions.")
-        msgs = [{"role": "system", "content": SYSTEM.format(what=WHAT[sleeve],
-                                                            menu=", ".join(menu), legend=legend)},
+        msgs = [{"role": "system", "content": system_text(sleeve, what=WHAT[sleeve],
+                                                          menu=", ".join(menu), legend=legend)},
                 {"role": "user", "content": user}]
         jobs.append((d, msgs, user))
     answers = call_all(jobs, menu, design, scope["model"], key, workers)
@@ -220,8 +248,8 @@ def run_hy(st: pl.DataFrame, key: str, workers: int) -> dict:
                     f"{pct(trailing(past, 104))}.")
             legend = ("full = 100% HY, half = 50% HY and 50% Treasuries, none = 100% Treasuries; "
                       "follow_rule keeps the rule's weight.")
-            msgs = [{"role": "system", "content": SYSTEM.format(
-                what="high-yield credit (HY vs Treasuries)", menu=", ".join(menu),
+            msgs = [{"role": "system", "content": system_text(
+                "hy", what="high-yield credit (HY vs Treasuries)", menu=", ".join(menu),
                 legend=legend)}, {"role": "user", "content": user}]
             jobs.append((d, msgs, user))
         hist.append(r["hy_ret_next"] - r["ust_ret_next"])
@@ -275,7 +303,12 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--sleeves", nargs="+", default=["us_rates", "intl_bonds", "fx", "hy"])
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--prompt", choices=["v1", "v2"], default="v1")
     a = p.parse_args()
+    global PROMPT_VERSION, OUT
+    PROMPT_VERSION = a.prompt
+    if a.prompt == "v2":
+        OUT = OUT.parent / (OUT.name + "_prompt_v2")
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         for env in (ROOT / ".env", ROOT.parent / ".env"):

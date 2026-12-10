@@ -505,22 +505,22 @@ s = new_slide("P A R T   0 5", "Result 3: The LLM Runs Bonds, FX, HY",
               "out of HY more than half the weeks. But in the years that count, 2024 and 2026, it "
               "does not beat the rules: about equal in 2024, better only in international bonds "
               "in 2026. Years before 2024 are shown but marked contaminated, because the model "
-              "has read how 2022 ended.")
+              "has read how 2022 ended. We then gave it a specialist portfolio-manager prompt, a rates PM, an FX PM and a credit PM, as a second trial, reported next to the first. It became far more active: it won big in FX in 2024, plus 6.4 versus minus 3.5 percent, but did worse on bonds. So the prompt matters a lot to behaviour, but it was not the fix for bonds; the base rules are.")
 table(s, 0.4, 1.3, 6.0, [
-    ["Sleeve", "Year", "Hold", "Rules", "LLM"],
-    ["US rates", "2024", "-3.2%", "+3.3%", "+3.2%"],
-    ["", "2026", "-4.0%", "-0.2%", "-1.0%"],
-    ["Intl bonds", "2024", "-0.9%", "+0.6%", "+0.5%"],
-    ["", "2026", "-9.3%", "-0.6%", "+0.6%"],
-    ["FX", "2024", "-7.6%", "-3.5%", "-3.4%"],
-    ["", "2026", "-8.4%", "0.0%", "-0.5%"],
-    ["HY", "2024", "+4.1%", "-3.4%", "-3.4%"],
-    ["", "2026", "-3.5%", "-4.1%", "-4.1%"]], [1.5, 0.8, 1.1, 1.1, 1.1], size=9, height=3.05,
-      hl={(4, 4)})
+    ["Sleeve", "Year", "Hold", "Rules", "LLM v1", "LLM, PM prompt"],
+    ["US rates", "2024", "-3.2%", "+3.3%", "+3.2%", "-1.6%"],
+    ["", "2026", "-4.0%", "-0.2%", "-1.0%", "-2.2%"],
+    ["Intl bonds", "2024", "-0.9%", "+0.6%", "+0.5%", "-1.7%"],
+    ["", "2026", "-9.3%", "-0.6%", "+0.6%", "-0.7%"],
+    ["FX", "2024", "-7.6%", "-3.5%", "-3.4%", "+6.4%"],
+    ["", "2026", "-8.4%", "0.0%", "-0.5%", "-1.2%"],
+    ["HY", "2024", "+4.1%", "-3.4%", "-3.4%", "-3.4%"],
+    ["", "2026", "-3.5%", "-4.1%", "-4.1%", "-3.3%"]], [1.3, 0.7, 0.9, 0.9, 0.9, 1.3], size=9,
+      height=3.05, hl={(4, 4), (5, 5)})
 block(s, 6.7, 1.2, 2.9, 3.9, [
     ("How it behaved", ["Short or flat on US rates 36 of 69 months, intl bonds 45 of 66; out of "
                         "HY 177 of 309 weeks."]),
-    ("Did it help?", ["Not yet: matches the rules in 2024, mixed in 2026."]),
+    ("Did it help?", ["v1: matches the rules in 2024, mixed in 2026. A specialist PM prompt (v2) acts far more, wins FX 2024 (+6.4%) but loses on bonds."]),
     ("Why only 2024 and 2026", ["Before 2024 the model has read the outcome (2022's bond crash)."])],
       size=10)
 caption(s, "Annual return after costs. Llama 3.3 70B via OpenRouter; Fed statements point in time; invalid answers (2-9%) keep the rule.", y=4.45)
