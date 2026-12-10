@@ -31,6 +31,7 @@ from tc.analysis.text_ic import (
     score_ic,
     skipped_tail_control_ic,
 )
+from tc.analysis.freeze_v2 import check as freeze_check
 from tc.analysis.text_outcomes import forward_excess, load_prices
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -259,6 +260,9 @@ def verdict(models: dict[str, Any], primary: list[str]) -> dict[str, Any]:
                      "expected_by_chance": round(sum(r["p_chance"] for _, r in tests), 4),
                      "passing": [f"{m}: {r['feature']}" for m, r in tests
                                  if r["status"] == "pass"]}
+    missing = [m for m in primary if m not in models]  # evaluation.partial_model_reporting
+    out["status"] = ("verdict from " + ", ".join(primary) if not missing else
+                     "no verdict, primaries pending (missing: " + ", ".join(missing) + ")")
     return out
 
 
@@ -268,6 +272,9 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
     """Everything the report needs, per model. control: the TF-IDF similarity table
     (accession, sim_change_*). runs_flag: event_id, runs (token limit), or None."""
     dry = all(r.model == STUB for r in runs)
+    if not dry and any(r.model == STUB for r in runs):
+        raise ValueError("stub and real runs cannot be scored together")
+    freeze = None if dry else freeze_check()  # evaluation.v2_freeze: refuses on any change
     reader = Reader(dry_run=dry)
     reader.get("evaluation.text_features_pass_rule")
     unit = reader.get("evaluation.pass_rule_unit")
@@ -277,7 +284,7 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
     forms = filing_forms()
     seen = check_compatible(runs, allow_mixed)
     y = outcome_column()
-    out: dict[str, Any] = {"hashes": seen, "dry_run": dry, "models": {}}
+    out: dict[str, Any] = {"hashes": seen, "dry_run": dry, "freeze_sha256": freeze, "models": {}}
     all_out = []
     for run in runs:
         recs = text_records(run)
@@ -334,8 +341,8 @@ def score_runs(runs: list[Run], *, control: pl.DataFrame, runs_flag: pl.DataFram
 def write_scores(res: dict[str, Any], out: Path) -> None:
     """CSV per table and scores.json (scalars) in `out`."""
     out.mkdir(parents=True, exist_ok=True)
-    js: dict[str, Any] = {k: res[k] for k in ("hashes", "dry_run", "confirm_keys_read", "verdict",
-                                              "controls")}
+    js: dict[str, Any] = {k: res.get(k) for k in ("hashes", "dry_run", "freeze_sha256",
+                                                  "confirm_keys_read", "verdict", "controls")}
     js["models"] = {}
     for model, m in res["models"].items():
         tag = model.replace("/", "_")

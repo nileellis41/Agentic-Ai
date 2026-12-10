@@ -246,7 +246,9 @@ def main() -> None:
           "chance: evaluation.chance_pass_method (tests treated as independent).", ""]
     vrows = [{"set": k, "models": ", ".join(v["models"]) or "-", "tests": v["tests"],
               "passed": v["passed"], "expected by chance": v["expected_by_chance"],
-              "passing": "; ".join(v["passing"]) or "-"} for k, v in js["verdict"].items()]
+              "passing": "; ".join(v["passing"]) or "-"} for k, v in js["verdict"].items()
+             if k != "status"]
+    L += [f"**{js['verdict'].get('status', '')}** (evaluation.partial_model_reporting)", ""]
     L += md(pl.DataFrame(vrows)) + [""]
     for model, m in models.items():
         L += [f"**{model}**", ""] + md(m["pass"], floats=4) + [""]
