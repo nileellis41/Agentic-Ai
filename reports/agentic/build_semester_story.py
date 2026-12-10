@@ -549,7 +549,7 @@ block(s, 0.4, 1.2, 4.4, 3.9, [
                             "Result: lost less than holding, but no profit; gave back in 2026."])],
       size=10)
 table(s, 5.05, 1.3, 4.55, [
-    ["Annual return", "Hold", "Rules", "LLM"],
+    ["Annual return", "Hold", "Rules", "LLM v1"],
     ["US rates 2024", "-3.2%", "+3.3%", "+3.2%"],
     ["US rates 2026", "-4.0%", "-0.2%", "-1.0%"],
     ["Intl bonds 2024", "-0.9%", "+0.6%", "+0.5%"],
@@ -558,30 +558,27 @@ table(s, 5.05, 1.3, 4.55, [
 block(s, 5.05, 3.2, 4.55, 1.9, [
     ("What the LLM changed", ["Read the Fed statements and cut duration far more: short or flat "
                               "36 of 69 months (US rates), 45 of 66 (intl bonds).",
-                              "Helped intl bonds in 2026, hurt US rates in 2026, no change in 2024: "
-                              "defensive, not yet better timed."])], size=10)
+                              "Helped intl bonds in 2026, hurt US rates in 2026, no change in 2024.",
+                              "A rates-PM prompt (trial 2) cut duration even more and did worse "
+                              "(US rates 2024 -1.6%): the fix is better base rules."])], size=10)
 
 # 13. lessons ----------------------------------------------------------------------------------
-s = new_slide("P A R T   0 6", "What We Learned", "Five takeaways",
-              "Five takeaways. One: memory is the central risk with LLMs in finance, so only "
-              "post-cutoff results count. Two: the LLM is most useful as a controlled part of a "
-              "system, not as the trader. Three: most model failures were format, not judgment, "
-              "so we measure both. Four: infrastructure matters as much as models; our biggest "
-              "setback was a full folder, not a bad prediction. Five: the rules themselves need "
-              "work before an LLM can add to them, especially bonds, FX and HY.")
+s = new_slide("P A R T   0 6", "What We Learned", "Six takeaways",
+              "Six takeaways. One: memory is the central risk with LLMs in finance, so only post-cutoff results count. Two: the LLM is most useful as a controlled part of a system, not as the trader, and mixed results are real results. Three: most model failures were format, not judgment, so we measure both. Four: the prompt shapes behaviour a lot; a specialist PM prompt made the LLM far more active, winning FX in 2024 but losing on bonds. Five: infrastructure matters as much as models; our biggest setback was a full folder, not a bad prediction. Six: the rules themselves need work before an LLM can add to them, especially bonds, FX and HY.")
 lessons = [("Memory is the risk", "Only results after a model's cutoff count"),
-           ("LLM as a part, not the trader", "Fixed question, quoted evidence, rules act"),
+           ("LLM as a part, not the trader", "Fixed question, quoted evidence, rules act; mixed results are real results"),
            ("Format errors are not judgment", "Report strict and loose validity"),
+           ("The prompt shapes behaviour", "A specialist PM prompt acted far more: won FX 2024, lost on bonds"),
            ("Infrastructure matters", "A full folder cost more than any bad call"),
-           ("Fix the rules first", "Bonds, FX, HY need better base rules")]
+           ("Fix the rules first", "Bonds, FX, HY need better base rules before an LLM can add to them")]
 for k, (h, b) in enumerate(lessons):
-    cy = 1.25 + k * 0.76
+    cy = 1.2 + k * 0.63
     node(s, 0.5, cy, 0.5, 0.5, str(k + 1), shape=MSO_SHAPE.OVAL, size=13)
     block(s, 1.15, cy - 0.08, 8.4, 0.7, [(h, [b])], size=11)
 
 # 14. next steps -------------------------------------------------------------------------------
 s = new_slide("N E X T", "Next Steps", "From preliminary to final",
-              "Next: finish the six full runs on Torch and score them under the frozen rules; the "
+              "Next: finish the six full runs on Torch and score them under the frozen rules, then rerun the equity version C on the full runs; the "
               "verdict comes from the two primary models, Llama 3.1 70B and Qwen. Run version C on "
               "Torch with all six models, and hide dates and names in its prompts to separate the "
               "model's logic from its memory. Pre-register a trend or duration rule for bonds, "
