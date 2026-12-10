@@ -1,0 +1,9 @@
+feature,groups,groups_below_min,mean_ic,std_ic,t_stat,hit_rate,method,grouping,outcome
+guidance_change,10,8,0.06171556482886559,0.21444904954868438,0.9100611653617482,0.8,spearman,month,fwd_ret_60d
+new_risk_factor,10,8,0.0742020985614785,0.30281437313171483,0.7748893693249868,0.6,spearman,month,fwd_ret_60d
+impairment_or_restructuring,10,8,0.1154771474863969,0.3231251606806483,1.130121848100552,0.5,spearman,month,fwd_ret_60d
+going_concern,0,8,NaN,NaN,NaN,NaN,spearman,month,fwd_ret_60d
+customer_concentration_change,4,8,0.11502679184733033,0.144716783462671,1.5896814328657456,0.75,spearman,month,fwd_ret_60d
+tone_change,10,8,0.035120071027852626,0.2868682177107028,0.38714437214827635,0.5,spearman,month,fwd_ret_60d
+sim_change_risk_factors,2,6,0.23960821786908745,0.2145307243447003,1.5795275590551183,1.0,spearman,month,fwd_ret_60d
+sim_change_mdna,10,8,-0.08387518322807984,0.19123914323776525,-1.3869368669724744,0.5,spearman,month,fwd_ret_60d

@@ -1,0 +1,7 @@
+feature,years,years_pass,incremental_ic,incremental_pass,status,p_chance
+customer_concentration_change,2,false,-0.026236162172908306,false,fail,0.010890462099394638
+going_concern,0,,,,not evaluable,
+guidance_change,2,false,0.02560144802630865,true,fail,0.0016853808792038976
+impairment_or_restructuring,2,false,0.18817309153002917,true,fail,0.0016853808792038976
+new_risk_factor,2,false,0.17984549552137327,true,fail,0.0016853808792038976
+tone_change,2,false,0.06732925354921865,true,fail,0.0016853808792038976
