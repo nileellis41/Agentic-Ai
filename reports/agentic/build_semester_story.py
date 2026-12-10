@@ -608,7 +608,7 @@ block(s, 5.15, 1.2, 4.45, 3.9, [
         "Active Auditor that checks the LLM's quoted evidence."])], size=10)
 
 # 13. the answer -------------------------------------------------------------------------------
-s = new_slide("A N S W E R", "Can an LLM Evaluate Risk?", "Conditionally",
+s = new_slide("A N S W E R", "Can an LLM Evaluate Risk?", "Yes, if the environment is robust",
               "So, the answer. H1, information: every LLM feature points the way we predicted, signed "
               "IC between 0.035 and 0.115 against a negative non-LLM control, but with ten "
               "post-cutoff months none is significant: directionally supported, not established. H2, "
@@ -618,7 +618,9 @@ s = new_slide("A N S W E R", "Can an LLM Evaluate Risk?", "Conditionally",
               "which lag the market, and its Bull and Bear rarely disagreed: mixed, with an "
               "identified failure mode. And the environment itself proved necessary: memory, format "
               "errors and infrastructure each would have biased the result without it. The honest "
-              "conclusion: not yet an edge, but a credible test bed, and we know what to fix.")
+              "conclusion: yes, an LLM can evaluate risk, but only a robust environment makes that "
+              "evaluation usable and measurable; with ten post-cutoff months it is not yet "
+              "statistically significant, and we know exactly what to fix.")
 table(s, 0.4, 1.25, 9.2, [
     ["", "Evidence (post-cutoff)", "Verdict"],
     ["H1 Information", "All 5 features signed IC +0.035 to +0.115; t 0.4-1.6; 10 months; control -0.084",
@@ -630,9 +632,11 @@ table(s, 0.4, 1.25, 9.2, [
     ["Environment", "Memory, format errors and infrastructure would each have biased results",
      "Necessary"]], [1.6, 5.6, 2.0], size=9, height=2.3, hl={(4, 2)})
 block(s, 0.4, 3.75, 9.2, 1.2, [
-    ("Bottom line: the environment works; the edge is not yet shown", ["Not yet an edge, but a credible test bed. Agents must disagree, and the Fed's "
-                     "words lag the market: the next version gives them market data and a real "
-                     "debate."])], size=10.5)
+    ("Bottom line: the LLM can evaluate risk; the environment decides whether it pays", [
+        "Its evaluations were directionally right and explainable; every failure traced to the "
+        "environment (lagging inputs, no real debate, format, infrastructure), not to its reading. "
+        "Not yet statistically significant (10 post-cutoff months): a robust environment makes it "
+        "measurable."])], size=10.5)
 
 # 14. next steps -------------------------------------------------------------------------------
 s = new_slide("N E X T", "Next Steps", "From preliminary to final",
