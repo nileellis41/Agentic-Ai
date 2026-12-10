@@ -615,6 +615,138 @@ block(s, 5.05, 3.2, 4.55, 1.9, [
                               "A rates-PM prompt (trial 2) cut duration even more and did worse "
                               "(US rates 2024 -1.6%): the fix is better base rules."])], size=10)
 
+# 12c. AI desk: what we did ------------------------------------------------------------------
+s = new_slide("P A R T   0 5", "Result 4: An AI Desk",
+              "Bull, Bear and PM as AI agents",
+              "This is the multi-agent system the research set out to build. For bonds, FX and high "
+              "yield, the Bull, the Bear and the Portfolio Manager are now AI agents, Llama 3.3 70B, "
+              "each with its own prompt, running inside the same LangGraph. Each month, weekly for "
+              "high yield, they read more text than before: the latest Fed statement and the latest "
+              "Fed minutes, plus the rule's momentum and carry evidence and two years of returns. "
+              "They think like macro managers: first name the regime, rising rates, falling rates, "
+              "stagflation, recession or goldilocks, then argue. The Bull makes the strongest case "
+              "for owning the asset, the Bear the strongest case against, each with a 0 to 10 "
+              "conviction score and quotes from the text. The PM reads both and picks the position. "
+              "The Risk Manager is still a rule and caps the size. Every pass, 513 of them, is "
+              "written to an audit trail. Equities stay the one-agent system.")
+y = 1.9
+node(s, 0.3, y, 1.35, 0.75, "Fed statement\n+ minutes + rule", fill=LIGHT, fg=PURPLE)
+node(s, 1.95, y - 0.55, 1.2, 0.65, "Bull (AI)\ncase for owning", fill=ORANGE)
+node(s, 1.95, y + 0.65, 1.2, 0.65, "Bear (AI)\ncase against", fill=ORANGE)
+node(s, 3.45, y, 1.25, 0.75, "PM (AI)\npicks position", fill=ORANGE)
+node(s, 5.0, y, 1.2, 0.75, "Risk Mgr\n(rule) caps size")
+node(s, 6.5, y, 1.05, 0.75, "Auditor\n(rule)")
+node(s, 7.85, y, 1.15, 0.75, "Book\nposition", fill=TEAL)
+arrow(s, 1.65, y + 0.25, 1.95, y - 0.2)
+arrow(s, 1.65, y + 0.5, 1.95, y + 0.95)
+arrow(s, 3.15, y - 0.2, 3.45, y + 0.25)
+arrow(s, 3.15, y + 0.95, 3.45, y + 0.5)
+arrow(s, 4.7, y + 0.37, 5.0, y + 0.37)
+arrow(s, 6.2, y + 0.37, 6.5, y + 0.37)
+arrow(s, 7.55, y + 0.37, 7.85, y + 0.37)
+block(s, 0.3, 3.3, 4.5, 1.8, [
+    ("Macro mindset in every prompt", ["Name the regime first: rising rates, falling rates, "
+                                       "stagflation, recession, goldilocks; then argue.",
+                                       "Bull and Bear: conviction 0-10 + quotes. PM: one stance "
+                                       "from the fixed menu + reason."])], size=10)
+block(s, 5.0, 3.3, 4.6, 1.8, [
+    ("Inside the LangGraph, with an audit trail", ["513 graph passes (US rates, intl bonds, FX "
+                                                   "monthly; HY weekly).",
+                                                   "Each pass logs every agent's answer, the "
+                                                   "graph path and the final size."])], size=10)
+
+# 12d. AI desk: performance ------------------------------------------------------------------
+s = new_slide("P A R T   0 5", "Result 4: How the AI Desk Performed", "Annual return after costs",
+              "Here is every version side by side for the years that count, 2024 and 2026. Hold is "
+              "simply owning the asset, Rules is our momentum and carry book, then the single-LLM "
+              "override, the specialist PM prompt, and now the AI desk. In 2026 the AI desk gives the "
+              "best results yet for US rates, plus 0.9 percent where every other version lost, and "
+              "for FX, plus 4.2 percent. In 2024 it did badly on bonds, minus 5.4 percent on US "
+              "rates, and the next slide shows exactly why, from the audit trail. High yield barely "
+              "changed: the agents mostly agreed with the rule. One year of wins, one year of losses: "
+              "not yet a verdict, but a working AI desk we can now diagnose and improve.")
+table(s, 0.4, 1.25, 6.6, [
+    ["Book, year", "Hold", "Rules", "LLM override", "PM prompt", "AI desk"],
+    ["US rates 2024", "-3.2%", "+3.3%", "+3.2%", "-1.6%", "-5.4%"],
+    ["US rates 2026", "-4.0%", "-0.2%", "-1.0%", "-2.2%", "+0.9%"],
+    ["Intl bonds 2024", "-0.9%", "+0.6%", "+0.5%", "-1.7%", "-2.8%"],
+    ["Intl bonds 2026", "-9.3%", "-0.6%", "+0.6%", "-0.7%", "-3.8%"],
+    ["FX 2024", "-7.6%", "-3.5%", "-3.4%", "+6.4%", "-3.0%"],
+    ["FX 2026", "-8.4%", "0.0%", "-0.5%", "-1.2%", "+4.2%"],
+    ["HY 2024", "+4.1%", "-3.4%", "-3.4%", "-3.4%", "-3.3%"],
+    ["HY 2026", "-3.5%", "-4.1%", "-4.1%", "-3.3%", "-4.2%"]],
+      [1.5, 0.85, 0.85, 1.15, 1.05, 1.0], size=9, height=3.3, hl={(2, 5), (6, 5)})
+block(s, 7.25, 1.2, 2.4, 3.9, [
+    ("Wins", ["2026: best US rates (+0.9%) and FX (+4.2%) of any version."]),
+    ("Losses", ["2024 bonds: US rates -5.4%, intl bonds -2.8%."]),
+    ("No change", ["HY: agents mostly agreed with the rule."])], size=10)
+caption(s, "Llama 3.3 70B via OpenRouter; 2020-2023 not shown (inside the model's training data). reports/version_c_agents/", y=4.7)
+
+# 12e. why it went wrong ------------------------------------------------------------------------
+s = new_slide("P A R T   0 5", "Why the AI Desk Lost on Bonds in 2024", "Read from the audit trail",
+              "Because every agent's reasoning is in the audit trail, we can see exactly what went "
+              "wrong. From January to March 2024 the PM called the regime rising rates and went half "
+              "short duration, citing the Fed's hawkish stance, and that was right: bonds fell. But "
+              "it stayed short from April to August while bonds rallied about six percent as markets "
+              "priced in cuts. Then, after the Fed's first cut in September, it switched to long, "
+              "Fed cutting rates, just before bonds fell 3.5 and 2.9 percent. It read the Fed "
+              "correctly but was late at both turns, because the Fed's words lag the market. "
+              "Second, the Bull and the Bear both gave 8 out of 10 almost every month, so they gave "
+              "the PM no real signal; it simply followed the Fed's tone. Third, the high-yield agents "
+              "had the most invalid answers. In 2026 the same habit, reading the Fed's inflation "
+              "worries as a reason to favour the dollar, paid off in FX.")
+table(s, 0.4, 1.25, 5.6, [
+    ["US rates 2024", "PM call", "PM's reason (own words)", "Bonds did"],
+    ["Jan-Mar", "half short", "\"Fed maintains hawkish stance\"", "fell: right"],
+    ["Apr-Aug", "short", "\"Fed maintains hawkish stance\"", "rallied ~+6%: wrong"],
+    ["Sep-Nov", "long", "\"Fed cuts rates, inflation easing\"", "fell -3.5%, -2.9%: wrong"]],
+      [1.0, 0.9, 2.2, 1.5], size=9, height=1.7, hl={(2, 3), (3, 3)})
+block(s, 0.4, 3.1, 5.6, 1.9, [(None, [
+    "It read the Fed correctly, but stayed short through the summer rally, then went long after "
+    "the first cut, just before bonds fell: late at both turns."])], size=10.5)
+block(s, 6.1, 1.2, 3.5, 3.9, [
+    ("1. Following the Fed's words", ["Statements lag the market; the PM read them as the "
+                                      "signal."]),
+    ("2. Bull and Bear didn't disagree", ["Both scored 8/10 most months: no information for "
+                                          "the PM."]),
+    ("3. Invalid answers in HY", ["Bull invalid in 41 of 309 weeks: those weeks fell back on "
+                                  "the rule."])], size=10)
+
+# 12f. what could improve -------------------------------------------------------------------------
+s = new_slide("P A R T   0 6", "What Could Improve", "Both books",
+              "What would make this better. For the AI desk: give the agents market data, not just "
+              "Fed words: what the market is pricing for the Fed, the 2-year yield, inflation and "
+              "jobs data, so they stop being late. Require the PM to respect the price trend unless "
+              "the evidence is strong. Make Bull and Bear actually debate: each answers the other's "
+              "case before the PM decides, and score them against each other. Put the better bond "
+              "rules in as evidence. Turn the Auditor into an AI agent that checks each claim. Fix the "
+              "invalid answers with retries and a stricter format. Run all six models on Torch, and "
+              "hide the dates to separate logic from memory. For equities: finish the full runs and "
+              "all six models, add earnings-call transcripts and 8-Ks as text, weight the LLM features "
+              "by how predictive they were in 2017 to 2019 instead of equally, use a survivorship-free "
+              "universe, and make the Auditor an active check on the LLM's evidence.")
+for cx in (0.3, 5.05):
+    card = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx), Inches(1.15), Inches(4.65),
+                              Inches(2.55))
+    card.adjustments[0] = 0.06
+    card.fill.solid(); card.fill.fore_color.rgb = LIGHT; card.line.fill.background()
+    card.shadow.inherit = False
+block(s, 0.4, 1.2, 4.5, 3.9, [
+    ("AI desk: bonds, FX, HY", [
+        "Market data, not just Fed words: Fed pricing, 2-year yield, CPI, payrolls.",
+        "PM respects the price trend unless evidence is strong.",
+        "A real debate: Bull and Bear rebut each other before the PM.",
+        "Better bond rules (trend, Fed cycle) as evidence.",
+        "AI Auditor checks each claim; retries cut invalid answers.",
+        "Six models on Torch; hide dates to test logic vs memory."])], size=10)
+block(s, 5.15, 1.2, 4.45, 3.9, [
+    ("Equities: the one-agent system", [
+        "Finish the full runs; all six models; verdict from the primaries.",
+        "More text: earnings-call transcripts and 8-Ks.",
+        "Weight each LLM feature by its 2017-19 predictive power, not equally.",
+        "Survivorship-free universe (point-in-time S&P 500).",
+        "Active Auditor that checks the LLM's quoted evidence."])], size=10)
+
 # 13. lessons ----------------------------------------------------------------------------------
 s = new_slide("P A R T   0 6", "What We Learned", "Six takeaways",
               "Six takeaways. One: memory is the central risk with LLMs in finance, so only post-cutoff results count. Two: the LLM is most useful as a controlled part of a system, not as the trader, and mixed results are real results. Three: most model failures were format, not judgment, so we measure both. Four: the prompt shapes behaviour a lot; a specialist PM prompt made the LLM far more active, winning FX in 2024 but losing on bonds. Five: infrastructure matters as much as models; our biggest setback was a full folder, not a bad prediction. Six: the rules themselves need work before an LLM can add to them, especially bonds, FX and HY.")
@@ -638,7 +770,7 @@ s = new_slide("N E X T", "Next Steps", "From preliminary to final",
               "tested only on 2026. And the last step, once everything else is final, is the one "
               "look at the sealed year, 2025. Thank you.")
 steps = [("Finish the runs", "Six models on Torch; score the full runs; verdict from the two primaries"),
-         ("Version C on Torch", "All six models; hide dates and names to test logic vs memory"),
+         ("AI desk on Torch", "Six models; market data; Bull/Bear debate; hide dates to test logic vs memory"),
          ("Better base rules", "Pre-register a trend or duration rule for bonds; test on 2026 only"),
          ("The final look", "Open the sealed year 2025, once, when everything is frozen")]
 for k, (h, b) in enumerate(steps):
