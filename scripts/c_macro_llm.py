@@ -299,6 +299,19 @@ PERIODS = [("2020-2023 (contaminated)", date(2020, 1, 1), date(2023, 12, 31)),
            ("test 2020-2024", date(2020, 1, 1), date(2024, 12, 31))]
 
 
+def api_key() -> str:
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        for env in (ROOT / ".env", ROOT.parent / ".env"):
+            if env.is_file():
+                for line in env.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("OPENROUTER_API_KEY="):
+                        key = line.split("=", 1)[1].strip().strip('"')
+    if not key:
+        raise SystemExit("OPENROUTER_API_KEY not found")
+    return key
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--sleeves", nargs="+", default=["us_rates", "intl_bonds", "fx", "hy"])
@@ -309,15 +322,7 @@ def main() -> None:
     PROMPT_VERSION = a.prompt
     if a.prompt == "v2":
         OUT = OUT.parent / (OUT.name + "_prompt_v2")
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        for env in (ROOT / ".env", ROOT.parent / ".env"):
-            if env.is_file():
-                for line in env.read_text(encoding="utf-8").splitlines():
-                    if line.startswith("OPENROUTER_API_KEY="):
-                        key = line.split("=", 1)[1].strip().strip('"')
-    if not key:
-        raise SystemExit("OPENROUTER_API_KEY not found")
+    key = api_key()
     bp = float(decisions.get("evaluation.costs_bp"))
     st = statements()
     OUT.mkdir(parents=True, exist_ok=True)
