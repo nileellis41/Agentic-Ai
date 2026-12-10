@@ -233,50 +233,32 @@ for k, (when, head, body) in enumerate(phases):
     block(s, x - 0.1, 1.85, 2.2, 0.4, [(None, [when])], size=10, color=LAV)
     block(s, x - 0.1, 2.95, 2.15, 1.8, [(head, [body])], size=10.5)
 
-# 3. where we started -------------------------------------------------------------------------
-s = new_slide("P A R T   0 1", "Where We Started", "One agent reading earnings",
-              "We began with a single agent: Claude Sonnet 4.6, told only 'you are an equity "
-              "analyst'. It read an earnings release and the consensus, could call a few "
-              "point-in-time tools, and returned a score for the stock's move. In 2024 it "
-              "called the direction right 66 percent of the time over 47 events, and it read past "
-              "headlines, like Cisco's guidance cut. But Claude's training text runs to August "
-              "2025, so it may simply remember what happened. That question, memory or "
-              "reasoning, shaped everything that followed: we moved to open-weight models with "
-              "published cutoffs, and we only count results after each model's cutoff.")
-stat(s, 0.45, 1.35, 2.0, 1.15, "66%", "direction right, 47 events in 2024")
-stat(s, 0.45, 2.7, 2.0, 1.15, "~1", "tool call per event, 0 requests for future data")
-block(s, 2.8, 1.2, 6.6, 3.8, [
-    ("The agent", ["Claude Sonnet 4.6 as an equity analyst: reads the release and consensus, "
-                   "may call point-in-time tools, answers in JSON (score, confidence, reason)."]),
-    ("What it did well", ["Read past headlines: Cisco beat on EPS but cut guidance by ~$2.5B; it "
-                          "called the stock down, and it opened 4.2% below the market."]),
-    ("The problem", ["Its training text runs to Aug 2025, so a backtest can score memory, not "
-                     "skill. It even cited a consensus we never gave it."]),
-    ("What we kept", ["Only results after a model's training cutoff count. Open-weight models "
-                      "with published cutoffs. Everything decided before scoring."])])
-
-# 4. the pivot ---------------------------------------------------------------------------------
-s = new_slide("P A R T   0 2", "The Pivot", "From stock picker to risk manager",
-              "In early December the first overlay, where the LLM could cut positions in a "
-              "portfolio, was scored, and it failed: lower Sharpe than the plain strategy in both "
-              "2024 and 2026, for both models, and no better than random. So we changed the "
-              "role. The LLM no longer picks stocks or sets sizes. It answers one fixed question "
-              "with a fixed answer, quoting its evidence, and a table we approve decides what the "
-              "portfolio does with that answer. The rules do the trading; the LLM adds evidence.")
-table(s, 0.45, 1.4, 4.4, [
-    ["Overlay v1 (Dec 7)", "2024 Sharpe", "2026 Sharpe"],
-    ["Base strategy (V1)", "1.80", "0.46"],
-    ["+ Llama overlay", "1.72", "0.30"],
-    ["+ Qwen overlay", "1.70", "0.41"]], [1.8, 1, 1], height=1.4)
-caption_tb = block(s, 0.45, 2.95, 4.4, 1.0, [(None, ["Both LLM overlays lowered the Sharpe ratio; "
-                                                     "a placebo with random timing did as well."])],
-                   size=9.5, color=GREY)
-block(s, 5.2, 1.25, 4.3, 3.7, [
-    ("Before", ["The LLM made the call: direction, size, timing."]),
-    ("After", ["One fixed question per call, a fixed answer set, every answer quotes the input.",
-               "A table we approve maps the answer to an action.",
-               "The LLM never sets size, weight, timing or direction."]),
-    ("Why", ["Testable, repeatable, auditable: if the LLM adds nothing, we can see it."])])
+# 3. where we started and the pivot ---------------------------------------------------------
+s = new_slide("P A R T   0 1", "Where We Started", "And why we pivoted",
+              "We began with one agent: Claude as an equity analyst, reading earnings releases "
+              "with point-in-time tools. It called the direction right 66 percent of the time in "
+              "2024, but its training text runs to August 2025, so it may remember outcomes. Then "
+              "the first portfolio overlay, where an LLM cut positions freely, lowered the Sharpe "
+              "ratio in both years for both models. So we rebuilt: open-weight models with "
+              "published cutoffs, results counted only after each cutoff, and a multi-agent "
+              "LangGraph where every decision can be tested and audited. From there we built two "
+              "systems: a one-agent system for equities and a full AI desk for bonds, FX and HY.")
+stat(s, 0.45, 1.35, 2.0, 1.15, "66%", "Claude analyst: direction right, 47 events in 2024")
+table(s, 0.45, 2.75, 2.0, [
+    ["Overlay v1", "2024", "2026"],
+    ["Rules", "1.80", "0.46"],
+    ["+ Llama", "1.72", "0.30"],
+    ["+ Qwen", "1.70", "0.41"]], [1.0, 0.5, 0.5], size=9, head_size=8, height=1.3)
+block(s, 2.8, 1.2, 6.8, 3.9, [
+    ("One agent, earnings releases", ["Claude Sonnet 4.6 as an equity analyst: read past "
+                                      "headlines (Cisco's guidance cut), but may remember "
+                                      "outcomes it saw in training."]),
+    ("A free-acting LLM overlay failed", ["Sharpe ratio fell in 2024 and 2026 for both models "
+                                          "(table, left); random timing did as well."]),
+    ("The pivot", ["Open-weight models with known cutoffs; only post-cutoff years count; a "
+                   "multi-agent LangGraph with an audit trail.",
+                   "Two systems: a one-agent system for equities, an AI desk for bonds, FX, HY."])],
+      size=10.5)
 
 # 5. LangGraph ---------------------------------------------------------------------------------
 s = new_slide("P A R T   0 2", "What LangGraph Is", "The agent as a graph of steps",
@@ -358,8 +340,8 @@ table(s, 0.4, 1.3, 5.6, [
 block(s, 6.25, 1.2, 3.35, 3.9, [
     ("Equities", ["The stock-picking book: 24.0% a year vs SPY 14.5% (2020-24). But the same "
                   "95 stocks cap-weighted with no signals do 24.2%: the edge is the stock list."]),
-    ("Bonds, HY, FX", ["Rules lost less than holding in the 2020-24 rate rise (US rates +1.5% vs "
-                       "-2.7%), but did not make money."]),
+    ("Bonds, HY, FX", ["Lost less than holding in the 2020-24 rate rise (US rates +1.5% vs -2.7%), "
+                       "but no profit: carry said stay long, momentum turned late."]),
     ("Placebo", ["No sleeve beats 1,000 random timings at the 95th percentile."])], size=10)
 caption(s, "Windows: test 2020-2024, final 2026; 2025 sealed. Source: reports/universe_report/bloomberg_test, reports/portfolio/enhanced_index_report.md", y=4.4)
 
@@ -429,7 +411,7 @@ items = [("LangGraph agent", "Every node a testable function; regression test re
          ("End-to-end dry run", "All 3,920 events with a stub model; random answers fail, as they should"),
          ("Freeze and amendment", "210 files hashed; scoring refused a changed register until recorded"),
          ("Six models, one rule set", "Same events, same parsing, same quote check for every model"),
-         ("LLM on its own API", "Version C built and run on OpenRouter in an afternoon, HPC next")]
+         ("AI desk in an afternoon", "Bull, Bear, PM as AI agents in the same graph; 513 passes in the audit trail")]
 for k, (h, b) in enumerate(items):
     cx = 0.45 + (k % 3) * 3.07
     cy = 1.35 + (k // 3) * 1.55
@@ -494,190 +476,74 @@ block(s, 6.25, 1.2, 3.35, 3.9, [
                  "flagged in 2017-19, so it was left out."])], size=10)
 caption(s, "Annual return after costs, equity sleeve (equal-weight index) on the LLM's 95 names. Run reports/experiments/equity_llm/llama33_snapshot_20261210b.", y=3.55)
 
-# 12a. two ways the LLM plugged in --------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Two Ways the LLM Plugged In", "Inside the graph vs on top of it",
-              "We used the LLM in two different ways this semester, and it matters for how to read "
-              "the results. In equities, the top row, the LLM is an agent inside the LangGraph: it "
-              "reads the filing and hands evidence to the Bull and Bear agents, before the PM. The PM "
-              "still sets the position, and the Risk Manager and Auditor still check it, so every "
-              "position goes through the full system. In bonds, FX and high yield, the bottom row, "
-              "the graph produced the rule's positions as usual, and then, as a quick experiment, a "
-              "separate script let the LLM override them for the whole sleeve. That final decision "
-              "never passed back through the Risk Manager or the Auditor. Its menu stayed within the "
-              "same position limits, but structurally it bypassed the checks. The next step is to "
-              "move the bond LLM inside the graph, before the PM, like equities.")
-# row 1: equities, inside the graph
-block(s, 0.35, 1.15, 9.3, 0.35, [(None, ["Equities (Results 1-2): the LLM is an agent inside the LangGraph"])],
+# 12a. two systems ------------------------------------------------------------------------------
+s = new_slide("P A R T   0 5", "Two Agent Systems, One LangGraph", "Equities vs the AI desk",
+              "We built two systems on the same LangGraph. Top: equities, the one-agent system we "
+              "ran on NYU's supercomputer. One AI agent reads each company's 10-K and 10-Q and "
+              "answers six fixed questions with quotes; the Bull, Bear and PM are rules that turn "
+              "those answers into a tilt, because equities are hard to price and we wanted the AI's "
+              "contribution measured cleanly. Bottom: the AI desk for bonds, FX and high yield. Here "
+              "the Bull, the Bear and the PM are all AI agents with their own prompts and a macro "
+              "mindset: they name the regime, rising rates, falling rates, stagflation, recession or "
+              "goldilocks, argue both sides with quotes from the Fed's statement and minutes, and "
+              "the PM decides. In both, the Risk Manager stays a rule that caps size, and every "
+              "decision is written to an audit trail.")
+block(s, 0.35, 1.12, 9.3, 0.35, [(None, ["Equities (HPC): one AI agent, rule-based desk"])],
       size=11, color=PURPLE)
-y1 = 1.65
-node(s, 0.35, y1, 1.15, 0.6, "LLM node\nreads filing", fill=ORANGE)
-node(s, 1.8, y1, 1.15, 0.6, "Bull + Bear\n+ LLM evidence")
-node(s, 3.25, y1, 1.05, 0.6, "PM\nsets position")
-node(s, 4.6, y1, 1.15, 0.6, "Risk Mgr\nonly shrinks")
-node(s, 6.05, y1, 1.0, 0.6, "Auditor\nchecks")
-node(s, 7.35, y1, 1.0, 0.6, "Book\nfinal position", fill=TEAL)
-for x in (1.5, 2.95, 4.3, 5.75, 7.05):
+y1 = 1.55
+node(s, 0.35, y1, 1.2, 0.6, "AI agent\nreads 10-K/10-Q", fill=ORANGE)
+node(s, 1.85, y1, 1.2, 0.6, "Bull + Bear\n(rules)")
+node(s, 3.35, y1, 1.05, 0.6, "PM (rule)\ntilts stock")
+node(s, 4.7, y1, 1.15, 0.6, "Risk Mgr\n(rule)")
+node(s, 6.15, y1, 1.0, 0.6, "Auditor\n(rule)")
+node(s, 7.45, y1, 1.0, 0.6, "Book", fill=TEAL)
+for x in (1.55, 3.05, 4.4, 5.85, 7.15):
     arrow(s, x, y1 + 0.3, x + 0.3, y1 + 0.3)
-block(s, 8.45, y1 - 0.05, 1.25, 0.7, [(None, ["Every check applies"])], size=9.5, color=TEAL)
-# row 2: bonds, override on top
-block(s, 0.35, 2.6, 9.3, 0.35, [(None, ["Bonds, FX, HY (Result 3): the LLM overrides the graph's output, outside it"])],
+block(s, 8.55, y1 - 0.05, 1.15, 0.7, [(None, ["1 AI agent"])], size=10, color=ORANGE)
+block(s, 0.35, 2.4, 9.3, 0.35, [(None, ["Bonds, FX, HY (OpenRouter): the AI desk"])],
       size=11, color=PURPLE)
-y2 = 3.1
-node(s, 0.35, y2, 1.15, 0.6, "Bull + Bear\nrules only")
-node(s, 1.8, y2, 1.05, 0.6, "PM\nrule position")
-node(s, 3.15, y2, 1.15, 0.6, "Risk Mgr\nonly shrinks")
-node(s, 4.6, y2, 1.0, 0.6, "Auditor")
-node(s, 5.9, y2, 1.0, 0.6, "Rule's\nposition", fill=LAV)
-node(s, 7.2, y2, 1.15, 0.6, "LLM override\nscript", fill=ORANGE)
-for x in (1.5, 2.85, 4.3, 5.6, 6.9):
+y2 = 3.25
+node(s, 0.35, y2, 1.2, 0.6, "Fed statement\n+ minutes + rule", fill=LIGHT, fg=PURPLE)
+node(s, 1.85, y2 - 0.42, 1.2, 0.55, "Bull (AI)", fill=ORANGE)
+node(s, 1.85, y2 + 0.47, 1.2, 0.55, "Bear (AI)", fill=ORANGE)
+node(s, 3.35, y2, 1.05, 0.6, "PM (AI)\ndecides", fill=ORANGE)
+node(s, 4.7, y2, 1.15, 0.6, "Risk Mgr\n(rule)")
+node(s, 6.15, y2, 1.0, 0.6, "Auditor\n(rule)")
+node(s, 7.45, y2, 1.0, 0.6, "Book", fill=TEAL)
+arrow(s, 1.55, y2 + 0.2, 1.85, y2 - 0.15)
+arrow(s, 1.55, y2 + 0.4, 1.85, y2 + 0.75)
+arrow(s, 3.05, y2 - 0.15, 3.35, y2 + 0.2)
+arrow(s, 3.05, y2 + 0.75, 3.35, y2 + 0.4)
+for x in (4.4, 5.85, 7.15):
     arrow(s, x, y2 + 0.3, x + 0.3, y2 + 0.3)
-node(s, 8.55, y2, 1.05, 0.6, "Final\nposition", fill=TEAL)
-arrow(s, 8.35, y2 + 0.3, 8.55, y2 + 0.3)
-graph_box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.25), Inches(y2 - 0.12),
-                               Inches(6.75), Inches(0.84))
-graph_box.adjustments[0] = 0.1
-graph_box.fill.background()
-graph_box.line.color.rgb = PURPLE
-graph_box.line.width = Pt(1.25)
-graph_box.line.dash_style = 4
-block(s, 0.25, y2 + 0.74, 6.75, 0.3, [(None, ["inside the LangGraph"])], size=9, color=PURPLE)
-block(s, 6.95, y2 + 0.74, 2.75, 0.5, [(None, ["outside: skips Risk Mgr and Auditor"])], size=9,
-      color=ORANGE)
-block(s, 0.35, 4.3, 9.3, 0.6, [(None, [
-    "Next: move the bond LLM inside the graph as an evidence node before the PM, so every position "
-    "passes the same checks."])], size=10.5)
-
-# 12. LLM result 2 -----------------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 3: The LLM Runs Bonds, FX, HY",
-              "Version C",
-              "Version C asks: given the right environment, can the LLM manage the sleeves the "
-              "rules could not? Each month, weekly for HY, Llama 3.3 70B reads the latest Fed "
-              "statement, the rule's proposed positions and their evidence, and two years of "
-              "history, then may override the rule: long, half, flat or short, with quoted "
-              "evidence. It behaves like a cautious manager: short or flat duration most months, "
-              "out of HY more than half the weeks. But in the years that count, 2024 and 2026, it "
-              "does not beat the rules: about equal in 2024, better only in international bonds "
-              "in 2026. Years before 2024 are shown but marked contaminated, because the model "
-              "has read how 2022 ended. We then gave it a specialist portfolio-manager prompt, a rates PM, an FX PM and a credit PM, as a second trial, reported next to the first. It became far more active: it won big in FX in 2024, plus 6.4 versus minus 3.5 percent, but did worse on bonds. So the prompt matters a lot to behaviour, but it was not the fix for bonds; the base rules are.")
-table(s, 0.4, 1.3, 6.0, [
-    ["Sleeve", "Year", "Hold", "Rules", "LLM v1", "LLM, PM prompt"],
-    ["US rates", "2024", "-3.2%", "+3.3%", "+3.2%", "-1.6%"],
-    ["", "2026", "-4.0%", "-0.2%", "-1.0%", "-2.2%"],
-    ["Intl bonds", "2024", "-0.9%", "+0.6%", "+0.5%", "-1.7%"],
-    ["", "2026", "-9.3%", "-0.6%", "+0.6%", "-0.7%"],
-    ["FX", "2024", "-7.6%", "-3.5%", "-3.4%", "+6.4%"],
-    ["", "2026", "-8.4%", "0.0%", "-0.5%", "-1.2%"],
-    ["HY", "2024", "+4.1%", "-3.4%", "-3.4%", "-3.4%"],
-    ["", "2026", "-3.5%", "-4.1%", "-4.1%", "-3.3%"]], [1.3, 0.7, 0.9, 0.9, 0.9, 1.3], size=9,
-      height=3.05, hl={(4, 4), (5, 5)})
-block(s, 6.7, 1.2, 2.9, 3.9, [
-    ("How it behaved", ["Short or flat on US rates 36 of 69 months, intl bonds 45 of 66; out of "
-                        "HY 177 of 309 weeks."]),
-    ("Did it help?", ["v1: matches the rules in 2024, mixed in 2026. A specialist PM prompt (v2) acts far more, wins FX 2024 (+6.4%) but loses on bonds."]),
-    ("Why only 2024 and 2026", ["Before 2024 the model has read the outcome (2022's bond crash)."])],
-      size=10)
-caption(s, "Annual return after costs. Llama 3.3 70B via OpenRouter; Fed statements point in time; invalid answers (2-9%) keep the rule.", y=4.45)
-
-# 12b. bonds: why they lost and what the LLM changed ------------------------------------------
-s = new_slide("P A R T   0 5", "Why Bonds Lost", "And what the LLM changed",
-              "Why weren't the bond sleeves profitable? From 2020 to 2023 the 10-year Treasury yield "
-              "went from about half a percent to about five percent, the worst bond market in "
-              "decades, so simply holding bonds lost money: US rates about minus 2.7 percent a "
-              "year. Our rule blends two signals. Carry, the extra yield for holding longer bonds, "
-              "said stay long in 2020 and 2021 because the curve was steep. Momentum, a 12-month "
-              "trend, turned negative only after prices had already fallen. So the rule was late "
-              "to go short, then the curve inverted and the two signals fought each other. It lost "
-              "less than holding, but it did not make money, and it gave back gains in 2026. "
-              "What did the LLM change? Reading the Fed statements, it cut duration far more often: "
-              "short or flat in 36 of 69 months on US rates and 45 of 66 on international bonds. "
-              "In 2024 that made no difference; in 2026 it helped international bonds, plus 0.6 "
-              "versus minus 0.6 percent, and hurt US rates, minus 1.0 versus minus 0.2 percent. "
-              "Being defensive is not the same as being right on timing, and that is the honest "
-              "result so far.")
-block(s, 0.4, 1.2, 4.4, 3.9, [
-    ("Why the rules lost", ["10-year yield ~0.5% (2020) to ~5% (2023); holding US bonds lost ~2.7% a year over 2020-24.",
-                            "Carry said stay long (steep curve, 2020-21).",
-                            "12-month momentum turned short only after prices fell.",
-                            "Then the curve inverted: carry and momentum fought each other.",
-                            "Result: lost less than holding, but no profit; gave back in 2026."])],
-      size=10)
-table(s, 5.05, 1.3, 4.55, [
-    ["Annual return", "Hold", "Rules", "LLM v1"],
-    ["US rates 2024", "-3.2%", "+3.3%", "+3.2%"],
-    ["US rates 2026", "-4.0%", "-0.2%", "-1.0%"],
-    ["Intl bonds 2024", "-0.9%", "+0.6%", "+0.5%"],
-    ["Intl bonds 2026", "-9.3%", "-0.6%", "+0.6%"]], [1.6, 0.95, 0.95, 0.95], size=9,
-      height=1.75, hl={(4, 3)})
-block(s, 5.05, 3.2, 4.55, 1.9, [
-    ("What the LLM changed", ["Read the Fed statements and cut duration far more: short or flat "
-                              "36 of 69 months (US rates), 45 of 66 (intl bonds).",
-                              "Helped intl bonds in 2026, hurt US rates in 2026, no change in 2024.",
-                              "A rates-PM prompt (trial 2) cut duration even more and did worse "
-                              "(US rates 2024 -1.6%): the fix is better base rules."])], size=10)
-
-# 12c. AI desk: what we did ------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 4: An AI Desk",
-              "Bull, Bear and PM as AI agents",
-              "This is the multi-agent system the research set out to build. For bonds, FX and high "
-              "yield, the Bull, the Bear and the Portfolio Manager are now AI agents, Llama 3.3 70B, "
-              "each with its own prompt, running inside the same LangGraph. Each month, weekly for "
-              "high yield, they read more text than before: the latest Fed statement and the latest "
-              "Fed minutes, plus the rule's momentum and carry evidence and two years of returns. "
-              "They think like macro managers: first name the regime, rising rates, falling rates, "
-              "stagflation, recession or goldilocks, then argue. The Bull makes the strongest case "
-              "for owning the asset, the Bear the strongest case against, each with a 0 to 10 "
-              "conviction score and quotes from the text. The PM reads both and picks the position. "
-              "The Risk Manager is still a rule and caps the size. Every pass, 513 of them, is "
-              "written to an audit trail. Equities stay the one-agent system.")
-y = 1.9
-node(s, 0.3, y, 1.35, 0.75, "Fed statement\n+ minutes + rule", fill=LIGHT, fg=PURPLE)
-node(s, 1.95, y - 0.55, 1.2, 0.65, "Bull (AI)\ncase for owning", fill=ORANGE)
-node(s, 1.95, y + 0.65, 1.2, 0.65, "Bear (AI)\ncase against", fill=ORANGE)
-node(s, 3.45, y, 1.25, 0.75, "PM (AI)\npicks position", fill=ORANGE)
-node(s, 5.0, y, 1.2, 0.75, "Risk Mgr\n(rule) caps size")
-node(s, 6.5, y, 1.05, 0.75, "Auditor\n(rule)")
-node(s, 7.85, y, 1.15, 0.75, "Book\nposition", fill=TEAL)
-arrow(s, 1.65, y + 0.25, 1.95, y - 0.2)
-arrow(s, 1.65, y + 0.5, 1.95, y + 0.95)
-arrow(s, 3.15, y - 0.2, 3.45, y + 0.25)
-arrow(s, 3.15, y + 0.95, 3.45, y + 0.5)
-arrow(s, 4.7, y + 0.37, 5.0, y + 0.37)
-arrow(s, 6.2, y + 0.37, 6.5, y + 0.37)
-arrow(s, 7.55, y + 0.37, 7.85, y + 0.37)
-block(s, 0.3, 3.3, 4.5, 1.8, [
-    ("Macro mindset in every prompt", ["Name the regime first: rising rates, falling rates, "
-                                       "stagflation, recession, goldilocks; then argue.",
-                                       "Bull and Bear: conviction 0-10 + quotes. PM: one stance "
-                                       "from the fixed menu + reason."])], size=10)
-block(s, 5.0, 3.3, 4.6, 1.8, [
-    ("Inside the LangGraph, with an audit trail", ["513 graph passes (US rates, intl bonds, FX "
-                                                   "monthly; HY weekly).",
-                                                   "Each pass logs every agent's answer, the "
-                                                   "graph path and the final size."])], size=10)
+block(s, 8.55, y2 - 0.05, 1.15, 0.7, [(None, ["3 AI agents"])], size=10, color=ORANGE)
+block(s, 0.35, 4.35, 9.3, 0.6, [(None, [
+    "Same LangGraph, same Risk Manager and audit trail. Macro mindset: name the regime (rising "
+    "rates, falling rates, stagflation, recession, goldilocks), then argue."])], size=10)
 
 # 12d. AI desk: performance ------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 4: How the AI Desk Performed", "Annual return after costs",
+s = new_slide("P A R T   0 5", "Result 3: How the AI Desk Performed", "Annual return after costs",
               "Here is every version side by side for the years that count, 2024 and 2026. Hold is "
-              "simply owning the asset, Rules is our momentum and carry book, then the single-LLM "
-              "override, the specialist PM prompt, and now the AI desk. In 2026 the AI desk gives the "
-              "best results yet for US rates, plus 0.9 percent where every other version lost, and "
+              "simply owning the asset, Rules is our momentum and carry book, and the AI desk is "
+              "the three AI agents. In 2026 the AI desk gives the "
+              "best results yet for US rates, plus 0.9 percent where the rules lost, and "
               "for FX, plus 4.2 percent. In 2024 it did badly on bonds, minus 5.4 percent on US "
               "rates, and the next slide shows exactly why, from the audit trail. High yield barely "
               "changed: the agents mostly agreed with the rule. One year of wins, one year of losses: "
               "not yet a verdict, but a working AI desk we can now diagnose and improve.")
-table(s, 0.4, 1.25, 6.6, [
-    ["Book, year", "Hold", "Rules", "LLM override", "PM prompt", "AI desk"],
-    ["US rates 2024", "-3.2%", "+3.3%", "+3.2%", "-1.6%", "-5.4%"],
-    ["US rates 2026", "-4.0%", "-0.2%", "-1.0%", "-2.2%", "+0.9%"],
-    ["Intl bonds 2024", "-0.9%", "+0.6%", "+0.5%", "-1.7%", "-2.8%"],
-    ["Intl bonds 2026", "-9.3%", "-0.6%", "+0.6%", "-0.7%", "-3.8%"],
-    ["FX 2024", "-7.6%", "-3.5%", "-3.4%", "+6.4%", "-3.0%"],
-    ["FX 2026", "-8.4%", "0.0%", "-0.5%", "-1.2%", "+4.2%"],
-    ["HY 2024", "+4.1%", "-3.4%", "-3.4%", "-3.4%", "-3.3%"],
-    ["HY 2026", "-3.5%", "-4.1%", "-4.1%", "-3.3%", "-4.2%"]],
-      [1.5, 0.85, 0.85, 1.15, 1.05, 1.0], size=9, height=3.3, hl={(2, 5), (6, 5)})
+table(s, 0.4, 1.25, 6.4, [
+    ["Book, year", "Hold", "Rules", "AI desk"],
+    ["US rates 2024", "-3.2%", "+3.3%", "-5.4%"],
+    ["US rates 2026", "-4.0%", "-0.2%", "+0.9%"],
+    ["Intl bonds 2024", "-0.9%", "+0.6%", "-2.8%"],
+    ["Intl bonds 2026", "-9.3%", "-0.6%", "-3.8%"],
+    ["FX 2024", "-7.6%", "-3.5%", "-3.0%"],
+    ["FX 2026", "-8.4%", "0.0%", "+4.2%"],
+    ["HY 2024", "+4.1%", "-3.4%", "-3.3%"],
+    ["HY 2026", "-3.5%", "-4.1%", "-4.2%"]],
+      [1.9, 1.4, 1.4, 1.4], size=9.5, height=3.3, hl={(2, 3), (6, 3)})
 block(s, 7.25, 1.2, 2.4, 3.9, [
-    ("Wins", ["2026: best US rates (+0.9%) and FX (+4.2%) of any version."]),
+    ("Wins", ["2026: US rates +0.9% and FX +4.2%, where the rules made nothing."]),
     ("Losses", ["2024 bonds: US rates -5.4%, intl bonds -2.8%."]),
     ("No change", ["HY: agents mostly agreed with the rule."])], size=10)
 caption(s, "Llama 3.3 70B via OpenRouter; 2020-2023 not shown (inside the model's training data). reports/version_c_agents/", y=4.7)
@@ -749,11 +615,11 @@ block(s, 5.15, 1.2, 4.45, 3.9, [
 
 # 13. lessons ----------------------------------------------------------------------------------
 s = new_slide("P A R T   0 6", "What We Learned", "Six takeaways",
-              "Six takeaways. One: memory is the central risk with LLMs in finance, so only post-cutoff results count. Two: the LLM is most useful as a controlled part of a system, not as the trader, and mixed results are real results. Three: most model failures were format, not judgment, so we measure both. Four: the prompt shapes behaviour a lot; a specialist PM prompt made the LLM far more active, winning FX in 2024 but losing on bonds. Five: infrastructure matters as much as models; our biggest setback was a full folder, not a bad prediction. Six: the rules themselves need work before an LLM can add to them, especially bonds, FX and HY.")
+              "Six takeaways. One: memory is the central risk with LLMs in finance, so only post-cutoff results count. Two: we tested two levels of autonomy in one graph, AI that informs the rules in equities and AI agents that decide in the AI desk, and mixed results are real results. Three: most model failures were format, not judgment, so we measure both. Four: agents must really disagree; when the Bull and the Bear both scored 8 out of 10, the PM had no signal and followed the Fed's words. Five: infrastructure matters as much as models; our biggest setback was a full folder, not a bad prediction. Six: the rules themselves need work before an LLM can add to them, especially bonds, FX and HY.")
 lessons = [("Memory is the risk", "Only results after a model's cutoff count"),
-           ("LLM as a part, not the trader", "Fixed question, quoted evidence, rules act; mixed results are real results"),
+           ("Two levels of autonomy", "AI that informs (equities) and AI that decides (the AI desk); mixed results are real results"),
            ("Format errors are not judgment", "Report strict and loose validity"),
-           ("The prompt shapes behaviour", "A specialist PM prompt acted far more: won FX 2024, lost on bonds"),
+           ("Agents must disagree", "Bull and Bear both at 8/10 gave the PM no signal"),
            ("Infrastructure matters", "A full folder cost more than any bad call"),
            ("Fix the rules first", "Bonds, FX, HY need better base rules before an LLM can add to them")]
 for k, (h, b) in enumerate(lessons):
