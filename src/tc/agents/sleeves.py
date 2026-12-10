@@ -48,15 +48,19 @@ def evidence(sleeve: str) -> tuple[tuple[EvidenceSpec, ...], tuple[EvidenceSpec,
         bear = _specs(decisions.get("base_book.bear_evidence"))
         if decisions.get("sleeves.equity.version") == "C":  # text_features answers as evidence
             signs = decisions.get("evaluation.text_features_ic_sign")
+            keep = {f: s for f, s in signs.items() if f"{LLM_PREFIX}{f}" not in DROPPED_LLM}
             bull += tuple(EvidenceSpec(column=f"{LLM_PREFIX}{f}", sign=int(s), why="llm")
-                          for f, s in signs.items())
+                          for f, s in keep.items())
             bear += tuple(EvidenceSpec(column=f"{LLM_PREFIX}{f}", sign=-int(s), why="llm")
-                          for f, s in signs.items())
+                          for f, s in keep.items())
         return bull, bear
     raise KeyError(sleeve)
 
 
 LLM_PREFIX = "tf_"
+# sleeves.equity.llm_constant_fields (confirm, Claude 2026-12-10): text_features fields with no
+# variation in the fit window cannot be scaled; fit() drops them and records them here
+DROPPED_LLM: set[str] = set()
 
 
 def universe_filter(panel: pl.DataFrame, names_95: set[str]) -> pl.DataFrame:
@@ -111,6 +115,14 @@ def _ts(d: Any) -> datetime:  # noqa: ANN401
 def fit(panel: pl.DataFrame, sleeve: str) -> tuple[Scaler, float]:
     """Scaler and band from the fit window only (no outcome column is read)."""
     a, b = windows(sleeve)["fit"]
+    DROPPED_LLM.clear()
+    if sleeve == "equity" and decisions.get("sleeves.equity.version") == "C":
+        decisions.get("sleeves.equity.llm_constant_fields", allow_confirm=True)
+        w = panel.filter((pl.col("date") >= a) & (pl.col("date") <= b))
+        for col in [c for c in panel.columns if c.startswith(LLM_PREFIX)]:
+            sd = w[col].cast(pl.Float64).std()
+            if sd is None or not sd > 0:
+                DROPPED_LLM.add(col)
     bull, bear = evidence(sleeve)
     cols = sorted({s.column for s in bull + bear})
     rows = panel.drop("ret_next").with_columns(pl.col("date").map_elements(

@@ -1,0 +1,22 @@
+{
+ "experiment": "equity_llm",
+ "family": "equity_llm",
+ "run_id": "llama33_snapshot_20261210b",
+ "register_hash": "80818df0fafe18c0322fd4ee4a6340a889b5a18edd384d65325c61fbb7ef09c0",
+ "book": "equity",
+ "variant": {
+  "name": "C-95",
+  "overrides": {
+   "sleeves.equity.universe_set": "llm_95",
+   "sleeves.equity.version": "C"
+  }
+ },
+ "rules": {
+  "highvol_gate": true,
+  "size_only_shrinks": true,
+  "pm_limits": true,
+  "playbook_no_trade": true,
+  "contam_multiplier": true
+ },
+ "created": "2026-12-10T09:12:44"
+}

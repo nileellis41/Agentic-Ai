@@ -1,0 +1,29 @@
+{
+ "experiment": "equity_llm",
+ "family": "equity_llm",
+ "run_id": "llama33_snapshot_20261210b",
+ "register_hash": "80818df0fafe18c0322fd4ee4a6340a889b5a18edd384d65325c61fbb7ef09c0",
+ "books": [
+  "equity"
+ ],
+ "variants": [
+  {
+   "name": "base"
+  },
+  {
+   "name": "B-95",
+   "overrides": {
+    "sleeves.equity.universe_set": "llm_95",
+    "sleeves.equity.version": "B"
+   }
+  },
+  {
+   "name": "C-95",
+   "overrides": {
+    "sleeves.equity.universe_set": "llm_95",
+    "sleeves.equity.version": "C"
+   }
+  }
+ ],
+ "source": "experiments\\equity_llm.yaml"
+}
