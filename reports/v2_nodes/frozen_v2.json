@@ -1,6 +1,6 @@
 {
- "frozen_at": "2026-12-10T08:14:35",
- "git_commit": "3c5be3361358c25c5a535a4d3a7b893c29a1a836",
+ "frozen_at": "2026-12-10T08:48:47",
+ "git_commit": "c6e734550b39591ec15d1ea8be4c10d6782aee06",
  "rule": "written and committed before the first score_run on real runs; score_run refuses a real run when the freeze file is missing or any listed file's hash differs",
  "files": {
   "config/decisions.yaml": "the register",
@@ -215,7 +215,7 @@
   "reports/text_features/control_freeze.json": "TF-IDF control freeze (2026-12-07)"
  },
  "sha256": {
-  "config/decisions.yaml": "b0b8a91469744570200af27c7dab0ee76dd52c883de20f45a15d736b58e544fe",
+  "config/decisions.yaml": "3147e15297ac489e082095e32c7fb1c9ba1b2cbc3d9a6b837e263e95af9d7dac",
   "config/enhanced.yaml": "81ba946f85c1061213adc523a7c178e3d62be445799418d2693f2756fc3eb086",
   "docs/agents_v2.md": "577fa59ee75d36c84fff17eaf3af3c2ff57b9de1a2ef76d82fc7e3cb58b7c9de",
   "docs/prompts/llm_text_features.md": "69fe7b06082603f7b4d11f1f59fd85f810bcc38dd1532d7ff61d2af2d1acea31",
@@ -425,5 +425,15 @@
   "data/v2_nodes/control_similarity.parquet": "d0656ef8cddaa7bb89a1d13a63cbd93f7a46288e69d04c789e3adcdbf4a99e78",
   "data/v2_nodes/v1_composite.parquet": "8ab20e7560c81aa82a67a268d575171f63ad9dd569d9dc198e54efb16c07f427",
   "reports/text_features/control_freeze.json": "84f251453c90d20e9f1ebe11c8e08e8515180444c7affdfe8e358ee4551dad9b"
- }
+ },
+ "amends": [
+  {
+   "previous_git_commit": "3c5be3361358c25c5a535a4d3a7b893c29a1a836",
+   "previous_frozen_at": "2026-12-10T08:14:35",
+   "reason": "llm_roles.macro_override (version C for the macro and HY sleeves) added to the register; not read by text_features scoring; no score used the previous freeze",
+   "changed_files": [
+    "config/decisions.yaml"
+   ]
+  }
+ ]
 }
