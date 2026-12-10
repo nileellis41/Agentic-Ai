@@ -202,121 +202,159 @@ def caption(s, text, y=5.12):
 
 
 # ---------------------------------------------------------------------------------------------
-set_title_slide("From an Earnings Agent to an Agentic Portfolio: One Semester",
+set_title_slide("Given the Right Environment, Can an LLM Evaluate Risk?",
                 "Nile Ellis | Agentic AI for Risk Management VIP", "Final, Dec 10th, 2026")
 title_slide.notes_slide.notes_text_frame.text = (
-    "This is the story of the semester: where the project started, why it changed direction, "
-    "what we built, what went wrong, what went well, and the results we have today. The short "
-    "version: we started with one AI analyst reading earnings reports, and ended with a "
-    "disciplined, multi-asset portfolio system where language models are one carefully "
-    "controlled part, run on NYU's supercomputer.")
+    "The question of the semester: given the right environment, can a language model's "
+    "evaluation of text be trusted in risk management? I will state the question and the "
+    "hypotheses, describe the environment we built to test them, show the evidence from three "
+    "experiments, and give an answer: what is supported, what is not yet, and why.")
 
-# 2. timeline --------------------------------------------------------------------------------
-s = new_slide("O V E R V I E W", "The Journey", "Four phases, one question",
-              "Four phases. First, one AI agent, Claude, acting as an equity analyst on earnings "
-              "releases, and the question of memory versus reasoning. Second, tests and pivots: "
-              "contamination tests, an 8-K prediction idea, an options idea. Third, the turn "
-              "to risk management: the LLM as one controlled part of a systematic portfolio, "
-              "built as a LangGraph agent graph across six asset classes. Fourth, running six "
-              "open-weight models on NYU's Torch supercomputer, which is where we are today.")
-phases = [("Sep to Nov 12", "One earnings agent", "Claude as an equity analyst; is its edge memory or reasoning?"),
-          ("Nov 12 to Dec 1", "Tests and pivots", "Five contamination tests; 8-K prediction; event-vol straddles"),
-          ("Dec 6 to Dec 8", "An agentic portfolio", "LLM as a risk overlay; LangGraph; six asset sleeves; rules in a register"),
-          ("Dec 8 to today", "Six models on Torch", "Open-weight models with known cutoffs on NYU's HPC; first results")]
-y0, x0, step = 2.35, 0.55, 2.3
-line = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x0 + 0.25), Inches(y0 + 0.23),
-                          Inches(step * 3), Inches(0.04))
-line.fill.solid(); line.fill.fore_color.rgb = LAV; line.line.fill.background()
-for k, (when, head, body) in enumerate(phases):
-    x = x0 + k * step
-    node(s, x, y0, 0.5, 0.5, str(k + 1), shape=MSO_SHAPE.OVAL, size=14)
-    block(s, x - 0.1, 1.85, 2.2, 0.4, [(None, [when])], size=10, color=LAV)
-    block(s, x - 0.1, 2.95, 2.15, 1.8, [(head, [body])], size=10.5)
+# 1b. research question ------------------------------------------------------------------------
+s = new_slide("Q U E S T I O N", "Research Question", "Can LLM evaluation support risk decisions?",
+              "The research question: given a controlled environment, does a large language model's "
+              "evaluation of unstructured text add information to risk decisions out of sample? "
+              "Three hypotheses, from weakest to strongest claim. H1, information: the model's reading "
+              "of changes in 10-K and 10-Q filings carries signed cross-sectional information about "
+              "60-day excess returns, beyond the quant factors. H2, integration: adding that evidence "
+              "to a rule-based multi-agent book improves risk-adjusted returns. H3, autonomy: a desk "
+              "of AI agents, Bull, Bear and PM, manages macro risk, duration, currency and credit, "
+              "better than systematic rules. Identification is the hard part: these models have read "
+              "the past, so only years after each model's training cutoff count, 2025 is sealed as a "
+              "final hold-out, every rule is pre-registered and frozen before scoring, and repeated "
+              "trials are penalised with the deflated Sharpe ratio.")
+q = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.4), Inches(1.15), Inches(9.2),
+                       Inches(0.85))
+q.adjustments[0] = 0.15
+q.fill.solid(); q.fill.fore_color.rgb = PURPLE; q.line.fill.background(); q.shadow.inherit = False
+tf = q.text_frame; tf.word_wrap = True; tf.margin_left = tf.margin_right = Inches(0.2)
+tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+r = tf.paragraphs[0].add_run()
+r.text = ("Given a controlled environment, does LLM evaluation of unstructured text add "
+          "information to risk decisions out of sample?")
+r.font.size, r.font.bold = Pt(14), True
+r.font.color.rgb = WHITE
+table(s, 0.4, 2.2, 9.2, [
+    ["Hypothesis", "Claim", "Test (post-cutoff years only)"],
+    ["H1 Information", "LLM reading of 10-K/10-Q changes predicts 60-day excess returns",
+     "Signed monthly Spearman IC > 0, t > 2 each year; incremental IC over quant factors"],
+    ["H2 Integration", "LLM evidence in a rule-based multi-agent book improves it",
+     "Version C vs B: return, Sharpe, turnover; same names and dates"],
+    ["H3 Autonomy", "AI Bull, Bear and PM manage duration, FX and credit better than rules",
+     "AI desk vs rules vs hold, 2024 and 2026"]], [1.5, 3.8, 3.9], size=9, height=1.75)
+block(s, 0.4, 4.1, 9.2, 0.8, [(None, [
+    "Identification: post-cutoff years only (contamination), 2025 sealed hold-out, pre-registered "
+    "and frozen rules, point-in-time data, deflated Sharpe across trials, full audit trail."])],
+      size=10, color=GREY)
 
-# 3. where we started and the pivot ---------------------------------------------------------
-s = new_slide("P A R T   0 1", "Where We Started", "And why we pivoted",
-              "We began with one agent: Claude as an equity analyst, reading earnings releases "
-              "with point-in-time tools. It called the direction right 66 percent of the time in "
-              "2024, but its training text runs to August 2025, so it may remember outcomes. Then "
-              "the first portfolio overlay, where an LLM cut positions freely, lowered the Sharpe "
-              "ratio in both years for both models. So we rebuilt: open-weight models with "
-              "published cutoffs, results counted only after each cutoff, and a multi-agent "
-              "LangGraph where every decision can be tested and audited. From there we built two "
-              "systems: a one-agent system for equities and a full AI desk for bonds, FX and HY.")
-stat(s, 0.45, 1.35, 2.0, 1.15, "66%", "Claude analyst: direction right, 47 events in 2024")
-table(s, 0.45, 2.75, 2.0, [
-    ["Overlay v1", "2024", "2026"],
-    ["Rules", "1.80", "0.46"],
-    ["+ Llama", "1.72", "0.30"],
-    ["+ Qwen", "1.70", "0.41"]], [1.0, 0.5, 0.5], size=9, head_size=8, height=1.3)
-block(s, 2.8, 1.2, 6.8, 3.9, [
-    ("One agent, earnings releases", ["Claude Sonnet 4.6 as an equity analyst: read past "
-                                      "headlines (Cisco's guidance cut), but may remember "
-                                      "outcomes it saw in training."]),
-    ("A free-acting LLM overlay failed", ["Sharpe ratio fell in 2024 and 2026 for both models "
-                                          "(table, left); random timing did as well."]),
-    ("The pivot", ["Open-weight models with known cutoffs; only post-cutoff years count; a "
-                   "multi-agent LangGraph with an audit trail.",
-                   "Two systems: a one-agent system for equities, an AI desk for bonds, FX, HY."])],
-      size=10.5)
+# 2. journey and where we started ---------------------------------------------------------------
+s = new_slide("P A R T   0 1", "The Journey", "From one analyst to an agentic desk",
+              "Briefly, how we got here. We started with one agent, Claude as an equity analyst; it "
+              "called direction right 66 percent of the time in 2024, but it may remember outcomes "
+              "from training. A free-acting LLM overlay then lowered the Sharpe ratio in both years. "
+              "That pushed us to build a proper environment: open-weight models with known cutoffs, "
+              "a LangGraph, rules frozen in advance, and NYU's supercomputer. On it we tested two "
+              "systems: a one-agent system for equities and an AI desk for bonds, FX and high yield.")
+steps = [("Sep-Nov", "One analyst", "Claude reads earnings: 66% right in 2024, but may remember"),
+         ("Nov-Dec 6", "Overlay failed", "Free-acting LLM lowered Sharpe in 2024 and 2026"),
+         ("Dec 6-8", "The environment", "LangGraph, register, freeze, open-weight models"),
+         ("Dec 8-10", "Two systems", "Equities one-agent (HPC); AI desk for bonds, FX, HY")]
+for k, (when, h, b) in enumerate(steps):
+    cy = 1.25 + k * 0.92
+    node(s, 0.45, cy, 0.55, 0.55, str(k + 1), shape=MSO_SHAPE.OVAL, size=13)
+    block(s, 1.15, cy - 0.1, 1.3, 0.6, [(None, [when])], size=10, color=LAV)
+    block(s, 2.45, cy - 0.1, 7.1, 0.75, [(h, [b])], size=10.5)
 
-# 5. LangGraph ---------------------------------------------------------------------------------
-s = new_slide("P A R T   0 2", "What LangGraph Is", "The agent as a graph of steps",
-              "LangGraph is an open-source library for building AI agents as graphs. Each box "
-              "is a node: a plain function, either a rule or one LLM call. The arrows are the "
-              "order they run in, and a shared state, like a case file, is passed from node to "
-              "node. For each event or week, the graph runs once: a gate decides whether to look "
-              "at all; a Bull and a Bear agent each build evidence; the portfolio manager nets "
-              "them into a position; the Risk Manager can only shrink it; the Auditor checks the "
-              "LLM's evidence; and the book records the trade. The LLM text node feeds evidence "
-              "in before the cases are built. Because the graph is code, it is deterministic and "
-              "testable: our regression test reproduces the earlier pipeline record by record.")
-# diagram
-node(s, 0.35, 2.55, 1.05, 0.6, "Event / week", fill=LIGHT, fg=PURPLE)
-node(s, 1.65, 2.55, 0.85, 0.6, "Gate", fill=LAV)
-node(s, 1.6, 1.35, 1.0, 0.65, "LLM node\nreads text", fill=ORANGE)
-node(s, 2.85, 1.85, 0.9, 0.55, "Bull")
-node(s, 2.85, 3.3, 0.9, 0.55, "Bear")
-node(s, 4.05, 2.55, 0.95, 0.6, "PM\nnets the case")
-node(s, 5.25, 2.55, 1.0, 0.6, "Risk Mgr\nonly shrinks")
-node(s, 6.5, 2.55, 0.9, 0.6, "Auditor")
-node(s, 7.65, 2.55, 0.95, 0.6, "Book\nposition", fill=TEAL)
-arrow(s, 1.4, 2.85, 1.65, 2.85)
-arrow(s, 2.5, 2.75, 2.85, 2.15)
-arrow(s, 2.5, 2.95, 2.85, 3.55)
-arrow(s, 2.6, 1.7, 2.85, 1.95)
-arrow(s, 3.75, 2.15, 4.05, 2.75)
-arrow(s, 3.75, 3.55, 4.05, 2.95)
-arrow(s, 5.0, 2.85, 5.25, 2.85)
-arrow(s, 6.25, 2.85, 6.5, 2.85)
-arrow(s, 7.4, 2.85, 7.65, 2.85)
-block(s, 0.35, 4.1, 9.3, 1.0, [(None, [
-    "Node = one function (a rule or one LLM call). Edge = the order. State = the case file passed "
-    "along. Same graph for every sleeve; the LLM node is switched on only in version C."])],
-      size=10.5)
+# 5. the environment: LangGraph and rules ------------------------------------------------------
+s = new_slide("P A R T   0 2", "The Environment", "What makes LLM evaluation testable",
+              "This is the 'right environment' in the question. The agents run as a LangGraph: each "
+              "box is a node, a rule or an LLM call; arrows are the order; a shared state, like a "
+              "case file, passes between them. Gate, Bull and Bear build evidence, the PM nets it into "
+              "a position, the Risk Manager can only shrink it, the Auditor checks, the book records. "
+              "Around the graph sit the controls: temperature zero and a fixed seed, so the same input "
+              "gives the same answer; every setting in a decision register approved before use; 2025 "
+              "sealed; only post-cutoff years count; 210 files hashed and frozen before the first "
+              "score; every LLM answer must quote its evidence; strict and loose validity both "
+              "reported; and every decision in an audit trail.")
+y = 1.35
+node(s, 0.35, y + 0.55, 0.85, 0.55, "Gate", fill=LAV)
+node(s, 1.45, y, 0.9, 0.5, "Bull")
+node(s, 1.45, y + 1.15, 0.9, 0.5, "Bear")
+node(s, 2.6, y + 0.55, 0.9, 0.55, "PM")
+node(s, 3.75, y + 0.55, 1.0, 0.55, "Risk Mgr")
+node(s, 1.35, y + 1.95, 1.2, 0.55, "LLM node\nfeeds Bull & Bear", fill=ORANGE)
+node(s, 3.75, y + 1.45, 1.0, 0.5, "Auditor")
+node(s, 3.75, y + 2.25, 1.0, 0.5, "Book", fill=TEAL)
+arrow(s, 1.2, y + 0.75, 1.45, y + 0.25)
+arrow(s, 1.2, y + 0.9, 1.45, y + 1.4)
+arrow(s, 2.35, y + 0.25, 2.6, y + 0.75)
+arrow(s, 2.35, y + 1.4, 2.6, y + 0.9)
+arrow(s, 3.5, y + 0.82, 3.75, y + 0.82)
+arrow(s, 4.25, y + 1.1, 4.25, y + 1.45)
+arrow(s, 4.25, y + 1.95, 4.25, y + 2.25)
+arrow(s, 1.95, y + 1.95, 1.95, y + 1.65)
+block(s, 0.35, 4.25, 4.6, 0.8, [(None, ["Node = a rule or one LLM call; edge = order; state = the "
+                                       "case file passed along."])], size=9.5, color=GREY)
+block(s, 5.2, 1.2, 4.4, 3.9, [
+    ("Controls", ["Temperature 0, seed 1234: same input, same answer.",
+                  "Decision register: every setting approved before use.",
+                  "Sealed 2025; only post-cutoff years count.",
+                  "210 files frozen before the first score.",
+                  "Every answer quotes its evidence; strict and loose validity.",
+                  "Audit trail of every decision."])], size=10.5)
 
-# 6. temperature and discipline -----------------------------------------------------------------
-s = new_slide("P A R T   0 2", "Temperature and the Rules", "Keeping the LLM honest",
-              "Temperature controls randomness. A language model writes one token at a time, "
-              "choosing from a list of likely next words. At a high temperature it samples, so the "
-              "same question can get different answers. At temperature zero it always takes the "
-              "most likely token, so the same filing gets the same answer, and with a fixed seed "
-              "we can rerun and compare models fairly. Around that sit the rules: every setting "
-              "lives in a decision register that only I approve; 2025 is sealed as a hold-out "
-              "year; results count only after each model's training cutoff; everything is hashed "
-              "and frozen before the first score; and every answer must quote its evidence.")
-stat(s, 0.45, 1.35, 2.1, 1.3, "T = 0", "always the most likely token: same input, same answer")
-stat(s, 0.45, 2.85, 2.1, 1.3, "seed 1234", "fixed, so runs can be repeated and compared")
-block(s, 2.9, 1.2, 3.25, 3.8, [
-    ("Decision register", ["Every setting in one file; code reads only approved values; "
-                           "pending values stop the run."]),
-    ("Sealed 2025", ["Never read or scored: the final hold-out year."]),
-    ("Cutoff-aware", ["A model's results count only for years after its training cutoff."])])
-block(s, 6.35, 1.2, 3.2, 3.8, [
-    ("Freeze before scoring", ["210 files hashed (code, data, rules) before the first score; "
-                               "scoring refuses if anything changed."]),
-    ("Quoted evidence", ["Every answer must quote the input; invented quotes are invalid."]),
-    ("Strict vs loose", ["We report both, so format errors cannot hide."])])
+# 8. HPC and what went wrong -------------------------------------------------------------------
+s = new_slide("P A R T   0 2", "Six Models on NYU's HPC", "And what went wrong",
+              "Briefly: six open-weight models with published cutoffs ran on Torch, NYU's H200 "
+              "cluster, each reading the same 3,920 events. The 55-event test runs showed mostly "
+              "format errors, numbers written as text, odd hyphens in quotes, which we handled with "
+              "rules set before scoring, reporting strict validity too. What went wrong: NYU's home "
+              "folder limit of 30,000 files filled with tool caches and crashed five of six full-run "
+              "jobs; a crashed job wrote a summary that looked complete; the four-hour job limit stops "
+              "the big models halfway. All fixed or worked around, and all logged.")
+table(s, 0.4, 1.3, 4.6, [
+    ["Model", "Cutoff", "Valid / strict (of 53)"],
+    ["Llama 3.3 70B", "Dec 2023", "41 / 25"],
+    ["Llama 4 Scout", "Aug 2024", "32 / 0"],
+    ["gpt-oss-120b", "Jun 2024", "31 / 14"],
+    ["Qwen2.5 72B", "Sep 2024", "31 / 2"],
+    ["Llama 3.1 70B", "Dec 2023", "30 / 1"],
+    ["Llama 3.1 8B", "Dec 2023", "23 / 3"]], [1.7, 1.1, 1.8], size=9, height=2.45)
+block(s, 0.4, 3.95, 4.6, 0.9, [(None, ["3,920 events per model; H200 GPUs; vLLM; test runs of "
+                                       "55 events first."])], size=9.5, color=GREY)
+block(s, 5.25, 1.2, 4.35, 3.9, [
+    ("What went wrong", ["Home folder hit NYU's 30,000-file limit: 5 of 6 jobs crashed; caches moved "
+                         "to scratch.",
+                         "Crashed jobs wrote 'complete' summaries; scoring now checks events.",
+                         "4-hour time limit: resubmit, answers resume from cache.",
+                         "Format errors (numbers as text, odd hyphens): rules set before "
+                         "scoring, strict rate reported."])], size=10)
+
+# 10. what went well ---------------------------------------------------------------------------
+s = new_slide("P A R T   0 2", "What Went Well", "A system we can trust",
+              "What went well is the system itself. Every LLM call is one node in a LangGraph, "
+              "answering one fixed question. Every setting is in the register, approved before use. "
+              "The full pipeline ran end to end on a stub model over all 3,920 events before any "
+              "real model touched it, and the stub's random answers fail the pass rule, as they "
+              "should. We froze 210 files before the first score. And when things broke, the "
+              "safeguards caught it: the freeze refused to score after a register change until "
+              "we recorded an amendment.")
+items = [("LangGraph agent", "Every node a testable function; regression test reproduces the old pipeline exactly"),
+         ("Decision register", "Every setting approved before use; nothing defaulted silently"),
+         ("End-to-end dry run", "All 3,920 events with a stub model; random answers fail, as they should"),
+         ("Freeze and amendment", "210 files hashed; scoring refused a changed register until recorded"),
+         ("Six models, one rule set", "Same events, same parsing, same quote check for every model"),
+         ("AI desk in an afternoon", "Bull, Bear, PM as AI agents in the same graph; 513 passes in the audit trail")]
+for k, (h, b) in enumerate(items):
+    cx = 0.45 + (k % 3) * 3.07
+    cy = 1.35 + (k // 3) * 1.55
+    box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx), Inches(cy), Inches(2.9),
+                             Inches(1.35))
+    box.adjustments[0] = 0.08
+    box.fill.solid(); box.fill.fore_color.rgb = LIGHT; box.line.fill.background()
+    box.shadow.inherit = False
+    node(s, cx + 0.12, cy + 0.15, 0.36, 0.36, str(k + 1), shape=MSO_SHAPE.OVAL, size=10)
+    block(s, cx + 0.5, cy + 0.05, 2.35, 1.25, [(h, [b])], size=10)
 
 # 7. base strategies --------------------------------------------------------------------------
 s = new_slide("P A R T   0 3", "The Portfolio Before Any LLM", "Six sleeves, rules only",
@@ -345,86 +383,8 @@ block(s, 6.25, 1.2, 3.35, 3.9, [
     ("Placebo", ["No sleeve beats 1,000 random timings at the 95th percentile."])], size=10)
 caption(s, "Windows: test 2020-2024, final 2026; 2025 sealed. Source: reports/universe_report/bloomberg_test, reports/portfolio/enhanced_index_report.md", y=4.4)
 
-# 8. HPC and the six models --------------------------------------------------------------------
-s = new_slide("P A R T   0 4", "Six Models on NYU's Supercomputer", "Torch HPC, H200 GPUs",
-              "To test whether this generalizes beyond one model, we run six open-weight models "
-              "with published training cutoffs on Torch, NYU's GPU cluster, using vLLM. Each "
-              "model reads the same 3,920 events: 3,051 filings within the token limit and 135 "
-              "8-K events. A 55-event test job per model came first. It showed the models make "
-              "mostly format mistakes, writing numbers as text, changing a hyphen in a quote, "
-              "and some real ones, changing words in their evidence. We set the rules for both "
-              "before scoring anything, and applied them identically to every model.")
-table(s, 0.4, 1.3, 5.2, [
-    ["Model", "Cutoff", "Test job: valid of 53 (loose / strict)"],
-    ["Llama 3.3 70B", "Dec 2023", "41 / 25"],
-    ["Llama 4 Scout", "Aug 2024", "32 / 0"],
-    ["gpt-oss-120b", "Jun 2024", "31 / 14"],
-    ["Qwen2.5 72B (primary)", "Sep 2024", "31 / 2"],
-    ["Llama 3.1 70B (primary)", "Dec 2023", "30 / 1"],
-    ["Llama 3.1 8B", "Dec 2023", "23 / 3"]], [2.0, 1.0, 2.2], size=9, height=2.45)
-stat(s, 5.95, 1.3, 1.75, 1.1, "3,920", "events per model")
-stat(s, 7.85, 1.3, 1.75, 1.1, "6", "open-weight models")
-block(s, 5.9, 2.6, 3.7, 2.4, [
-    ("Rules set before scoring", ["Quotes match on letters and digits, so typography is not "
-                                  "a failure; changed words still are.",
-                                  "\"0\" read as 0; one JSON object pulled from extra text.",
-                                  "Strict rate reported next to every result."])], size=10)
-
-# 9. what went wrong ---------------------------------------------------------------------------
-s = new_slide("P A R T   0 4", "What Went Wrong", "And what each one taught us",
-              "Honest list. The biggest: our first full run on Torch failed. NYU limits each "
-              "user's home folder to 30,000 files, and two tools, uv and vLLM, quietly wrote "
-              "their caches there. When it filled, five of six jobs crashed; one ran to the "
-              "four-hour time limit. Worse, a crashed job still wrote a summary that looked "
-              "complete, and I reported two models as done when they were not. We moved the "
-              "caches to scratch storage, fixed the summary check, and resubmitted. Earlier "
-              "issues: the strict quote check was rejecting curly quotes and odd hyphens, models "
-              "wrote numbers as text, Qwen's context was too small for longer answers, and the "
-              "cluster's login nodes rotate security keys.")
-table(s, 0.4, 1.3, 9.2, [
-    ["What went wrong", "Effect", "Fix"],
-    ["Home folder hit NYU's 30,000-file limit (tool caches)", "5 of 6 full-run jobs crashed",
-     "All caches moved to scratch; job files fixed"],
-    ["Crashed job wrote a summary that looked complete", "Two runs wrongly reported done",
-     "Scoring now checks events recorded vs planned"],
-    ["4-hour job time limit", "Big models stop halfway", "Resubmit; answers resume from cache"],
-    ["Quote check rejected typography (hyphens, curly quotes)", "Up to 18 of 53 answers lost",
-     "Letters-and-digits match, set before scoring"],
-    ["Models wrote numbers as text (\"0\")", "Up to 46 of 53 rejected",
-     "Exact text forms accepted; strict rate reported"],
-    ["Qwen's 32,768-token context", "No room for 2,048-token answers",
-     "Qwen keeps 1,024; others 2,048"],
-    ["Rules failed on bonds, FX and HY", "No profit before any LLM", "Next: pre-registered trend/duration test"]],
-      [3.6, 2.6, 3.0], size=8.5, height=3.25)
-
-# 10. what went well ---------------------------------------------------------------------------
-s = new_slide("P A R T   0 4", "What Went Well", "A system we can trust",
-              "What went well is the system itself. Every LLM call is one node in a LangGraph, "
-              "answering one fixed question. Every setting is in the register, approved before use. "
-              "The full pipeline ran end to end on a stub model over all 3,920 events before any "
-              "real model touched it, and the stub's random answers fail the pass rule, as they "
-              "should. We froze 210 files before the first score. And when things broke, the "
-              "safeguards caught it: the freeze refused to score after a register change until "
-              "we recorded an amendment.")
-items = [("LangGraph agent", "Every node a testable function; regression test reproduces the old pipeline exactly"),
-         ("Decision register", "Every setting approved before use; nothing defaulted silently"),
-         ("End-to-end dry run", "All 3,920 events with a stub model; random answers fail, as they should"),
-         ("Freeze and amendment", "210 files hashed; scoring refused a changed register until recorded"),
-         ("Six models, one rule set", "Same events, same parsing, same quote check for every model"),
-         ("AI desk in an afternoon", "Bull, Bear, PM as AI agents in the same graph; 513 passes in the audit trail")]
-for k, (h, b) in enumerate(items):
-    cx = 0.45 + (k % 3) * 3.07
-    cy = 1.35 + (k // 3) * 1.55
-    box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx), Inches(cy), Inches(2.9),
-                             Inches(1.35))
-    box.adjustments[0] = 0.08
-    box.fill.solid(); box.fill.fore_color.rgb = LIGHT; box.line.fill.background()
-    box.shadow.inherit = False
-    node(s, cx + 0.12, cy + 0.15, 0.36, 0.36, str(k + 1), shape=MSO_SHAPE.OVAL, size=10)
-    block(s, cx + 0.5, cy + 0.05, 2.35, 1.25, [(h, [b])], size=10)
-
 # 11. LLM result 1 -----------------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 1: The LLM Reads Filings", "Llama 3.3 70B, preliminary",
+s = new_slide("P A R T   0 4", "Result 1: The LLM Reads Filings", "Llama 3.3 70B, preliminary",
               "First real result, preliminary. Llama 3.3 70B on Torch read how each 10-K and 10-Q "
               "changed from a year earlier and answered six fixed questions: did guidance change, "
               "is there a new risk factor, an impairment, and so on. We take what it said about "
@@ -450,7 +410,7 @@ block(s, 2.8, 4.0, 6.8, 0.9, [(None, [
     "No verdict yet: partial run, and the primary models are still running."])], size=10)
 
 # 11b. equity version C -------------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 2: Does the LLM Improve the Stock Book?",
+s = new_slide("P A R T   0 4", "Result 2: Does the LLM Improve the Stock Book?",
               "Equity version C",
               "This is the core question of the semester and of the HPC run: does the LLM make the "
               "pre-LLM equity portfolio better? Version C feeds Llama 3.3 70B's answers about each "
@@ -477,7 +437,7 @@ block(s, 6.25, 1.2, 3.35, 3.9, [
 caption(s, "Annual return after costs, equity sleeve (equal-weight index) on the LLM's 95 names. Run reports/experiments/equity_llm/llama33_snapshot_20261210b.", y=3.55)
 
 # 12a. two systems ------------------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Two Agent Systems, One LangGraph", "Equities vs the AI desk",
+s = new_slide("P A R T   0 4", "Two Agent Systems, One LangGraph", "Equities vs the AI desk",
               "We built two systems on the same LangGraph. Top: equities, the one-agent system we "
               "ran on NYU's supercomputer. One AI agent reads each company's 10-K and 10-Q and "
               "answers six fixed questions with quotes; the Bull, Bear and PM are rules that turn "
@@ -522,7 +482,7 @@ block(s, 0.35, 4.35, 9.3, 0.6, [(None, [
     "rates, falling rates, stagflation, recession, goldilocks), then argue."])], size=10)
 
 # 12d. AI desk: performance ------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Result 3: How the AI Desk Performed", "Annual return after costs",
+s = new_slide("P A R T   0 4", "Result 3: How the AI Desk Performed", "Annual return after costs",
               "Here is every version side by side for the years that count, 2024 and 2026. Hold is "
               "simply owning the asset, Rules is our momentum and carry book, and the AI desk is "
               "the three AI agents. In 2026 the AI desk gives the "
@@ -549,7 +509,7 @@ block(s, 7.25, 1.2, 2.4, 3.9, [
 caption(s, "Llama 3.3 70B via OpenRouter; 2020-2023 not shown (inside the model's training data). reports/version_c_agents/", y=4.7)
 
 # 12e. why it went wrong ------------------------------------------------------------------------
-s = new_slide("P A R T   0 5", "Why the AI Desk Lost on Bonds in 2024", "Read from the audit trail",
+s = new_slide("P A R T   0 4", "Why the AI Desk Lost on Bonds in 2024", "Read from the audit trail",
               "Because every agent's reasoning is in the audit trail, we can see exactly what went "
               "wrong. From January to March 2024 the PM called the regime rising rates and went half "
               "short duration, citing the Fed's hawkish stance, and that was right: bonds fell. But "
@@ -579,7 +539,7 @@ block(s, 6.1, 1.2, 3.5, 3.9, [
                                   "the rule."])], size=10)
 
 # 12f. what could improve -------------------------------------------------------------------------
-s = new_slide("P A R T   0 6", "What Could Improve", "Both books",
+s = new_slide("P A R T   0 5", "What Could Improve", "Both books",
               "What would make this better. For the AI desk: give the agents market data, not just "
               "Fed words: what the market is pricing for the Fed, the 2-year yield, inflation and "
               "jobs data, so they stop being late. Require the PM to respect the price trend unless "
@@ -613,19 +573,32 @@ block(s, 5.15, 1.2, 4.45, 3.9, [
         "Survivorship-free universe (point-in-time S&P 500).",
         "Active Auditor that checks the LLM's quoted evidence."])], size=10)
 
-# 13. lessons ----------------------------------------------------------------------------------
-s = new_slide("P A R T   0 6", "What We Learned", "Six takeaways",
-              "Six takeaways. One: memory is the central risk with LLMs in finance, so only post-cutoff results count. Two: we tested two levels of autonomy in one graph, AI that informs the rules in equities and AI agents that decide in the AI desk, and mixed results are real results. Three: most model failures were format, not judgment, so we measure both. Four: agents must really disagree; when the Bull and the Bear both scored 8 out of 10, the PM had no signal and followed the Fed's words. Five: infrastructure matters as much as models; our biggest setback was a full folder, not a bad prediction. Six: the rules themselves need work before an LLM can add to them, especially bonds, FX and HY.")
-lessons = [("Memory is the risk", "Only results after a model's cutoff count"),
-           ("Two levels of autonomy", "AI that informs (equities) and AI that decides (the AI desk); mixed results are real results"),
-           ("Format errors are not judgment", "Report strict and loose validity"),
-           ("Agents must disagree", "Bull and Bear both at 8/10 gave the PM no signal"),
-           ("Infrastructure matters", "A full folder cost more than any bad call"),
-           ("Fix the rules first", "Bonds, FX, HY need better base rules before an LLM can add to them")]
-for k, (h, b) in enumerate(lessons):
-    cy = 1.2 + k * 0.63
-    node(s, 0.5, cy, 0.5, 0.5, str(k + 1), shape=MSO_SHAPE.OVAL, size=13)
-    block(s, 1.15, cy - 0.08, 8.4, 0.7, [(h, [b])], size=11)
+# 13. the answer -------------------------------------------------------------------------------
+s = new_slide("A N S W E R", "Can an LLM Evaluate Risk?", "Conditionally",
+              "So, the answer. H1, information: every LLM feature points the way we predicted, signed "
+              "IC between 0.035 and 0.115 against a negative non-LLM control, but with ten "
+              "post-cutoff months none is significant: directionally supported, not established. H2, "
+              "integration: adding LLM evidence to the stock book was worse in 2024 and better in "
+              "2026, with lower turnover: mixed. H3, autonomy: the AI desk had the best 2026 results "
+              "in US rates and FX, but lost on bonds in 2024 because it followed the Fed's words, "
+              "which lag the market, and its Bull and Bear rarely disagreed: mixed, with an "
+              "identified failure mode. And the environment itself proved necessary: memory, format "
+              "errors and infrastructure each would have biased the result without it. The honest "
+              "conclusion: not yet an edge, but a credible test bed, and we know what to fix.")
+table(s, 0.4, 1.25, 9.2, [
+    ["", "Evidence (post-cutoff)", "Verdict"],
+    ["H1 Information", "All 5 features signed IC +0.035 to +0.115; t 0.4-1.6; 10 months; control -0.084",
+     "Directional, not significant"],
+    ["H2 Integration", "Stock book with LLM: 2024 14.5% vs 15.9%; 2026 8.3% vs 6.3%; less turnover",
+     "Mixed"],
+    ["H3 Autonomy", "AI desk 2026: US rates +0.9% vs -0.2%, FX +4.2% vs 0.0%; 2024 bonds -5.4% vs +3.3%",
+     "Mixed; failure mode found"],
+    ["Environment", "Memory, format errors and infrastructure would each have biased results",
+     "Necessary"]], [1.6, 5.6, 2.0], size=9, height=2.3, hl={(4, 2)})
+block(s, 0.4, 3.75, 9.2, 1.2, [
+    ("Bottom line: the environment works; the edge is not yet shown", ["Not yet an edge, but a credible test bed. Agents must disagree, and the Fed's "
+                     "words lag the market: the next version gives them market data and a real "
+                     "debate."])], size=10.5)
 
 # 14. next steps -------------------------------------------------------------------------------
 s = new_slide("N E X T", "Next Steps", "From preliminary to final",
