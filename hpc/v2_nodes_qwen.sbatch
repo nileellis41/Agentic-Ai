@@ -38,6 +38,8 @@ LABEL="hf-$REVISION-bf16"
 NGPU=$(nvidia-smi -L | wc -l)
 export PATH=$HOME/.local/bin:$PATH
 export HF_HOME=$SCRATCH/hf HF_HUB_OFFLINE=1
+# every cache on scratch: home has a 30,000-file limit (full on 2026-12-09: uv and vLLM caches)
+export XDG_CACHE_HOME=$SCRATCH/cache UV_CACHE_DIR=$SCRATCH/cache/uv VLLM_CACHE_ROOT=$SCRATCH/cache/vllm TRITON_CACHE_DIR=$SCRATCH/cache/triton
 SIF=$SCRATCH/containers/vllm.sif
 REPO=$SCRATCH/agentic
 PROMPTS=${PROMPTS:-$REPO/reports/v2_nodes/prompts}

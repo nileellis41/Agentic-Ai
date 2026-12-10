@@ -44,6 +44,13 @@ sbatch --export=ALL,REVISION=$(snap meta-llama--Llama-4-Scout-17B-16E-Instruct) 
 The run to use per model is the latest folder that has `run_summary.json` with
 `events_run` 3,920. Earlier partial folders are not scored.
 
+## Status 2026-12-10
+
+Done (events_run 3,920): gpt-oss-120b `gptoss_26125625`, llama-3.1-8b `llama31_8b_26125677`.
+Llama 3.3 70B (26125619) stopped at the time limit (partial folder `llama33_70b_26125619`, not
+scored). Llama 3.1 70B, Qwen and Scout failed at start (home file limit, see Gotchas).
+Resubmitted 2026-12-10: Llama 3.3 70B, Llama 3.1 70B, Qwen, Scout (job ids in the session).
+
 ## When the runs are done
 
 1. **Find the complete folders** (cluster):
@@ -112,9 +119,13 @@ Open, not blocking the run: confirm keys `llm_roles.text_features.cleanup_detail
 - **`.venv` rebuild error** ("failed to remove directory .venv/lib"): with no jobs running,
   `rm -rf $SCRATCH/agentic/.venv`, then rerun. A new bundle makes `prepare_prompts.sh`
   re-render and recount (~25 min).
-- **Home folder file count is at ~85%** (25,536 of 30,000). Job files point only HF_HOME at
-  scratch; uv, vLLM and compiler caches still default to home. Not changed; check with
-  `du --inodes -d1 $HOME | sort -n | tail -5` if jobs fail writing to home.
+- **Home folder file limit (30,000) was hit on 2026-12-09.** Llama 3.1 70B, Qwen and Scout failed at
+  start ("Failed to initialize cache at /home/ne2420/.cache/uv ... Disk quota exceeded"); the
+  uv (14,793 files) and vLLM (15,196) caches were moved to `\$SCRATCH/cache` on 2026-12-10. Until a
+  new bundle ships (after the full run, so every run keeps bundle 8bdfcb3), run this in the login
+  shell before any sbatch: `export XDG_CACHE_HOME=$SCRATCH/cache UV_CACHE_DIR=$SCRATCH/cache/uv
+  VLLM_CACHE_ROOT=$SCRATCH/cache/vllm TRITON_CACHE_DIR=$SCRATCH/cache/triton`. The job template
+  and prepare_prompts.sh set these from the next bundle on.
 - **Commits** use `git -c user.name=naenile -c user.email=...` (no git identity on this laptop);
   no stash/reset/checkout without a commit; LF endings. Run folders are not committed
   (node_records are large); reports and small score files are.

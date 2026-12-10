@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$SCRATCH/agentic"
 export PATH=$HOME/.local/bin:$PATH HF_HOME=$SCRATCH/hf HF_HUB_OFFLINE=1
+export XDG_CACHE_HOME=$SCRATCH/cache UV_CACHE_DIR=$SCRATCH/cache/uv VLLM_CACHE_ROOT=$SCRATCH/cache/vllm TRITON_CACHE_DIR=$SCRATCH/cache/triton
 PROMPTS=reports/v2_nodes/prompts
 NODES="text_features event_classifier"
 COMMIT=$(python3 -c "import json; print(json.load(open('BUNDLE.json'))['commit'])")
