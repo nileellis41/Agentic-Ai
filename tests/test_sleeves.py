@@ -183,7 +183,8 @@ def test_stub_runs_never_write_to_a_real_family(tmp_path: Path) -> None:
         runner.run(p, tmp_path / "runs", "r2")
 
 
-def test_version_c_refuses_without_a_real_run(data: Path) -> None:
+def test_version_c_refuses_without_a_real_run(data: Path, register) -> None:  # noqa: ANN001
+    register.make_pending("sleeves.equity.llm_answers")  # approved 2026-12-10; pending again here
     with decisions.overrides({"sleeves.equity.version": "C"}):
         with pytest.raises(decisions.DecisionPending, match="llm_answers"):
             books.get_book("equity").run(Rules())
