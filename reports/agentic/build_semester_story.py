@@ -436,6 +436,39 @@ block(s, 6.25, 1.2, 3.35, 3.9, [
                  "flagged in 2017-19, so it was left out."])], size=10)
 caption(s, "Annual return after costs, equity sleeve (equal-weight index) on the LLM's 95 names. Run reports/experiments/equity_llm/llama33_snapshot_20261210b.", y=3.55)
 
+# 11c. equities audit trail ---------------------------------------------------------------------
+s = new_slide("P A R T   0 4", "Equities Audit Trail", "One filing, end to end",
+              "The equities system has its own audit trail on the HPC, record by record. Here is one "
+              "real example: Masco, its 10-K filed February 8, 2024, read by Llama 3.3 70B. The record "
+              "keeps the prompt's fingerprint, the exact model revision, the raw answer, whether it "
+              "was valid under our rules and under strict rules, and the token count. The model "
+              "answered six fixed questions and quoted the filing for each. The rules then turn each "
+              "answer into a number, true is 1, false is 0, and the change scores stay minus one, "
+              "zero or plus one, and apply the direction we fixed before scoring: guidance raised "
+              "counts for the Bull, a new risk factor, an impairment and a weaker tone count for the "
+              "Bear. Each is then standardised against 2017 to 2019, so rarer answers count more. "
+              "Here the LLM's evidence leans bearish, net minus two before scaling, so it pulls "
+              "Masco's tilt down. Going concern was left out because it was never flagged in "
+              "2017 to 2019.")
+table(s, 0.4, 1.2, 5.5, [
+    ["Question", "LLM answer", "Number", "Sign", "Goes to"],
+    ["Guidance change", "raised", "+1", "+", "Bull +1"],
+    ["New risk factor", "yes", "1", "-", "Bear +1"],
+    ["Impairment / restructuring", "yes", "1", "-", "Bear +1"],
+    ["Tone change", "worse", "-1", "+", "Bear +1"],
+    ["Customer concentration", "no change", "0", "-", "none"],
+    ["Going concern", "no", "0", "-", "left out"]], [2.0, 0.9, 0.75, 0.6, 1.25], size=9,
+      height=2.45)
+block(s, 0.4, 3.75, 5.5, 1.2, [("Net LLM signal: -2 (bearish)", [
+    "Then z-scored against 2017-19 and added to momentum, revisions and surprise: Masco's tilt "
+    "goes down."])], size=10)
+block(s, 6.15, 1.15, 3.45, 3.9, [
+    ("The record (HPC)", ["MAS 10-K, filed 2024-02-08; Llama 3.3 70B, revision hf-6f6073b4; "
+                          "prompt 0fc92cc1...; valid (loose), not strict; 209 output tokens."]),
+    ("Quoted evidence", ["\"Our net sales for 2023 were $7,967 million, which decreased eight "
+                         "percent compared to 2022.\"",
+                         "\"...the impaired other indefinite-lived intangible asset had a "
+                         "remaining net carrying value of $28 million.\""])], size=9.5)
 # 12a. two systems ------------------------------------------------------------------------------
 s = new_slide("P A R T   0 4", "Two Agent Systems, One LangGraph", "Equities vs the AI desk",
               "We built two systems on the same LangGraph. Top: equities, the one-agent system we "
@@ -508,36 +541,37 @@ block(s, 7.25, 1.2, 2.4, 3.9, [
     ("No change", ["HY: agents mostly agreed with the rule."])], size=10)
 caption(s, "Llama 3.3 70B via OpenRouter; 2020-2023 not shown (inside the model's training data). reports/version_c_agents/", y=4.7)
 
-# 12e. why it went wrong ------------------------------------------------------------------------
-s = new_slide("P A R T   0 4", "Why the AI Desk Lost on Bonds in 2024", "Read from the audit trail",
-              "Because every agent's reasoning is in the audit trail, we can see exactly what went "
-              "wrong. From January to March 2024 the PM called the regime rising rates and went half "
-              "short duration, citing the Fed's hawkish stance, and that was right: bonds fell. But "
-              "it stayed short from April to August while bonds rallied about six percent as markets "
-              "priced in cuts. Then, after the Fed's first cut in September, it switched to long, "
-              "Fed cutting rates, just before bonds fell 3.5 and 2.9 percent. It read the Fed "
-              "correctly but was late at both turns, because the Fed's words lag the market. "
-              "Second, the Bull and the Bear both gave 8 out of 10 almost every month, so they gave "
-              "the PM no real signal; it simply followed the Fed's tone. Third, the high-yield agents "
-              "had the most invalid answers. In 2026 the same habit, reading the Fed's inflation "
-              "worries as a reason to favour the dollar, paid off in FX.")
-table(s, 0.4, 1.25, 5.6, [
-    ["US rates 2024", "PM call", "PM's reason (own words)", "Bonds did"],
-    ["Jan-Mar", "half short", "\"Fed maintains hawkish stance\"", "fell: right"],
-    ["Apr-Aug", "short", "\"Fed maintains hawkish stance\"", "rallied ~+6%: wrong"],
-    ["Sep-Nov", "long", "\"Fed cuts rates, inflation easing\"", "fell -3.5%, -2.9%: wrong"]],
-      [1.0, 0.9, 2.2, 1.5], size=9, height=1.7, hl={(2, 3), (3, 3)})
-block(s, 0.4, 3.1, 5.6, 1.9, [(None, [
-    "It read the Fed correctly, but stayed short through the summer rally, then went long after "
-    "the first cut, just before bonds fell: late at both turns."])], size=10.5)
-block(s, 6.1, 1.2, 3.5, 3.9, [
-    ("1. Following the Fed's words", ["Statements lag the market; the PM read them as the "
-                                      "signal."]),
-    ("2. Bull and Bear didn't disagree", ["Both scored 8/10 most months: no information for "
-                                          "the PM."]),
-    ("3. Invalid answers in HY", ["Bull invalid in 41 of 309 weeks: those weeks fell back on "
-                                  "the rule."])], size=10)
-
+# 12e. why the AI desk won and lost ------------------------------------------------------------
+s = new_slide("P A R T   0 4", "Why the AI Desk Won and Lost", "Read from the audit trail",
+              "Every agent's reasoning is in the audit trail, so we can explain each result. FX "
+              "2026, the best result: the PM called rising rates in all ten months, inflation "
+              "elevated, and stayed short foreign currencies, long the dollar; currencies fell in six "
+              "of the ten months, plus 4.2 percent. US rates 2026: short duration from June on the "
+              "same story, which caught the June and August selloffs but was hurt in the September rally, plus 0.9 percent. US rates "
+              "2024: right to be short early in the year, but it stayed short from April to August "
+              "while bonds rallied, then went long after the Fed's first cut just before bonds fell: "
+              "late at both turns. International bonds 2026: long in the first quarter on expected "
+              "rate cuts while bonds fell, and it switched regime four times. High yield: the agents "
+              "mostly agreed with the rule and had the most invalid answers. The pattern: when the "
+              "Fed's story and the market trend agreed, the desk won; when they diverged, it followed "
+              "the Fed's words, which lag the market, and lost.")
+table(s, 0.4, 1.2, 9.2, [
+    ["Book, year", "AI desk vs rules", "What the agents did (audit trail)", "Why"],
+    ["FX 2026", "+4.2% vs 0.0%", "Short foreign currencies all 10 months: \"inflation elevated\"",
+     "Dollar call matched the trend: currencies fell 6 of 10 months"],
+    ["US rates 2026", "+0.9% vs -0.2%", "Short Jun-Oct: \"inflation remains elevated\"",
+     "Caught Jun and Aug selloffs (-2.0%, -3.2%); hurt in the Sept rally"],
+    ["US rates 2024", "-5.4% vs +3.3%", "Short Jan-Aug, then long after the Sept cut",
+     "Late at both turns: stayed short in the summer rally (~+6%)"],
+    ["Intl bonds 2026", "-3.8% vs -0.6%", "Long Jan-Mar: \"expected rate cuts\"; 4 regime switches",
+     "Bet on cuts while bonds fell; flip-flopped"],
+    ["HY 2024, 2026", "about the same", "Mostly agreed with the rule",
+     "Little independent view; Bull invalid 41 of 309 weeks"]],
+      [1.3, 1.4, 3.4, 3.1], size=8.5, height=2.85, hl={(1, 1), (2, 1)})
+block(s, 0.4, 4.2, 9.2, 0.8, [("Pattern", [
+    "When the Fed's story and the market trend agreed, the desk won; when they diverged, it "
+    "followed the Fed's words, which lag the market, and lost. Bull and Bear rarely disagreed "
+    "(both 8/10)."])], size=10)
 # 12f. what could improve -------------------------------------------------------------------------
 s = new_slide("P A R T   0 5", "What Could Improve", "Both books",
               "What would make this better. For the AI desk: give the agents market data, not just "
