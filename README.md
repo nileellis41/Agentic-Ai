@@ -1,67 +1,42 @@
 # Agentic AI for Risk Management: given the right environment, can an LLM evaluate risk?
 
-**Final state (Fall 2026):** start with [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md). Final report:
-`reports/agentic/Agentic_AI_Final_Report.docx`; final presentation:
-`reports/agentic/Agentic_AI_Final_Presentation.pptx`. The sections below describe the original
-(midterm) earnings pipeline, which the final system builds on.
+NYU VIP, Fall 2026. Nile Ellis.
 
-## Original scope: temporal contamination in LLM earnings signals
+- **Final report:** `reports/agentic/Agentic_AI_Final_Report.docx` (and `.pdf`)
+- **Final presentation:** `reports/agentic/Agentic_AI_Final_Presentation.pptx` (and `.pdf`);
+  slides 1-16 as presented on 2026-12-10, slides 17-19 the final results
+- **Code guide:** [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md): what each part does and how to reproduce
+- **Rules for working in this repo:** [CLAUDE.md](CLAUDE.md)
 
-Does an LLM agent's backtest edge on S&P 500 earnings releases survive past its training cutoff?
-Design: [docs/Project_Proposal_v4.md](docs/Project_Proposal_v4.md). Phases and gates:
-[docs/process_map.md](docs/process_map.md). Rules: [CLAUDE.md](CLAUDE.md).
+## What it is
 
-## Setup
+A LangGraph multi-agent system (gate -> Bull || Bear -> Portfolio Manager -> Risk Manager ->
+Auditor -> book) that tests whether open-weight LLMs with known training cutoffs add information
+to risk decisions after their cutoff:
 
-1. Install [uv](https://docs.astral.sh/uv/), then `uv sync`.
-2. `.env` (gitignored) needs:
-   - `FMP_API_KEY`
-   - `EDGAR_USER_AGENT`, e.g. `Jane Doe jane@example.com` (SEC requires a name and an email)
-3. Edit `universe.symbols` in `config/config.yaml`.
+- **Equities:** an LLM node reads 10-K/10-Q changes and answers six fixed questions; its answers
+  become Bull/Bear evidence for a 95-stock book (run on NYU's Torch cluster with vLLM).
+- **AI desk:** LLM Bull, Bear and PM agents read Fed statements and minutes to manage US rates,
+  international bonds, FX and high yield.
 
-## Run
-
-```
-uv run --env-file .env python scripts/ingest.py          # Phase 1 -> data/parquet/
-uv run --env-file .env python scripts/run_checks.py      # Phase 2 -> reports/data_checks.md
-uv run --env-file .env python scripts/run_pipeline.py    # Phases 3-6, smoke set; gated
-uv run --env-file .env python scripts/measure_cutoff.py --since 2022-01-01
-uv run --env-file .env python scripts/validate_auditor.py
-uv run --env-file .env python scripts/run_agentic_arm.py --first 20
-uv run --env-file .env python scripts/run_backtest.py --arm baseline   # Phase 7, no LLM
-uv run pytest
-uv run ruff check .
-```
-
-`--symbols AAPL MSFT` limits ingest to a subset; `--refresh` refetches instead of using the cache.
-Every FMP and EDGAR response is cached under `data/cache/`, so re-runs make no network calls.
+Every setting lives in `config/decisions.yaml`; inputs are hashed and frozen before scoring
+(`reports/v2_nodes/frozen_v2.json`); 2025 is a sealed hold-out.
 
 ## Layout
 
 ```
-config/config.yaml     all parameters; no code defaults
-src/tc/config.py       config schema, env secrets, startup checks
-src/tc/data/           http (rate limit, retry), cache, fetch, fmp, edgar, text, store, ingest
-src/tc/checks/         Phase 2 data checks
-src/tc/llm/            LLM backend and on-disk completion cache
-src/tc/tools/          tool registry; point-in-time data tools
-src/tc/events/         Phase 3 event table
-src/tc/agents/         Analyst, Auditor, Risk Manager, agentic Analyst loop and arm (H9, exploratory)
-src/tc/audit/          residuals, masking, counterfactuals, score, sample-level tests, validation
-src/tc/control/        run states, gates, cutoff router, orchestrator, pipeline steps
-src/tc/backtest/       Phase 7 P&L, costs, metrics
-src/tc/live/           live score log
-src/tc/universe/       seeded sector x size universe draw
-scripts/               CLI entry points
-tests/                 unit tests + mocked end-to-end ingest -> checks
-docs/                  proposal, process map, prior-work report, build prompts
+config/        decision register and configs
+src/tc/        package: agents, LangGraph control, LLM client, portfolio engines, scoring, data layer
+scripts/       final pipeline: Torch runner, freeze, scoring, AI desk, data ingest
+hpc/           Slurm/vLLM job files for Torch
+experiments/   experiment specs (equity version C)
+docs/          proposal, agent design, prompts, code guide
+reports/       final deliverables, scores and run records
 ```
 
-## FMP plan access (probed 2026-10-28)
+## Setup
 
-| Endpoint | Status |
-|---|---|
-| `earnings` (full history, omit `limit`), `historical-price-eod/full`, `historical-price-eod/non-split-adjusted`, `profile`, `splits` | 200 |
-| `historical-sp500-constituent`, `earning-call-transcript`, `earning-call-transcript-dates`, `news/stock`, `earnings-calendar` with historical `from`, `historical-market-capitalization` with historical `from` | 402 restricted |
-
-Restricted endpoints are cached and recorded as `restricted` in the ingest log; Phase 2 reports them.
+Install [uv](https://docs.astral.sh/uv/), then `uv sync`. API keys go in `.env` (never committed).
+`data/` (SEC filings, prices) is not in git; it is rebuilt by the `scripts/ingest_*.py` scripts.
+Earlier one-off experiments, tests and the dashboard were removed from the tree for the final
+submission; they remain in git history at the tag `final-fall-2026`.

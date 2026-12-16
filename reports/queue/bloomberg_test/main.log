@@ -1,9 +1,0 @@
-2026-12-08T18:54:16 queue start pid=20388 tag=bloomberg_test workers=7 family=rule_study_bloomberg_test
-2026-12-08T18:54:29 done placebo summary hy (fast) -> placebo_hy.json
-2026-12-08T18:54:33 done placebo summary us_rates (fast) -> placebo_us_rates.json
-2026-12-08T18:54:37 done placebo summary intl_bonds (fast) -> placebo_intl_bonds.json
-2026-12-08T18:54:42 done placebo summary fx (fast) -> placebo_fx.json
-2026-12-08T18:54:46 done placebo summary commodities (fast) -> placebo_commodities.json
-2026-12-08T19:07:22 done placebo summary equity (fast) -> placebo_equity.json
-2026-12-08T19:17:39 done rule study finalize -> C:\dev\NYU\VIP\Agentic Ai\reports\experiments\rule_study\bloomberg_test\comparison.csv
-2026-12-08T19:17:39 all items complete

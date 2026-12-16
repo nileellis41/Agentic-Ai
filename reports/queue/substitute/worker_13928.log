@@ -1,5 +1,0 @@
-2026-12-08T18:11:37 worker start pid=13928
-2026-12-08T18:11:41 done rule intl_bonds/base (3.3 s)
-2026-12-08T18:11:43 done rule us_rates/all_off (1.6 s)
-2026-12-08T18:14:54 done rule equity/highvol_gate_off (191.3 s)
-2026-12-08T18:14:57 done rule combined/pm_limits_off [from saved sleeve series] (0.0 s)

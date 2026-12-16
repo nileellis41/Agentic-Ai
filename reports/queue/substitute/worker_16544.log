@@ -1,5 +1,0 @@
-2026-12-08T17:09:40 worker start pid=16544
-2026-12-08T17:09:45 done rule commodities/base (3.8 s)
-2026-12-08T17:09:49 done rule commodities/highvol_gate_off (3.8 s)
-2026-12-08T17:09:49 done rule combined/highvol_gate_off [from saved sleeve series] (0.0 s)
-2026-12-08T17:09:51 done rule hy/playbook_no_trade_off (1.6 s)

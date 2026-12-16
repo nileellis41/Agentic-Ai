@@ -1,6 +1,0 @@
-2026-12-08T17:09:40 worker start pid=21348
-2026-12-08T17:09:43 done rule hy/all_off (1.7 s)
-2026-12-08T17:09:46 done rule fx/all_off (3.0 s)
-2026-12-08T17:09:47 done rule us_rates/size_only_shrinks_off (1.4 s)
-2026-12-08T17:09:50 done rule intl_bonds/pm_limits_off (2.3 s)
-2026-12-08T17:09:52 done rule fx/playbook_no_trade_off (2.4 s)

@@ -1,6 +1,0 @@
-check,name,status,summary
-1,Consensus EPS coverage by year,PASS,lowest yearly share 98.1% (threshold 90%)
-2,Transcript coverage and call times,FAIL,FMP plan restricts transcript endpoints (HTTP 402); coverage and call times unknown
-3,EDGAR 8-K Item 2.02 vs FMP earnings dates,PASS,99.0% within tolerance on 200 events
-4,Constituent history vs known index changes,FAIL,FMP plan restricts historical constituents (HTTP 402); no point-in-time universe
-5,Open and close present around every event,PASS,"0 events with gaps, 0 outside the price range, of 572"

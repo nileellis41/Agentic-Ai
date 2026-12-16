@@ -1,3 +1,0 @@
-143 symbol-days to score (157 already in scores_pilot_qwen3.jsonl)
-  100/143 ok 100 fail 0 $0.008 0.4/s
-done: ok 143, failed 0, fresh calls 137, cache hits 6, fresh tokens in/out 44,720/7,168, cost $0.0120, 343s

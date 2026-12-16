@@ -1,8 +1,0 @@
-2026-12-08T18:11:37 worker start pid=17060
-2026-12-08T18:11:43 done rule commodities/base (5.0 s)
-2026-12-08T18:11:45 done rule hy/highvol_gate_off (2.1 s)
-2026-12-08T18:11:47 done rule us_rates/highvol_gate_off (1.6 s)
-2026-12-08T18:11:49 done rule hy/size_only_shrinks_off (2.0 s)
-2026-12-08T18:11:52 done rule intl_bonds/size_only_shrinks_off (2.9 s)
-2026-12-08T18:14:57 done rule equity/pm_limits_off (185.0 s)
-2026-12-08T18:15:19 done rule combined/contam_multiplier_off [from saved sleeve series] (0.0 s)

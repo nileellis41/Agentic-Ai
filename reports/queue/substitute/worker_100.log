@@ -1,4 +1,0 @@
-2026-12-08T18:11:37 worker start pid=100
-2026-12-08T18:11:42 done rule fx/base (4.1 s)
-2026-12-08T18:11:47 done rule commodities/all_off (4.6 s)
-2026-12-08T18:14:58 done rule equity/size_only_shrinks_off (191.0 s)

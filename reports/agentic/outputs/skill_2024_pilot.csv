@@ -1,3 +1,0 @@
-variant,n_events,share_up,accuracy,balanced_accuracy,auc,auc_ci_lo,auc_ci_hi,auc_boot_undefined,brier,brier_constant_0p5,majority_hindsight_acc,majority_exante_acc,exante_up_rate_2015_2023,ic_spearman,hit_rate,target,p_up
-unmasked,9,0.5556,0.4444,0.4000,0.7500,0.3000,1.0000,16,0.2574,0.2500,0.5556,0.5556,0.5538,0.7699,0.4444,sign(ret_reaction),(score+1)/2
-masked,9,0.5556,0.5556,0.5250,0.7000,0.2500,1.0000,13,0.2315,0.2500,0.5556,0.5556,0.5538,0.6946,0.5556,sign(ret_reaction),(score+1)/2

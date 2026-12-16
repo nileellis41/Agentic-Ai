@@ -1,8 +1,0 @@
-2026-12-08T18:11:37 worker start pid=12088
-2026-12-08T18:14:44 done rule equity/all_off (186.1 s)
-2026-12-08T18:14:44 done rule combined/all_off [from saved sleeve series] (0.0 s)
-2026-12-08T18:14:46 done rule hy/contam_multiplier_off (1.9 s)
-2026-12-08T18:14:49 done rule intl_bonds/contam_multiplier_off (2.6 s)
-2026-12-08T18:14:51 done rule us_rates/contam_multiplier_off (1.5 s)
-2026-12-08T18:14:55 done rule commodities/contam_multiplier_off (4.2 s)
-2026-12-08T18:15:08 done rule combined/playbook_no_trade_off [from saved sleeve series] (0.0 s)

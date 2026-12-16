@@ -2,7 +2,7 @@
 
 Final deliverables: `reports/agentic/Agentic_AI_Final_Report.docx` and
 `reports/agentic/Agentic_AI_Final_Presentation.pptx` (slides 1-16 as presented on 2026-12-10,
-slides 17-19 the final results tab). Rules for working in this repo: `CLAUDE.md`.
+slides 17-19 the final results tab). Rules for working in this repo: `CLAUDE.md`. One-off experiments, tests and the dashboard were removed for the final submission; they are in git history at tag `final-fall-2026`.
 
 ## What the system does
 
@@ -31,8 +31,6 @@ one fixed question with a fixed schema and quotes its evidence. Two systems use 
 | AI desk | `scripts/c_macro_agents.py`, outputs `reports/version_c_agents/` |
 | Score a Torch run end to end | `scripts/score_llm.py` |
 | Final report and deck builders | `reports/agentic/build_final_report.py`, `reports/agentic/build_final_tab.py` |
-| Dashboard (Streamlit) | `app/`, `start_dashboard.bat` |
-| Tests | `tests/` (`uv run pytest`) |
 
 ## Reproduce the final results
 

@@ -1,2 +1,0 @@
-events,repeats_per_event,temperature,mean_abs_deviation,direction_flip_rate,failed_repeats,events_identical_output_all_3,cross_temperature
-10,3,0,0.0235,0.0000,2,0,"not run (temperature fixed at 0, CLAUDE.md rule 4)"
