@@ -1,0 +1,6 @@
+2026-12-08T18:11:37 worker start pid=24280
+2026-12-08T18:14:50 done rule equity/base (191.5 s)
+2026-12-08T18:14:50 done rule combined/base [from saved sleeve series, identical to combined_returns.parquet] (0.0 s)
+2026-12-08T18:14:53 done rule fx/contam_multiplier_off (3.4 s)
+2026-12-08T18:14:54 done rule combined/highvol_gate_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:14:58 done rule combined/size_only_shrinks_off [from saved sleeve series] (0.0 s)

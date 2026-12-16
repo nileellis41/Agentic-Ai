@@ -1,0 +1,27 @@
+{
+ "scores": "C:\\dev\\NYU\\VIP\\Agentic Ai\\reports\\scores\\llama33_full_20261215",
+ "verdict": {
+  "primary": {
+   "models": [],
+   "tests": 0,
+   "passed": 0,
+   "expected_by_chance": 0,
+   "passing": []
+  },
+  "robustness": {
+   "models": [
+    "llama-3.3-70b"
+   ],
+   "tests": 5,
+   "passed": 0,
+   "expected_by_chance": 0.0084,
+   "passing": []
+  },
+  "status": "no verdict, preliminary snapshot of partial runs (llama-3.3-70b: 3883 of 3920 events); no verdict, primaries pending (missing: llama-3.1-70b, qwen2.5-72b)"
+ },
+ "dry_run": false,
+ "confirm_keys_read": [],
+ "equity_llm": "C:\\dev\\NYU\\VIP\\Agentic Ai\\reports\\scores\\llama33_full_20261215\\equity_llm_comparison.csv",
+ "auditor_multiplier": "1.0: no memorization-probe results exist for the v2 answers (sleeves.equity.auditor_multiplier, confirm)",
+ "going_concern": "skipped: labels_to_fill.csv not filled"
+}

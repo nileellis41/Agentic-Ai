@@ -1,0 +1,13 @@
+feature,groups,groups_below_min,mean_ic,std_ic,t_stat,hit_rate,method,grouping,outcome,year
+guidance_change,5,5,0.08839361969891835,0.11343390339488699,1.742460909027972,0.8,spearman,month,fwd_ret_60d,2024
+new_risk_factor,5,5,0.1528983351648132,0.1902600951618429,1.7969667826784304,0.8,spearman,month,fwd_ret_60d,2024
+impairment_or_restructuring,5,5,0.034418233708875416,0.0563425174041233,1.365957961844422,0.8,spearman,month,fwd_ret_60d,2024
+going_concern,0,5,NaN,NaN,NaN,NaN,spearman,month,fwd_ret_60d,2024
+customer_concentration_change,5,5,0.0877839851404751,0.19300936335836286,1.0170022567530983,0.6,spearman,month,fwd_ret_60d,2024
+tone_change,5,5,0.1337616739614715,0.21446327666804896,1.3946452763797312,0.8,spearman,month,fwd_ret_60d,2024
+guidance_change,5,3,0.03334943817625512,0.14819084818366315,0.5032133339375405,0.6,spearman,month,fwd_ret_60d,2026
+new_risk_factor,5,3,-0.062309946655467144,0.26323590869544883,-0.5292943393874405,0.2,spearman,month,fwd_ret_60d,2026
+impairment_or_restructuring,5,3,0.05831098128713526,0.25194620205558277,0.5175204743272431,0.6,spearman,month,fwd_ret_60d,2026
+going_concern,0,3,NaN,NaN,NaN,NaN,spearman,month,fwd_ret_60d,2026
+customer_concentration_change,5,3,0.13417347096135795,0.15862284172703703,1.89141108922368,0.6,spearman,month,fwd_ret_60d,2026
+tone_change,5,3,-0.06189751917324131,0.25337394687329723,-0.5462560859865214,0.2,spearman,month,fwd_ret_60d,2026

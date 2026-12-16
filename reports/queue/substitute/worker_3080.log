@@ -1,0 +1,6 @@
+2026-12-08T17:12:47 worker start pid=3080
+2026-12-08T17:12:49 combined/contam_multiplier_off: us_rates net recomputed; ret identical to saved, turnover max diff 1.1e-16; saved ret and turnover used
+2026-12-08T17:12:50 combined/contam_multiplier_off: intl_bonds net recomputed; ret identical to saved, turnover max diff 1.1e-16; saved ret and turnover used
+2026-12-08T17:12:52 combined/contam_multiplier_off: fx net recomputed; ret identical to saved, turnover max diff 1.1e-16; saved ret and turnover used
+2026-12-08T17:12:54 combined/contam_multiplier_off: commodities net recomputed; ret identical to saved, turnover max diff 1.1e-16; saved ret and turnover used
+2026-12-08T17:12:54 done rule combined/contam_multiplier_off [from saved sleeve series] (5.9 s)

@@ -1,0 +1,6 @@
+2026-12-08T17:09:40 worker start pid=9652
+2026-12-08T17:09:43 done rule hy/base (1.8 s)
+2026-12-08T17:09:47 done rule commodities/all_off (3.6 s)
+2026-12-08T17:09:50 done rule commodities/size_only_shrinks_off (3.8 s)
+2026-12-08T17:09:50 done rule combined/size_only_shrinks_off [from saved sleeve series] (0.0 s)
+2026-12-08T17:09:53 done rule commodities/playbook_no_trade_off (2.8 s)

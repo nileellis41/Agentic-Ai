@@ -1,0 +1,25 @@
+{
+ "experiment": "rule_study",
+ "family": "rule_study",
+ "run_id": "substitute",
+ "register_hash": "ca7f2613c26cf8d6d2d10b27b3bef8114e89ed6cb3425a64abebfa64ea14e70a",
+ "book": "equity",
+ "variant": {
+  "name": "all_off",
+  "rules": {
+   "highvol_gate": false,
+   "size_only_shrinks": false,
+   "pm_limits": false,
+   "playbook_no_trade": false,
+   "contam_multiplier": false
+  }
+ },
+ "rules": {
+  "highvol_gate": false,
+  "size_only_shrinks": false,
+  "pm_limits": false,
+  "playbook_no_trade": false,
+  "contam_multiplier": false
+ },
+ "created": "2026-12-08T14:53:10"
+}

@@ -1,0 +1,12 @@
+{
+ "updated": "2026-12-08T18:15:19",
+ "pid": 22272,
+ "workers": 7,
+ "in_flight": [],
+ "presentation_items_open": 0,
+ "rule_items_left": 0,
+ "mean_seconds_per_item": {
+  "rule": 33.70926503908066,
+  "combined": 0.03773471287318638
+ }
+}

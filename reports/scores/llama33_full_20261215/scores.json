@@ -1,0 +1,189 @@
+{
+ "hashes": {
+  "register_hash": [
+   "e9bea408488b6128185c0dd05694430fe4a13c7f132b0565e8e9f4bc334ff70d"
+  ],
+  "event_set_hash": [
+   "c63dabc3984cb2c65e3a558e277690f2263bf1a4e22c251fcb320aa7c72f7e87"
+  ]
+ },
+ "dry_run": false,
+ "freeze_sha256": "d4db3921d3d41a3c755da962ba097feb018c1802a4099cde2947cfb43396ae3b",
+ "confirm_keys_read": [],
+ "verdict": {
+  "primary": {
+   "models": [],
+   "tests": 0,
+   "passed": 0,
+   "expected_by_chance": 0,
+   "passing": []
+  },
+  "robustness": {
+   "models": [
+    "llama-3.3-70b"
+   ],
+   "tests": 5,
+   "passed": 0,
+   "expected_by_chance": 0.0084,
+   "passing": []
+  },
+  "status": "no verdict, preliminary snapshot of partial runs (llama-3.3-70b: 3883 of 3920 events); no verdict, primaries pending (missing: llama-3.1-70b, qwen2.5-72b)"
+ },
+ "controls": {
+  "10-K": [
+   "sim_change_mdna",
+   "sim_change_risk_factors",
+   "v1_composite_z"
+  ],
+  "10-Q": [
+   "sim_change_mdna",
+   "v1_composite_z"
+  ]
+ },
+ "models": {
+  "llama-3.3-70b": {
+   "run": "reports\\v2_nodes\\runs_torch_1215\\llama33_70b_26213785",
+   "label": "hf-6f6073b423013f6a7d4d9f39144961bfbfbc386b-bf16",
+   "post_cutoff_years": [
+    2024,
+    2026
+   ],
+   "rates": [
+    {
+     "model": "llama-3.3-70b",
+     "node": "event_classifier",
+     "ran": 135,
+     "invalid": 5,
+     "invalid_rate": 0.037,
+     "valid_strict": 90,
+     "valid_strict_rate": 0.6667,
+     "cut_off": 0,
+     "cut_off_rate": 0.0
+    },
+    {
+     "model": "llama-3.3-70b",
+     "node": "text_features",
+     "ran": 3051,
+     "invalid": 719,
+     "invalid_rate": 0.2357,
+     "valid_strict": 1567,
+     "valid_strict_rate": 0.5136,
+     "cut_off": 24,
+     "cut_off_rate": 0.0079
+    }
+   ],
+   "funnel": {
+    "events": 3920,
+    "no_input": {
+     "section_missing": 137,
+     "missing_prior_year_filing": 6,
+     "no_filing": 135
+    },
+    "over_limit": 591,
+    "ran": 3051,
+    "valid": 2332,
+    "invalid": 719,
+    "outcome_status_of_valid": {
+     "ok": 2203,
+     "window_in_sealed_year": 61,
+     "window_past_data_end": 66,
+     "missing_price": 2
+    },
+    "scored": 2203
+   },
+   "manifest": {
+    "created": "2026-12-10T07:42:22",
+    "git_commit": "8bdfcb3e2bdfdbd42578753939af797d43bb4002",
+    "register_hash": "e9bea408488b6128185c0dd05694430fe4a13c7f132b0565e8e9f4bc334ff70d",
+    "packages": {
+     "langgraph": "1.1.10",
+     "langchain-core": "1.9.1"
+    },
+    "model": "llama-3.3-70b",
+    "label": "hf-6f6073b423013f6a7d4d9f39144961bfbfbc386b-bf16",
+    "backend_pin": "meta-llama/llama-3.3-70b-instruct@hf-6f6073b423013f6a7d4d9f39144961bfbfbc386b-bf16|seed=1234|max=2048|temperature=0|vllm",
+    "serving": {
+     "gres": "gpu:h200:2",
+     "dtype": "bfloat16",
+     "weights": "bf16"
+    },
+    "nodes": [
+     "text_features",
+     "event_classifier"
+    ],
+    "max_input_tokens": {
+     "text_features": 31488,
+     "event_classifier": 31488
+    },
+    "max_output_tokens": 2048,
+    "max_model_len": 33536,
+    "events": 3920,
+    "event_set_hash": "c63dabc3984cb2c65e3a558e277690f2263bf1a4e22c251fcb320aa7c72f7e87",
+    "prompt_tokens_file": "/scratch/ne2420/agentic/reports/v2_nodes/prompts/prompt_tokens.csv",
+    "prompt_tokens_sha256": "c6338b876c44c812715816c48e7cd617cfb9bf9b133b07c3a8d255b9f3043001",
+    "test_sample": null
+   },
+   "partial": {
+    "events_recorded": 3883,
+    "events_planned": 3920,
+    "has_run_summary": true
+   },
+   "pass": [
+    {
+     "feature": "customer_concentration_change",
+     "years": 2,
+     "years_pass": false,
+     "incremental_ic": -0.07101019412402418,
+     "incremental_pass": false,
+     "status": "fail",
+     "p_chance": 0.0016853808792038976
+    },
+    {
+     "feature": "going_concern",
+     "years": 0,
+     "years_pass": null,
+     "incremental_ic": null,
+     "incremental_pass": null,
+     "status": "not evaluable",
+     "p_chance": null
+    },
+    {
+     "feature": "guidance_change",
+     "years": 2,
+     "years_pass": false,
+     "incremental_ic": 0.012118816636236132,
+     "incremental_pass": true,
+     "status": "fail",
+     "p_chance": 0.0016853808792038976
+    },
+    {
+     "feature": "impairment_or_restructuring",
+     "years": 2,
+     "years_pass": false,
+     "incremental_ic": 0.08802404377427941,
+     "incremental_pass": true,
+     "status": "fail",
+     "p_chance": 0.0016853808792038976
+    },
+    {
+     "feature": "new_risk_factor",
+     "years": 2,
+     "years_pass": false,
+     "incremental_ic": 0.12412907229593517,
+     "incremental_pass": true,
+     "status": "fail",
+     "p_chance": 0.0016853808792038976
+    },
+    {
+     "feature": "tone_change",
+     "years": 2,
+     "years_pass": false,
+     "incremental_ic": 0.03210718431276095,
+     "incremental_pass": true,
+     "status": "fail",
+     "p_chance": 0.0016853808792038976
+    }
+   ]
+  }
+ }
+}

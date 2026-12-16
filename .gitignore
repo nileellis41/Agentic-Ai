@@ -12,3 +12,14 @@ hpc/*.zip
 # Bloomberg (licensed): never in git or the HPC bundle
 data/manual/bloomberg/
 data/bloomberg/
+
+# Derived from licensed Bloomberg data: return series stay local (summaries already tracked)
+reports/experiments/rule_study/bloomberg_test/*/
+reports/experiments/rule_study/_bloomberg_test_before_hy_fix/
+reports/universe_report/_bloomberg_test_before_hy_fix/
+reports/_universe_bloomberg_test_before_hy_fix/
+reports/presentation_bloomberg_test/
+# Torch transfer archive (unpacked in reports/v2_nodes/runs_torch_1215)
+reports/v2_nodes/*.tgz
+reports/universe_report/bloomberg_test/combined_returns.parquet
+reports/universe_bloomberg_test/

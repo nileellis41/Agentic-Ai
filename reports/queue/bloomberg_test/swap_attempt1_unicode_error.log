@@ -1,0 +1,32 @@
+tag bloomberg_test: data C:\dev\NYU\VIP\Agentic Ai\data\parquet\universe_bloomberg_test, reports C:\dev\NYU\VIP\Agentic Ai\reports\universe_bloomberg_test
+01_Returns_Regime_v2.xlsx: done
+02_Estimates_v2.xlsx: done
+03_Earnings_v2.xlsx: done
+04_Options_IV_v2.xlsx: done
+05_Sentiment_v2.xlsx: done
+06_HY_Index_Inputs.xlsx: done
+07_HY_Issuer_Universe.xlsx: done
+07b_HY_ETF_Holdings.xlsx: done
+08_Commodities.xlsx: done
+09_FX.xlsx: done
+11_HY_Bonds.xlsx: done
+SP500_Universe_Builder2.xlsx: done
+Traceback (most recent call last):
+  File "C:\dev\NYU\VIP\Agentic Ai\scripts\audit_bloomberg.py", line 88, in <module>
+    main()
+  File "C:\dev\NYU\VIP\Agentic Ai\scripts\audit_bloomberg.py", line 83, in main
+    print(summary)
+  File "C:\Users\naeni\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode characters in position 17-116: character maps to <undefined>
+Traceback (most recent call last):
+  File "C:\dev\NYU\VIP\Agentic Ai\scripts\swap_bloomberg.py", line 140, in <module>
+    main()
+  File "C:\dev\NYU\VIP\Agentic Ai\scripts\swap_bloomberg.py", line 116, in main
+    py("scripts/audit_bloomberg.py", str(a.folder))
+  File "C:\dev\NYU\VIP\Agentic Ai\scripts\swap_bloomberg.py", line 53, in py
+    subprocess.run([sys.executable, *args], cwd=ROOT, check=True)
+  File "C:\Users\naeni\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['C:\\dev\\NYU\\VIP\\Agentic Ai\\.venv\\Scripts\\python.exe', 'scripts/audit_bloomberg.py', 'C:\\Users\\naeni\\Downloads\\Bloomberg Data']' returned non-zero exit status 1.

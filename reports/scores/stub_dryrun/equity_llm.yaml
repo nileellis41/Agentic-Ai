@@ -1,0 +1,18 @@
+books:
+- equity
+description: equity version B vs C on the LLM's 95 names
+family: equity_llm
+name: equity_llm
+variants:
+- name: B-95
+  overrides:
+    sleeves.equity.llm_answers:
+    - reports\v2_nodes\runs\stub_dryrun
+    sleeves.equity.universe_set: llm_95
+    sleeves.equity.version: B
+- name: C-95
+  overrides:
+    sleeves.equity.llm_answers:
+    - reports\v2_nodes\runs\stub_dryrun
+    sleeves.equity.universe_set: llm_95
+    sleeves.equity.version: C

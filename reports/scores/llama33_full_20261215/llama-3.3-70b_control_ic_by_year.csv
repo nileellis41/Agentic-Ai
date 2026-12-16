@@ -1,0 +1,5 @@
+feature,groups,groups_below_min,mean_ic,std_ic,t_stat,hit_rate,method,grouping,outcome,year
+sim_change_risk_factors,1,6,0.2,NaN,NaN,1.0,spearman,month,fwd_ret_60d,2024
+sim_change_mdna,5,5,0.06551265515678148,0.08091269017703488,1.810479295603045,0.6,spearman,month,fwd_ret_60d,2024
+sim_change_risk_factors,1,4,0.18345864661654135,NaN,NaN,1.0,spearman,month,fwd_ret_60d,2026
+sim_change_mdna,5,3,-0.2155398322543396,0.04152204127093313,-11.607370495944162,0.0,spearman,month,fwd_ret_60d,2026

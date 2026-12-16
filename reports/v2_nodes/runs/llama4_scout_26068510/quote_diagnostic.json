@@ -1,0 +1,280 @@
+{
+ "run": "reports\\v2_nodes\\runs\\llama4_scout_26068510",
+ "prompt_hash": {
+  "same": 55
+ },
+ "quotes": {
+  "wording_differs": 57,
+  "formatting_only": 14
+ },
+ "answers": {
+  "event_classifier: formatting_or_ellipsis_only": 1,
+  "event_classifier: valid_as_is": 1,
+  "text_features: formatting_or_ellipsis_only": 9,
+  "text_features: has_wording_differs": 17,
+  "text_features: not parsed": 5,
+  "text_features: valid_as_is": 22
+ },
+ "rules": {
+  "event_classifier: rules valid": 2,
+  "event_classifier: strict invalid": 1,
+  "event_classifier: strict valid": 1,
+  "text_features: rules not_json": 3,
+  "text_features: rules quote_not_in_input": 17,
+  "text_features: rules several_json_objects": 1,
+  "text_features: rules valid": 32,
+  "text_features: strict invalid": 53
+ },
+ "wording_differs_examples": [
+  {
+   "node": "text_features",
+   "event_id": "0000320187-16-000242",
+   "quote": "No evidence of guidance change"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000320187-16-000242",
+   "quote": "No new risk factor mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000320187-16-000242",
+   "quote": "No impairment or restructuring mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000320187-16-000242",
+   "quote": "No going concern mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000320187-16-000242",
+   "quote": "No customer concentration change mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000320187-16-000242",
+   "quote": "No tone change mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "The documents provided do not indicate a change in guidance."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "There is no mention of a new risk factor."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "There is no mention of impairment or restructuring."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "There is no mention of going concern."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "There is no indication of a change in customer concentration."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "The tone of the documents appears to be neutral and informative, with no indication of a change in tone."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000020286-16-000100",
+   "quote": "The information in this document was not provided."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000021344-16-000076",
+   "quote": "During the nine months ended September 30, 2016, the Company recorded other operating charges of $830 million. These charges consisted of $323 million due to the Company's productivity and reinvestment program and $204 million due to the integration of our German bottling operations."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001558370-17-005290",
+   "quote": "The Company had $3,105 in Cash and cash equivalents, of which $999 was held in foreign subsidiaries and is primarily held in U.S. dollars."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000200406-18-000019",
+   "quote": "The tone of the company's discussion around its financial performance and operations has become more positive, with increases in sales and income before taxes, as compared to the same period a year ago."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "No evidence of guidance change"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "No new risk factor mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "No mention of impairment or restructuring"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "No going concern mention"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "No customer concentration change mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "No tone change evident"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000010",
+   "quote": "The documents provided show no explicit change in guidance."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000010",
+   "quote": "New risk factor: 'Consequences of climate change, including severe weather events, and the steps taken to prevent climate change, could result in increased capital expenditures, increased expenses, and reduced revenues'"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000010",
+   "quote": "No mention of impairment or restructuring."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000010",
+   "quote": "No mention of going concern."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000010",
+   "quote": "No customer concentration change mentioned."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000010",
+   "quote": "Tone change is neutral."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001564590-22-015675",
+   "quote": "No evidence of guidance change"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001564590-22-015675",
+   "quote": "No new risk factor added"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001564590-22-015675",
+   "quote": "No impairment or restructuring mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001564590-22-015675",
+   "quote": "No going concern mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001564590-22-015675",
+   "quote": "No customer concentration change mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001564590-22-015675",
+   "quote": "Tone of the document appears to be neutral/informative, with no clear change in tone"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000104169-22-000029",
+   "quote": "The discussion, which presents Walmart Inc.'s (\"Walmart,\" the \"Company,\" \"our,\" or \"we\") results for periods occurring in the fiscal year ending January 31, 2023 (\"fiscal 2023\") and the fiscal year ended January 31, 2022 (\"fiscal 2022\"), should be read in conjunction with our Condensed Consolidated "
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "No evidence of guidance change"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "No new risk factor mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "No impairment or restructuring mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "No going concern mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "No customer concentration change mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "Tone appears to be generally positive and consistent with prior period"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-22-000044",
+   "quote": "We endeavor to mitigate those increases by engaging physicians and consumers with information and helping them make clinically sound choices, with the objective of helping them achieve high-quality, affordable care."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000732712-23-000012",
+   "quote": "U.S. and international economies could impact our results of operations."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000796343-23-000153",
+   "quote": "No evidence of guidance change"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000796343-23-000153",
+   "quote": "No new risk factor mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000796343-23-000153",
+   "quote": "No impairment or restructuring mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000796343-23-000153",
+   "quote": "No going concern mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000796343-23-000153",
+   "quote": "No customer concentration change mentioned"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000796343-23-000153",
+   "quote": "The tone of the document appears to be similar to the previous year, with a focus on growth, innovation, and customer acquisition and retention."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001109357-23-000097",
+   "quote": "No evidence of guidance change"
+  }
+ ]
+}

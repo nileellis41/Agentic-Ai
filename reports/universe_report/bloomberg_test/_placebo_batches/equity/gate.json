@@ -1,0 +1,34 @@
+{
+ "exact": true,
+ "detail": {
+  "real": {
+   "decisions_identical": true,
+   "sharpe_graph": {
+    "test": 0.5775237076412554,
+    "final": 0.7808508505478439
+   },
+   "sharpe_fast": {
+    "test": 0.5775237076412554,
+    "final": 0.7808508505478439
+   },
+   "sharpe_identical": true
+  },
+  "draw_0": {
+   "decisions_identical": true,
+   "sharpe_graph": {
+    "test": 0.5256758683740399,
+    "final": 0.8280640338386691
+   },
+   "sharpe_fast": {
+    "test": 0.5256758683740399,
+    "final": 0.8280640338386691
+   },
+   "sharpe_identical": true
+  }
+ },
+ "actual": {
+  "test": 0.5775237076412554,
+  "final": 0.7808508505478439
+ },
+ "method": "fast"
+}

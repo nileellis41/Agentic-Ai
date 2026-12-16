@@ -1,0 +1,14 @@
+{
+ "updated": "2026-12-08T18:11:36",
+ "pid": 23140,
+ "workers": 7,
+ "in_flight": [],
+ "presentation_items_open": 0,
+ "rule_items_left": 0,
+ "mean_seconds_per_item": {
+  "gate": 91.13454671700795,
+  "batch": 6.625375924507777,
+  "rule": 71.23017001719703,
+  "combined": 0.06452587672642299
+ }
+}

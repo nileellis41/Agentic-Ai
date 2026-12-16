@@ -1,0 +1,18 @@
+{
+ "experiment": "equity_llm",
+ "family": "equity_llm",
+ "run_id": "llama33_snapshot_20261210",
+ "register_hash": "a8ebd6f00b923a73e763b737b4b0cfb04409678bc6c1ca4b313bc54d8a852a93",
+ "book": "equity",
+ "variant": {
+  "name": "base"
+ },
+ "rules": {
+  "highvol_gate": true,
+  "size_only_shrinks": true,
+  "pm_limits": true,
+  "playbook_no_trade": true,
+  "contam_multiplier": true
+ },
+ "created": "2026-12-10T09:09:34"
+}

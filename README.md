@@ -1,4 +1,11 @@
-# Temporal contamination in LLM earnings signals
+# Agentic AI for Risk Management: given the right environment, can an LLM evaluate risk?
+
+**Final state (Fall 2026):** start with [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md). Final report:
+`reports/agentic/Agentic_AI_Final_Report.docx`; final presentation:
+`reports/agentic/Agentic_AI_Final_Presentation.pptx`. The sections below describe the original
+(midterm) earnings pipeline, which the final system builds on.
+
+## Original scope: temporal contamination in LLM earnings signals
 
 Does an LLM agent's backtest edge on S&P 500 earnings releases survive past its training cutoff?
 Design: [docs/Project_Proposal_v4.md](docs/Project_Proposal_v4.md). Phases and gates:

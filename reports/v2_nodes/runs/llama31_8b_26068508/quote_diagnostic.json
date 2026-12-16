@@ -1,0 +1,165 @@
+{
+ "run": "reports\\v2_nodes\\runs\\llama31_8b_26068508",
+ "prompt_hash": {
+  "same": 55
+ },
+ "quotes": {
+  "wording_differs": 27,
+  "formatting_only": 18
+ },
+ "answers": {
+  "event_classifier: formatting_or_ellipsis_only": 1,
+  "event_classifier: valid_as_is": 1,
+  "text_features: formatting_or_ellipsis_only": 4,
+  "text_features: has_wording_differs": 13,
+  "text_features: not parsed": 17,
+  "text_features: valid_as_is": 19
+ },
+ "rules": {
+  "event_classifier: rules valid": 2,
+  "event_classifier: strict invalid": 1,
+  "event_classifier: strict valid": 1,
+  "text_features: rules not_json": 17,
+  "text_features: rules quote_not_in_input": 13,
+  "text_features: rules valid": 23,
+  "text_features: strict invalid": 50,
+  "text_features: strict valid": 3
+ },
+ "wording_differs_examples": [
+  {
+   "node": "text_features",
+   "event_id": "0001558370-16-005353",
+   "quote": "The first quarter 2016 adjusted fixed currency operating income increase and the improving trend in our adjusted fixed currency operating income margin were driven primarily by sales volume increases, pricing gains and lower delivered product costs in our Global Industrial, Global Institutional and "
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000080424-16-000212",
+   "quote": "We are the global market leader in the beauty category."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-17-000045",
+   "quote": "government shutdown or debt ceiling constraints; changes in Medicare, including changes in payment methodology, the CMS Star ratings program or the application of risk adjustment data validation audits; cyber-attacks or other privacy or data security incidents; failure to comply with privacy and dat"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000200406-18-000019",
+   "quote": "The Company estimates that, in connection with its plans, it will record pre-tax restructuring charges of approximately $1.9 to $2.3 billion."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000200406-18-000019",
+   "quote": "The Company expects these actions to generate approximately $0.6 to $0.8 billion in annual pre-tax cost savings that will be substantially delivered by 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000077476-19-000093",
+   "quote": "In the 12 weeks ended September 7, 2019, we recognized tax benefits totaling $29 million ($0.02 per share) in connection with the TCJ Act, including the impact of additional guidance issued by the IRS in the first quarter of 2019."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000077476-19-000093",
+   "quote": "In the 36 weeks ended September 7, 2019, we recorded net tax benefits of $45 million and $33 million, respectively, related to the impact of the TRAF."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001104659-20-025360",
+   "quote": "We also maintain information necessary to conduct our business in digital form, which is stored in data centers and on our networks and third-party cloud services, including confidential and proprietary information as well as personal information regarding our customers and employees."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001104659-20-025360",
+   "quote": "If we fail to recruit or retain our key management or sufficient numbers of highly-skilled employees, we could experience disruption in our businesses and difficulties managing our operations and implementing our business strategy."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000093410-20-000020",
+   "quote": "The company is actively monitoring the financial health of key suppliers and developing contingency plans to mitigate potential business impacts."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000093410-20-000020",
+   "quote": "The company has reduced its guidance for 2020 organic capital and exploratory spending by 20 percent to $16 billion."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000091440-20-000028",
+   "quote": "These risks also include the impact of governmental actions related thereto on Snap-on\u2019s business, as well as uncertainties related to Snap-on\u2019s capability to implement future strategies with respect to its existing businesses, its ability to refine its brand and franchise strategies, retain and att"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000048465-21-000019",
+   "quote": "The Company expects the effective tax rate in fiscal 2020 to be between 20.5 and 22.5 percent for fiscal 2020."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "There were no changes in our guidance for 2021."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000072971-21-000221",
+   "quote": "..."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "We expect to spend approximately $300 million for the year ending December 31, 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "We expect to spend approximately $51 million for the year ending December 31, 2021."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "We expect to spend approximately $300 million for the year ending December 31, 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "We expect to spend approximately $51 million for the year ending December 31, 2021."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "We expect to spend approximately $300 million for the year ending December 31, 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001393311-22-000029",
+   "quote": "We expect to spend approximately $51 million for the year ending December 31, 2021."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-22-000044",
+   "quote": "We completed the acquisition of Change Healthcare on October 3, 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-22-000044",
+   "quote": "The following table summarizes our consolidated results of operations and other financial information: | (in millions, except percentages and per share data) | Three Months Ended September 30, | Increase/(Decrease) | Nine Months Ended September 30, | Increase/(Decrease) | | 2022 | 2021 | 2022 vs. 20"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-22-000044",
+   "quote": "We completed the acquisition of Change Healthcare on October 3, 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-22-000044",
+   "quote": "The following table summarizes our consolidated results of operations and other financial information: | (in millions, except percentages and per share data) | Three Months Ended September 30, | Increase/(Decrease) | Nine Months Ended September 30, | Increase/(Decrease) | | 2022 | 2021 | 2022 vs. 20"
+  },
+  {
+   "node": "text_features",
+   "event_id": "0000731766-22-000044",
+   "quote": "We completed the acquisition of Change Healthcare on October 3, 2022."
+  },
+  {
+   "node": "text_features",
+   "event_id": "0001065280-24-000200",
+   "quote": "During the six months ended June 30, 2024, the foreign exchange gains were primarily driven by the non-cash gain of $173 million from the remeasurement of our \u20ac5,170 million Senior Notes, partially offset by the remeasurement of cash and content liability positions in currencies other than the funct"
+  }
+ ]
+}

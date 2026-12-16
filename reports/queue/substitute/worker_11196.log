@@ -1,0 +1,6 @@
+2026-12-08T17:09:40 worker start pid=11196
+2026-12-08T17:09:44 done rule intl_bonds/base (2.5 s)
+2026-12-08T17:09:45 done rule hy/highvol_gate_off (1.6 s)
+2026-12-08T17:09:47 done rule hy/size_only_shrinks_off (1.6 s)
+2026-12-08T17:09:49 done rule hy/pm_limits_off (1.6 s)
+2026-12-08T17:09:52 done rule commodities/pm_limits_off (3.1 s)

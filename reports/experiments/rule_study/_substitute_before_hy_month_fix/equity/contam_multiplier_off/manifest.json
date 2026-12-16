@@ -1,0 +1,21 @@
+{
+ "experiment": "rule_study",
+ "family": "rule_study",
+ "run_id": "substitute",
+ "register_hash": "539474df3a33db10320cea16bc4c1805b84f9389793d51caff740da0024fb3ec",
+ "book": "equity",
+ "variant": {
+  "name": "contam_multiplier_off",
+  "rules": {
+   "contam_multiplier": false
+  }
+ },
+ "rules": {
+  "highvol_gate": true,
+  "size_only_shrinks": true,
+  "pm_limits": true,
+  "playbook_no_trade": true,
+  "contam_multiplier": false
+ },
+ "created": "2026-12-08T16:54:25"
+}

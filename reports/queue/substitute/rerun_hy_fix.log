@@ -1,0 +1,180 @@
+C:\dev\NYU\VIP\Agentic Ai\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1998: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+shape: (39, 10)
+┌─────────────┬─────────┬────────┬───────┬────────────┬──────────┬───────────┬──────────────┬───────────────────┬────────┐
+│ sleeve      ┆ version ┆ window ┆ cost  ┆ ann_return ┆ ann_vol  ┆ sharpe    ┆ max_drawdown ┆ turnover_per_year ┆ trades │
+│ ---         ┆ ---     ┆ ---    ┆ ---   ┆ ---        ┆ ---      ┆ ---       ┆ ---          ┆ ---               ┆ ---    │
+│ str         ┆ str     ┆ str    ┆ str   ┆ f64        ┆ f64      ┆ f64       ┆ f64          ┆ f64               ┆ i64    │
+╞═════════════╪═════════╪════════╪═══════╪════════════╪══════════╪═══════════╪══════════════╪═══════════════════╪════════╡
+│ equity      ┆ B       ┆ fit    ┆ base  ┆ 0.09449    ┆ 0.116632 ┆ 0.834634  ┆ -0.153274    ┆ 3.407754          ┆ 36     │
+│ equity      ┆ A       ┆ fit    ┆ gross ┆ 0.091602   ┆ 0.13131  ┆ 0.73459   ┆ -0.145818    ┆ 0.0               ┆ 0      │
+│ equity      ┆ B       ┆ test   ┆ base  ┆ 0.092202   ┆ 0.190493 ┆ 0.558882  ┆ -0.223676    ┆ 3.54637           ┆ 59     │
+│ equity      ┆ A       ┆ test   ┆ gross ┆ 0.086473   ┆ 0.209424 ┆ 0.501664  ┆ -0.265367    ┆ 0.0               ┆ 0      │
+│ equity      ┆ B       ┆ final  ┆ base  ┆ 0.092146   ┆ 0.127797 ┆ 0.74987   ┆ -0.056185    ┆ 3.857233          ┆ 10     │
+│ equity      ┆ A       ┆ final  ┆ gross ┆ 0.102315   ┆ 0.132599 ┆ 0.798021  ┆ -0.061269    ┆ 0.0               ┆ 0      │
+│ hy          ┆ B       ┆ fit    ┆ base  ┆ 0.032462   ┆ 0.03353  ┆ 0.969743  ┆ -0.07371     ┆ 8.367816          ┆ 84     │
+│ hy          ┆ A       ┆ fit    ┆ gross ┆ 0.050366   ┆ 0.047716 ┆ 1.054065  ┆ -0.124975    ┆ 0.0               ┆ 0      │
+│ hy          ┆ A 60/40 ┆ fit    ┆ gross ┆ 0.03386    ┆ 0.028855 ┆ 1.168787  ┆ -0.069191    ┆ 0.0               ┆ 0      │
+│ hy          ┆ B       ┆ test   ┆ base  ┆ -0.002288  ┆ 0.051689 ┆ -0.018617 ┆ -0.170318    ┆ 9.961686          ┆ 100    │
+│ hy          ┆ A       ┆ test   ┆ gross ┆ 0.016043   ┆ 0.091643 ┆ 0.220217  ┆ -0.191452    ┆ 0.0               ┆ 0      │
+│ hy          ┆ A 60/40 ┆ test   ┆ gross ┆ 0.000071   ┆ 0.06094  ┆ 0.03173   ┆ -0.145331    ┆ 0.0               ┆ 0      │
+│ hy          ┆ B       ┆ final  ┆ base  ┆ -0.040888  ┆ 0.032378 ┆ -1.272954 ┆ -0.051498    ┆ 7.583333          ┆ 14     │
+│ hy          ┆ A       ┆ final  ┆ gross ┆ -0.035436  ┆ 0.032267 ┆ -1.101946 ┆ -0.039969    ┆ 0.0               ┆ 0      │
+│ hy          ┆ A 60/40 ┆ final  ┆ gross ┆ -0.03901   ┆ 0.028856 ┆ -1.364282 ┆ -0.041995    ┆ 0.0               ┆ 0      │
+│ us_rates    ┆ B       ┆ fit    ┆ base  ┆ 0.001273   ┆ 0.011221 ┆ 0.118843  ┆ -0.020775    ┆ 2.961035          ┆ 36     │
+│ us_rates    ┆ A       ┆ fit    ┆ gross ┆ 0.013931   ┆ 0.026362 ┆ 0.537843  ┆ -0.041286    ┆ 0.0               ┆ 0      │
+│ us_rates    ┆ B       ┆ test   ┆ base  ┆ 0.014528   ┆ 0.038066 ┆ 0.397811  ┆ -0.046237    ┆ 2.463257          ┆ 59     │
+│ us_rates    ┆ A       ┆ test   ┆ gross ┆ -0.027287  ┆ 0.042543 ┆ -0.628609 ┆ -0.17626     ┆ 0.0               ┆ 0      │
+│ us_rates    ┆ B       ┆ final  ┆ base  ┆ -0.001454  ┆ 0.007293 ┆ -0.196262 ┆ -0.004714    ┆ 1.647952          ┆ 8      │
+│ us_rates    ┆ A       ┆ final  ┆ gross ┆ -0.037651  ┆ 0.037269 ┆ -1.011298 ┆ -0.053515    ┆ 0.0               ┆ 0      │
+│ intl_bonds  ┆ B       ┆ fit    ┆ base  ┆ 0.001748   ┆ 0.016171 ┆ 0.115841  ┆ -0.027023    ┆ 3.030066          ┆ 36     │
+│ intl_bonds  ┆ A       ┆ fit    ┆ gross ┆ 0.036136   ┆ 0.025163 ┆ 1.424962  ┆ -0.022472    ┆ 0.0               ┆ 0      │
+│ intl_bonds  ┆ B       ┆ test   ┆ base  ┆ 0.013236   ┆ 0.033338 ┆ 0.411074  ┆ -0.05598     ┆ 1.64232           ┆ 58     │
+│ intl_bonds  ┆ A       ┆ test   ┆ gross ┆ -0.027193  ┆ 0.053743 ┆ -0.485901 ┆ -0.182075    ┆ 0.0               ┆ 0      │
+│ intl_bonds  ┆ B       ┆ final  ┆ base  ┆ -0.005787  ┆ 0.009266 ┆ -0.622161 ┆ -0.005536    ┆ 2.921034          ┆ 8      │
+│ intl_bonds  ┆ A       ┆ final  ┆ gross ┆ -0.035836  ┆ 0.040902 ┆ -0.872349 ┆ -0.052207    ┆ 0.0               ┆ 0      │
+│ fx          ┆ B       ┆ fit    ┆ base  ┆ -0.013259  ┆ 0.030248 ┆ -0.426389 ┆ -0.050695    ┆ 2.724053          ┆ 36     │
+│ fx          ┆ A       ┆ fit    ┆ gross ┆ -0.026017  ┆ 0.056938 ┆ -0.434887 ┆ -0.143276    ┆ 0.0               ┆ 0      │
+│ fx          ┆ B       ┆ test   ┆ base  ┆ -0.013767  ┆ 0.04636  ┆ -0.275849 ┆ -0.094588    ┆ 2.384775          ┆ 59     │
+│ fx          ┆ A       ┆ test   ┆ gross ┆ -0.034159  ┆ 0.082518 ┆ -0.379922 ┆ -0.227894    ┆ 0.0               ┆ 0      │
+│ fx          ┆ B       ┆ final  ┆ base  ┆ 0.00006    ┆ 0.027579 ┆ 0.014588  ┆ -0.012171    ┆ 1.743002          ┆ 10     │
+│ fx          ┆ A       ┆ final  ┆ gross ┆ -0.090694  ┆ 0.080522 ┆ -1.139542 ┆ -0.076171    ┆ 0.0               ┆ 0      │
+│ commodities ┆ B       ┆ fit    ┆ base  ┆ -0.054772  ┆ 0.072265 ┆ -0.741878 ┆ -0.195967    ┆ 3.294328          ┆ 36     │
+│ commodities ┆ A       ┆ fit    ┆ gross ┆ -0.025481  ┆ 0.104375 ┆ -0.195783 ┆ -0.156329    ┆ 0.0               ┆ 0      │
+│ commodities ┆ B       ┆ test   ┆ base  ┆ 0.049696   ┆ 0.101299 ┆ 0.529068  ┆ -0.123038    ┆ 2.988831          ┆ 59     │
+│ commodities ┆ A       ┆ test   ┆ gross ┆ 0.094651   ┆ 0.202663 ┆ 0.549184  ┆ -0.284277    ┆ 0.0               ┆ 0      │
+│ commodities ┆ B       ┆ final  ┆ base  ┆ 0.038542   ┆ 0.128175 ┆ 0.353062  ┆ -0.06429     ┆ 2.885175          ┆ 10     │
+│ commodities ┆ A       ┆ final  ┆ gross ┆ 0.159208   ┆ 0.284694 ┆ 0.649207  ┆ -0.126982    ┆ 0.0               ┆ 0      │
+└─────────────┴─────────┴────────┴───────┴────────────┴──────────┴───────────┴──────────────┴───────────────────┴────────┘
+shape: (12, 9)
+┌─────────────┬────────┬────────┬────────────┬──────────┬──────────┬──────────────┬───────────────────┬────────┐
+│ book        ┆ window ┆ cost   ┆ ann_return ┆ ann_vol  ┆ sharpe   ┆ max_drawdown ┆ turnover_per_year ┆ trades │
+│ ---         ┆ ---    ┆ ---    ┆ ---        ┆ ---      ┆ ---      ┆ ---          ┆ ---               ┆ ---    │
+│ str         ┆ str    ┆ str    ┆ f64        ┆ f64      ┆ f64      ┆ f64          ┆ f64               ┆ i64    │
+╞═════════════╪════════╪════════╪════════════╪══════════╪══════════╪══════════════╪═══════════════════╪════════╡
+│ combined    ┆ fit    ┆ base   ┆ 0.017389   ┆ 0.022651 ┆ 0.772684 ┆ -0.035335    ┆ 2.286197          ┆ 36     │
+│ spy         ┆ fit    ┆ gross  ┆ 0.123728   ┆ 0.119992 ┆ 1.036095 ┆ -0.139417    ┆ 0.0               ┆ 0      │
+│ sixty_forty ┆ fit    ┆ gross  ┆ 0.087256   ┆ 0.070254 ┆ 1.22929  ┆ -0.080404    ┆ 0.0               ┆ 0      │
+│ combined    ┆ fit    ┆ stress ┆ 0.01507    ┆ 0.022619 ┆ 0.672709 ┆ -0.037       ┆ 2.286197          ┆ 36     │
+│ combined    ┆ test   ┆ base   ┆ 0.010318   ┆ 0.036269 ┆ 0.300985 ┆ -0.032692    ┆ 2.544951          ┆ 59     │
+│ spy         ┆ test   ┆ gross  ┆ 0.119458   ┆ 0.183939 ┆ 0.707221 ┆ -0.245846    ┆ 0.0               ┆ 0      │
+│ sixty_forty ┆ test   ┆ gross  ┆ 0.059558   ┆ 0.126947 ┆ 0.519423 ┆ -0.207328    ┆ 0.0               ┆ 0      │
+│ combined    ┆ test   ┆ stress ┆ 0.00775    ┆ 0.036331 ┆ 0.230423 ┆ -0.0344      ┆ 2.544951          ┆ 59     │
+│ combined    ┆ final  ┆ base   ┆ 0.008963   ┆ 0.039948 ┆ 0.24141  ┆ -0.015373    ┆ 2.015065          ┆ 10     │
+│ spy         ┆ final  ┆ gross  ┆ 0.071351   ┆ 0.147812 ┆ 0.531925 ┆ -0.063354    ┆ 0.0               ┆ 0      │
+│ sixty_forty ┆ final  ┆ gross  ┆ 0.0245     ┆ 0.094912 ┆ 0.29736  ┆ -0.041454    ┆ 0.0               ┆ 0      │
+│ combined    ┆ final  ┆ stress ┆ 0.006921   ┆ 0.04027  ┆ 0.189443 ┆ -0.015673    ┆ 2.015065          ┆ 10     │
+└─────────────┴────────┴────────┴────────────┴──────────┴──────────┴──────────────┴───────────────────┴────────┘
+shape: (15, 7)
+┌────────────┬────────┬────────┬─────────────────────────────┬─────────────┬────────┬───────┐
+│ book       ┆ window ┆ cost   ┆ beats_spy_return_and_sharpe ┆ sharpe_diff ┆ p      ┆ pass  │
+│ ---        ┆ ---    ┆ ---    ┆ ---                         ┆ ---         ┆ ---    ┆ ---   │
+│ str        ┆ str    ┆ str    ┆ bool                        ┆ f64         ┆ f64    ┆ bool  │
+╞════════════╪════════╪════════╪═════════════════════════════╪═════════════╪════════╪═══════╡
+│ combined   ┆ fit    ┆ base   ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ equity B   ┆ fit    ┆ base   ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ combined   ┆ fit    ┆ stress ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ equity B   ┆ fit    ┆ stress ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ combined   ┆ test   ┆ base   ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ equity B   ┆ test   ┆ base   ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ combined   ┆ test   ┆ stress ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ equity B   ┆ test   ┆ stress ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ combined   ┆ final  ┆ base   ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ equity B   ┆ final  ┆ base   ┆ true                        ┆ null        ┆ null   ┆ null  │
+│ combined   ┆ final  ┆ stress ┆ false                       ┆ null        ┆ null   ┆ null  │
+│ equity B   ┆ final  ┆ stress ┆ true                        ┆ null        ┆ null   ┆ null  │
+│ hy B vs A1 ┆ fit    ┆ base   ┆ null                        ┆ 0.168573    ┆ 0.304  ┆ false │
+│ hy B vs A1 ┆ test   ┆ base   ┆ null                        ┆ -0.046017   ┆ 0.6826 ┆ false │
+│ hy B vs A1 ┆ final  ┆ base   ┆ null                        ┆ 0.060187    ┆ 0.7468 ┆ false │
+└────────────┴────────┴────────┴─────────────────────────────┴─────────────┴────────┴───────┘
+blocked: {}
+2026-12-08T18:11:36 queue start pid=22272 tag=substitute workers=7 family=rule_study
+2026-12-08T18:11:37 worker start pid=24280
+2026-12-08T18:11:37 worker start pid=26192
+2026-12-08T18:11:37 worker start pid=13928
+2026-12-08T18:11:37 worker start pid=25908
+2026-12-08T18:11:37 worker start pid=100
+2026-12-08T18:11:37 worker start pid=17060
+2026-12-08T18:11:37 worker start pid=12088
+2026-12-08T18:11:40 done rule us_rates/base (2.1 s)
+2026-12-08T18:11:40 done rule hy/base (2.3 s)
+2026-12-08T18:11:41 done rule intl_bonds/base (3.3 s)
+2026-12-08T18:11:42 done rule hy/all_off (2.0 s)
+2026-12-08T18:11:42 done rule fx/base (4.1 s)
+2026-12-08T18:11:43 done rule us_rates/all_off (1.6 s)
+2026-12-08T18:11:43 done rule commodities/base (5.0 s)
+2026-12-08T18:11:43 done rule intl_bonds/all_off (2.9 s)
+2026-12-08T18:11:45 done rule hy/highvol_gate_off (2.1 s)
+2026-12-08T18:11:46 done rule fx/all_off (3.8 s)
+2026-12-08T18:11:46 done rule intl_bonds/highvol_gate_off (3.1 s)
+2026-12-08T18:11:47 done rule commodities/all_off (4.6 s)
+2026-12-08T18:11:47 done rule us_rates/highvol_gate_off (1.6 s)
+2026-12-08T18:11:49 done rule hy/size_only_shrinks_off (2.0 s)
+2026-12-08T18:11:50 done rule fx/highvol_gate_off (3.7 s)
+2026-12-08T18:11:51 done rule commodities/highvol_gate_off (4.5 s)
+2026-12-08T18:11:51 done rule us_rates/size_only_shrinks_off (1.7 s)
+2026-12-08T18:11:52 done rule intl_bonds/size_only_shrinks_off (2.9 s)
+2026-12-08T18:11:54 done rule fx/size_only_shrinks_off (3.5 s)
+2026-12-08T18:11:56 done rule commodities/size_only_shrinks_off (4.4 s)
+2026-12-08T18:11:56 done rule hy/pm_limits_off (1.9 s)
+2026-12-08T18:11:58 done rule us_rates/pm_limits_off (1.5 s)
+2026-12-08T18:11:58 done rule intl_bonds/pm_limits_off (2.6 s)
+2026-12-08T18:12:01 done rule fx/pm_limits_off (3.3 s)
+2026-12-08T18:12:02 done rule commodities/pm_limits_off (4.1 s)
+2026-12-08T18:12:04 done rule hy/playbook_no_trade_off (1.8 s)
+2026-12-08T18:12:07 done rule intl_bonds/playbook_no_trade_off (2.7 s)
+2026-12-08T18:12:09 done rule us_rates/playbook_no_trade_off (1.6 s)
+2026-12-08T18:12:12 done rule fx/playbook_no_trade_off (3.6 s)
+2026-12-08T18:12:16 done rule commodities/playbook_no_trade_off (4.1 s)
+2026-12-08T18:14:44 done rule equity/all_off (186.1 s)
+C:\dev\NYU\VIP\Agentic Ai\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1998: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+2026-12-08T18:14:44 done rule combined/all_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:14:46 done rule hy/contam_multiplier_off (1.9 s)
+2026-12-08T18:14:49 done rule intl_bonds/contam_multiplier_off (2.6 s)
+2026-12-08T18:14:50 done rule equity/base (191.5 s)
+C:\dev\NYU\VIP\Agentic Ai\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1998: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+2026-12-08T18:14:50 done rule combined/base [from saved sleeve series, identical to combined_returns.parquet] (0.0 s)
+2026-12-08T18:14:51 done rule us_rates/contam_multiplier_off (1.5 s)
+2026-12-08T18:14:53 done rule fx/contam_multiplier_off (3.4 s)
+2026-12-08T18:14:54 done rule equity/highvol_gate_off (191.3 s)
+2026-12-08T18:14:54 done rule combined/highvol_gate_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:14:55 done rule commodities/contam_multiplier_off (4.2 s)
+2026-12-08T18:14:57 done rule equity/pm_limits_off (185.0 s)
+C:\dev\NYU\VIP\Agentic Ai\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1998: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+2026-12-08T18:14:57 done rule combined/pm_limits_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:14:58 done rule equity/size_only_shrinks_off (191.0 s)
+2026-12-08T18:14:58 done rule combined/size_only_shrinks_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:15:08 done rule equity/playbook_no_trade_off (187.0 s)
+2026-12-08T18:15:08 done rule combined/playbook_no_trade_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:15:19 done rule equity/contam_multiplier_off (182.1 s)
+C:\dev\NYU\VIP\Agentic Ai\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1998: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+2026-12-08T18:15:19 done rule combined/contam_multiplier_off [from saved sleeve series] (0.0 s)
+2026-12-08T18:15:19 done rule study finalize -> C:\dev\NYU\VIP\Agentic Ai\reports\experiments\rule_study\substitute\comparison.csv
+2026-12-08T18:15:19 all items complete
+shape: (14, 13)
+┌─────────────┬────────┬──────┬────────┬──────────────────────────┬──────────────┬───────────┬────────────────┬────────────┬───────────┬─────────────────┬─────────────┬────────────┐
+│ book        ┆ window ┆ cost ┆ months ┆ months_without_benchmark ┆ B_ann_return ┆ B_sharpe  ┆ spy_ann_return ┆ spy_sharpe ┆ beats_spy ┆ 6040_ann_return ┆ 6040_sharpe ┆ beats_6040 │
+│ ---         ┆ ---    ┆ ---  ┆ ---    ┆ ---                      ┆ ---          ┆ ---       ┆ ---            ┆ ---        ┆ ---       ┆ ---             ┆ ---         ┆ ---        │
+│ str         ┆ str    ┆ str  ┆ i64    ┆ str                      ┆ f64          ┆ f64       ┆ f64            ┆ f64        ┆ bool      ┆ f64             ┆ f64         ┆ bool       │
+╞═════════════╪════════╪══════╪════════╪══════════════════════════╪══════════════╪═══════════╪════════════════╪════════════╪═══════════╪═════════════════╪═════════════╪════════════╡
+│ equity      ┆ test   ┆ base ┆ 59     ┆                          ┆ 0.092202     ┆ 0.558882  ┆ 0.119458       ┆ 0.707221   ┆ false     ┆ 0.059558        ┆ 0.519423    ┆ true       │
+│ equity      ┆ final  ┆ base ┆ 10     ┆                          ┆ 0.092146     ┆ 0.74987   ┆ 0.071351       ┆ 0.531925   ┆ true      ┆ 0.0245          ┆ 0.29736     ┆ true       │
+│ hy          ┆ test   ┆ base ┆ 59     ┆                          ┆ -0.003758    ┆ -0.038043 ┆ 0.119458       ┆ 0.707221   ┆ false     ┆ 0.059558        ┆ 0.519423    ┆ false      │
+│ hy          ┆ final  ┆ base ┆ 10     ┆                          ┆ -0.044737    ┆ -1.094574 ┆ 0.071351       ┆ 0.531925   ┆ false     ┆ 0.0245          ┆ 0.29736     ┆ false      │
+│ us_rates    ┆ test   ┆ base ┆ 59     ┆                          ┆ 0.014528     ┆ 0.397811  ┆ 0.119458       ┆ 0.707221   ┆ false     ┆ 0.059558        ┆ 0.519423    ┆ false      │
+│ us_rates    ┆ final  ┆ base ┆ 10     ┆                          ┆ -0.001454    ┆ -0.196262 ┆ 0.071351       ┆ 0.531925   ┆ false     ┆ 0.0245          ┆ 0.29736     ┆ false      │
+│ intl_bonds  ┆ test   ┆ base ┆ 58     ┆                          ┆ 0.013236     ┆ 0.411074  ┆ 0.128181       ┆ 0.747559   ┆ false     ┆ 0.06615         ┆ 0.56736     ┆ false      │
+│ intl_bonds  ┆ final  ┆ base ┆ 8      ┆                          ┆ -0.005787    ┆ -0.622161 ┆ 0.129175       ┆ 0.817067   ┆ false     ┆ 0.043467        ┆ 0.446265    ┆ false      │
+│ fx          ┆ test   ┆ base ┆ 59     ┆                          ┆ -0.013767    ┆ -0.275849 ┆ 0.119458       ┆ 0.707221   ┆ false     ┆ 0.059558        ┆ 0.519423    ┆ false      │
+│ fx          ┆ final  ┆ base ┆ 10     ┆                          ┆ 0.00006      ┆ 0.014588  ┆ 0.071351       ┆ 0.531925   ┆ false     ┆ 0.0245          ┆ 0.29736     ┆ false      │
+│ commodities ┆ test   ┆ base ┆ 59     ┆                          ┆ 0.049696     ┆ 0.529068  ┆ 0.119458       ┆ 0.707221   ┆ false     ┆ 0.059558        ┆ 0.519423    ┆ false      │
+│ commodities ┆ final  ┆ base ┆ 10     ┆                          ┆ 0.038542     ┆ 0.353062  ┆ 0.071351       ┆ 0.531925   ┆ false     ┆ 0.0245          ┆ 0.29736     ┆ true       │
+│ combined    ┆ test   ┆ base ┆ 59     ┆                          ┆ 0.010318     ┆ 0.300985  ┆ 0.119458       ┆ 0.707221   ┆ false     ┆ 0.059558        ┆ 0.519423    ┆ false      │
+│ combined    ┆ final  ┆ base ┆ 10     ┆                          ┆ 0.008963     ┆ 0.24141   ┆ 0.071351       ┆ 0.531925   ┆ false     ┆ 0.0245          ┆ 0.29736     ┆ false      │
+└─────────────┴────────┴──────┴────────┴──────────────────────────┴──────────────┴───────────┴────────────────┴────────────┴───────────┴─────────────────┴─────────────┴────────────┘
+-> C:\dev\NYU\VIP\Agentic Ai\reports\universe_report\substitute\pass_fail_all.csv
+-> C:\dev\NYU\VIP\Agentic Ai\reports\presentation\README.md (missing: [])

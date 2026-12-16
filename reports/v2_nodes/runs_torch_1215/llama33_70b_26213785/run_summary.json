@@ -1,0 +1,45 @@
+{
+  "events_available": 3920,
+  "events_per_hour": 1184.5,
+  "events_run": 3920,
+  "llm_cache_hits": 1709,
+  "llm_calls": 1477,
+  "llm_calls_per_hour": 446.3,
+  "model": "llama-3.3-70b",
+  "nodes": {
+    "event_classifier": {
+      "finish_reason_length": 0,
+      "finish_reason_length_rate": 0.0,
+      "invalid": 5,
+      "invalid_rate": 0.037,
+      "invalid_reasons": {
+        "not_json": 1,
+        "quote_not_in_input": 4
+      },
+      "output_tokens": 12050,
+      "ran": 135,
+      "server_token_count_differs": 0,
+      "valid": 130,
+      "valid_strict": 90,
+      "valid_strict_rate": 0.6667
+    },
+    "text_features": {
+      "finish_reason_length": 24,
+      "finish_reason_length_rate": 0.0079,
+      "invalid": 719,
+      "invalid_rate": 0.2357,
+      "invalid_reasons": {
+        "not_json": 33,
+        "quote_not_in_input": 668,
+        "schema": 18
+      },
+      "output_tokens": 849940,
+      "ran": 3051,
+      "server_token_count_differs": 0,
+      "valid": 2332,
+      "valid_strict": 1567,
+      "valid_strict_rate": 0.5136
+    }
+  },
+  "wall_seconds": 11914.2
+}

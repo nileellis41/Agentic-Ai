@@ -1,0 +1,32 @@
+{
+ "created": "2026-12-10T07:45:28",
+ "git_commit": "8bdfcb3e2bdfdbd42578753939af797d43bb4002",
+ "register_hash": "e9bea408488b6128185c0dd05694430fe4a13c7f132b0565e8e9f4bc334ff70d",
+ "packages": {
+  "langgraph": "1.1.10",
+  "langchain-core": "1.9.1"
+ },
+ "model": "llama-3.1-70b",
+ "label": "hf-1605565b47bb9346c5515c34102e054115b4f98b-bf16",
+ "backend_pin": "meta-llama/llama-3.1-70b-instruct@hf-1605565b47bb9346c5515c34102e054115b4f98b-bf16|seed=1234|max=2048|temperature=0|vllm",
+ "serving": {
+  "gres": "gpu:h200:2",
+  "dtype": "bfloat16",
+  "weights": "bf16"
+ },
+ "nodes": [
+  "text_features",
+  "event_classifier"
+ ],
+ "max_input_tokens": {
+  "text_features": 31488,
+  "event_classifier": 31488
+ },
+ "max_output_tokens": 2048,
+ "max_model_len": 33536,
+ "events": 3920,
+ "event_set_hash": "c63dabc3984cb2c65e3a558e277690f2263bf1a4e22c251fcb320aa7c72f7e87",
+ "prompt_tokens_file": "/scratch/ne2420/agentic/reports/v2_nodes/prompts/prompt_tokens.csv",
+ "prompt_tokens_sha256": "c6338b876c44c812715816c48e7cd617cfb9bf9b133b07c3a8d255b9f3043001",
+ "test_sample": null
+}

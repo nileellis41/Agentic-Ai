@@ -1,0 +1,28 @@
+{
+  "events_available": 3920,
+  "events_per_hour": 992.2,
+  "events_run": 3920,
+  "llm_cache_hits": 14,
+  "llm_calls": 1255,
+  "llm_calls_per_hour": 317.7,
+  "model": "qwen2.5-72b",
+  "nodes": {
+    "text_features": {
+      "finish_reason_length": 141,
+      "finish_reason_length_rate": 0.1112,
+      "invalid": 466,
+      "invalid_rate": 0.3675,
+      "invalid_reasons": {
+        "not_json": 140,
+        "quote_not_in_input": 326
+      },
+      "output_tokens": 511301,
+      "ran": 1268,
+      "server_token_count_differs": 0,
+      "valid": 802,
+      "valid_strict": 34,
+      "valid_strict_rate": 0.0268
+    }
+  },
+  "wall_seconds": 14222.5
+}

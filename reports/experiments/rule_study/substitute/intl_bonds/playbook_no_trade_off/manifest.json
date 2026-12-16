@@ -1,0 +1,21 @@
+{
+ "experiment": "rule_study",
+ "family": "rule_study",
+ "run_id": "substitute",
+ "register_hash": "5b50f07eaa65d345db12492756c238d4543be8017f6aa5fed9cf2e628509fdd3",
+ "book": "intl_bonds",
+ "variant": {
+  "name": "playbook_no_trade_off",
+  "rules": {
+   "playbook_no_trade": false
+  }
+ },
+ "rules": {
+  "highvol_gate": true,
+  "size_only_shrinks": true,
+  "pm_limits": true,
+  "playbook_no_trade": false,
+  "contam_multiplier": true
+ },
+ "created": "2026-12-08T18:12:07"
+}

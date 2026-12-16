@@ -1,0 +1,29 @@
+{
+  "events_available": 3920,
+  "events_per_hour": 992.0,
+  "events_run": 3920,
+  "llm_cache_hits": 0,
+  "llm_calls": 1115,
+  "llm_calls_per_hour": 282.2,
+  "model": "llama-3.1-70b",
+  "nodes": {
+    "text_features": {
+      "finish_reason_length": 97,
+      "finish_reason_length_rate": 0.0871,
+      "invalid": 320,
+      "invalid_rate": 0.2873,
+      "invalid_reasons": {
+        "not_json": 102,
+        "quote_not_in_input": 217,
+        "schema": 1
+      },
+      "output_tokens": 550743,
+      "ran": 1114,
+      "server_token_count_differs": 0,
+      "valid": 794,
+      "valid_strict": 79,
+      "valid_strict_rate": 0.0709
+    }
+  },
+  "wall_seconds": 14225.6
+}
