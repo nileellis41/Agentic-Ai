@@ -23,3 +23,6 @@ reports/presentation_bloomberg_test/
 reports/v2_nodes/*.tgz
 reports/universe_report/bloomberg_test/combined_returns.parquet
 reports/universe_bloomberg_test/
+
+# Separate repo created during GitHub setup (not part of this project tree)
+/VIP Agentic AI/

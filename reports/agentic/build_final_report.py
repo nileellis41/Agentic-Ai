@@ -176,6 +176,107 @@ para("Two systems share the graph. Equities: one LLM agent reads each 10-K/10-Q 
      "the rule's view, with a macro framing (name the regime, then argue); Risk Manager and "
      "Auditor stay rules.")
 
+doc.add_heading("4.1 LangGraph: how the graph is built", 2)
+para("The control flow is a LangGraph StateGraph (LangGraph 1.1.10, version pinned; LangSmith "
+     "tracing is refused so no data leaves the machine). A pass through the graph is one decision: "
+     "a month and a stock for equities, a month and an instrument for the macro sleeves, a week for "
+     "high yield. The state is a typed case file: each node reads it and writes only its own "
+     "field, so every intermediate result survives to the end of the pass.")
+table([
+    ["Node", "What it does", "Rule or LLM"],
+    ["Gate", "Decides whether the pass is eligible (data present, high-volatility gate for "
+     "equity events)", "Rule"],
+    ["LLM text node", "Reads the filing change and answers six fixed questions; placed where the "
+     "register says: pre_cases (feeds Bull and Bear), pre_risk, or log_only", "LLM"],
+    ["Bull || Bear", "Run in parallel; each builds the case for or against from its evidence list "
+     "(quant signals, plus LLM answers in version C)", "Rule (equities) / LLM (AI desk)"],
+    ["Portfolio Manager", "Nets Bull and Bear into a direction and a size within registered "
+     "bounds", "Rule (equities) / LLM (AI desk)"],
+    ["Risk Manager", "Can only shrink or veto; never adds, enlarges or flips a position", "Rule"],
+    ["Auditor", "Checks the pass; applies the memorization multiplier to LLM evidence "
+     "(1.0 in v2, no probes ran)", "Rule"],
+    ["Book", "Records the signed position and turnover; never changes a size", "Rule"],
+], widths=[1.3, 4.0, 1.2])
+para("Two kinds of rules are kept apart. Decision rules (position limits, the high-volatility "
+     "gate, playbook no-trade rules, the contamination multiplier) are switches in a Rules object "
+     "read from the register, so the rules on/off study is a configuration change, not a code "
+     "change. Integrity rules (point-in-time data, the 2025 seal, caching, the answer schema) live "
+     "in the data layer and cannot be switched off from the graph. When the graph replaced the old "
+     "hand-written state machine, a regression test showed it reproduces the old pipeline's "
+     "scores, audits and positions exactly. Every node's output is written to a trace (parquet, "
+     "evidence as JSON), which is the audit trail the results sections read from.")
+
+doc.add_heading("4.2 Temperature, seed and determinism", 2)
+para("Every LLM call uses temperature 0 and seed 1234 (register keys llm_client.temperature and "
+     "llm_client.seed, approved 2026-12-07). Temperature 0 means greedy decoding: the model "
+     "always takes its most likely next token, so the same prompt gives the same answer. This "
+     "matters for three reasons. First, the result is a property of the model and the prompt, not "
+     "of a lucky draw, so a different number on a rerun would be a bug, not noise. Second, every "
+     "answer is cached by a hash of the prompt and settings; a stopped Torch job resumes from the "
+     "cache instead of re-asking, and a resubmit cannot quietly change earlier answers. Third, the "
+     "audit trail is reproducible: anyone with the weights revision, the prompt fingerprint and "
+     "the settings can regenerate a record.")
+para("Temperature 0 does not remove all variation. On a GPU server, batching and floating-point "
+     "order can still change a token in rare cases, which is why answers are cached and scored "
+     "once rather than regenerated. It also does not make answers better: a model that is wrong "
+     "at temperature 0 is consistently wrong. The midterm considered cross-temperature stability "
+     "as a robustness check and dropped it to keep temperature fixed.")
+table([
+    ["Setting", "Value", "Why"],
+    ["temperature / seed", "0 / 1234", "Same input, same answer; cacheable; reproducible"],
+    ["max_output_tokens", "2,048 (gpt-oss 4,096; Qwen 1,024)",
+     "Room for six answers plus quotes; gpt-oss writes reasoning first; Qwen's context is smaller"],
+    ["max_input_tokens", "31,488", "Qwen2.5 72B context 32,768 minus 1,024 output minus 256 "
+     "margin; longer filings are skipped and counted (591 of 3,920 events)"],
+    ["Serving", "vLLM, bfloat16 weights, 2 x H200, tensor parallel",
+     "Full-precision open weights, no provider quantization"],
+], widths=[1.4, 2.1, 3.0])
+
+doc.add_heading("4.3 The agent prompts", 2)
+para("Equities: the text_features node. The system prompt (docs/prompts/llm_text_features.md, "
+     "hashed in the freeze) reads, in part:")
+for q in [
+    "\"You read company filings and answer one fixed question: what changed in the company's own "
+    "text. You do not forecast prices, pick trades or size positions.\"",
+    "\"Use only the documents given; do not use anything you may know about the company or about "
+    "what happened after the decision date.\"",
+    "\"Every answer must quote its evidence: copy each quote exactly, word for word, from the "
+    "documents.\"",
+]:
+    p = doc.add_paragraph(q)
+    p.paragraph_format.left_indent = Inches(0.4)
+    p.runs[0].italic = True
+para("The user message gives the ticker, the decision date and the changed sections of the latest "
+     "10-K or 10-Q against the filing one year earlier. The model returns one JSON object:")
+table([
+    ["Field", "Answer", "Registered sign (before scoring)"],
+    ["guidance_change", "-1 lowered, 0, +1 raised", "+ (raised guidance is good news)"],
+    ["new_risk_factor", "true / false", "- (a new risk is bad news)"],
+    ["impairment_or_restructuring", "true / false", "-"],
+    ["going_concern", "true / false", "- (never flagged in 2017-19; not evaluable)"],
+    ["customer_concentration_change", "-1, 0, +1", "-"],
+    ["tone_change", "-1 worse, 0, +1 better", "+"],
+    ["evidence", "list of quotes copied from the filing", "checked against the input"],
+], widths=[2.0, 2.2, 2.3])
+para("An answer counts as valid only if it parses as one JSON object, matches the schema and "
+     "every quote is found in the input. Two validity rules were set before scoring: loose (same "
+     "letters and digits in the same order, plus verbatim pieces joined with '...'), used for "
+     "results, and strict (word for word, strict parsing), reported next to every result because "
+     "format compliance is part of what is measured. A separate event_classifier node labels 8-K "
+     "events on a log-only branch that never reaches the book.")
+para("AI desk: Bull, Bear and PM. Each sleeve (US rates, international bonds, FX, high yield) has "
+     "three LLM agents sharing a macro 'mindset': identify the regime first (rising rates, falling "
+     "rates, stagflation, recession, goldilocks), weight changes in the Fed's wording over levels, "
+     "and respect 3-12 month price trends. The Bull is told to 'make the strongest honest case FOR' "
+     "the long side (e.g. long duration in US Treasuries), the Bear the case AGAINST; each returns "
+     "a conviction score 0-10, a regime, an argument of at most 80 words and exact quotes from the "
+     "FOMC statement, minutes excerpt or instrument lines. The PM sees both cases and the "
+     "momentum-plus-carry rule's proposal, and chooses one stance from a fixed menu (follow_rule, "
+     "long, half_long, flat, half_short, short; for HY: follow_rule, full, half, none) with a "
+     "reason of at most 60 words and quotes. A second trial gave the PM a specialist framing per "
+     "sleeve; both trials are kept. Answers that fail to parse, use a value off the menu, give no "
+     "evidence or quote text not in the input are invalid and the rule's position stands.")
+
 # ---------------------------------------------------------------- 5
 doc.add_heading("5. Models and compute", 1)
 para("Six open-weight models with published cutoffs ran on Torch (NYU, H200 GPUs, vLLM), each "
@@ -199,6 +300,43 @@ para("What went wrong, and what caught it. The home folder hit NYU's 30,000-file
      "primaries; answers are cached, so resubmitting resumes. Format errors (numbers as text, "
      "changed characters in quotes) were handled by rules fixed before scoring, with the strict "
      "rate reported alongside.")
+table([
+    ["Model (partial or complete run)", "Answered", "Valid (loose)", "Valid (strict)"],
+    ["Llama 3.3 70B (complete)", "3,051", "76%", "51%"],
+    ["Llama 3.1 70B (37%)", "1,114", "71%", "7%"],
+    ["Qwen2.5 72B (42%)", "1,268", "63%", "3%"],
+], widths=[2.6, 1.2, 1.3, 1.3],
+   note="text_features node; strict rate as a share of answered prompts. Source: run_summary.json "
+        "of each run in reports/v2_nodes/runs_torch_1215.")
+para("Format compliance differs sharply between models: most of the gap between loose and strict "
+     "comes from quotes with changed characters (curly quotes, hyphens, numbers re-typed) and from "
+     "answers cut off at the output limit (8.7% for Llama 3.1 70B, 11.1% for Qwen).")
+
+doc.add_heading("5.1 Open-weight vs closed models", 2)
+para("The project started with a closed commercial model (Claude, as the midterm equity analyst) "
+     "and moved to open-weight models for the final system. The reason is the research question "
+     "itself: to tell reasoning from memory, the model's training cutoff must be known and the "
+     "model must not change under us.")
+table([
+    ["", "Closed (commercial API)", "Open-weight on Torch"],
+    ["Training cutoff", "Published loosely or not at all; training data unknown",
+     "Published per model (Dec 2023 to Sep 2024); post-cutoff years are clean tests"],
+    ["Same model over time", "Provider can update it silently",
+     "Weights pinned by revision hash, logged in every record"],
+    ["Reproducibility", "Seed support varies; provider quantization unknown",
+     "Temperature 0, seed 1234, bf16 weights, weights fingerprint logged"],
+    ["Data leaving NYU", "Every prompt goes to the provider", "Nothing leaves the cluster"],
+    ["Capability", "Stronger (midterm: 66% directional accuracy in 2024, but possibly remembered)",
+     "Weaker on format: strict validity 3-51%"],
+    ["Cost and effort", "Pay per call; no infrastructure",
+     "Free GPU hours; but Slurm, file quotas, time limits and crashes to manage"],
+    ["Through OpenRouter", "n/a", "Middle ground: Llama 3.1 70B only via Amazon Bedrock (unknown "
+     "quantization, no seed), so the primaries had to run on Torch"],
+], widths=[1.3, 2.5, 2.7])
+para("The trade-off is capability for identification. A closed model may score better, but a "
+     "result from it cannot separate 'the model reasoned' from 'the model remembered'. The AI desk "
+     "(H3) used Llama 3.3 70B through OpenRouter because it was built in an afternoon; moving it to "
+     "Torch is a next step.")
 
 # ---------------------------------------------------------------- 6
 doc.add_heading("6. The portfolio before any LLM", 1)
@@ -328,14 +466,50 @@ bullets([
 
 # ---------------------------------------------------------------- 12
 doc.add_heading("12. Next steps", 1)
+doc.add_heading("12.1 Finish what is running (weeks 1-2)", 2)
 bullets([
-    "Finish the primaries on Torch (resubmit; answers resume from cache), then the three crashed "
-    "models; score under the frozen rules; verdict from the two primaries.",
-    "AI desk on Torch with all six models; market data (Fed pricing, 2-year yield, CPI, payrolls) "
-    "alongside Fed text; a real Bull/Bear rebuttal round; hide dates to separate logic from memory.",
-    "Equities: more text (earnings calls, 8-Ks), weight features by 2017-19 power, a "
-    "survivorship-free universe, an active Auditor checking quoted evidence.",
-    "Open the sealed year 2025 once, when everything else is final.",
+    "Resubmit Llama 3.1 70B and Qwen2.5 72B on Torch; answers resume from the cache, about two "
+    "more 4-hour jobs each. Then rerun gpt-oss-120b, Llama 3.1 8B and Llama 4 Scout after reading "
+    "why they crashed at start.",
+    "Make completeness a hard check: a run counts only if node_records has a record per node per "
+    "event, not because run_summary.json exists.",
+    "Score all six under the frozen rules; the verdict comes from the two primaries; the other four "
+    "are robustness. Rerun equity version C on each complete run.",
+])
+doc.add_heading("12.2 Separate reasoning from memory", 2)
+bullets([
+    "Memorization probes so the Auditor's multiplier is measured, not set to 1.0.",
+    "Masked prompts: hide company names and dates, and compare answers with the unmasked run; a "
+    "model that reasons should answer the same.",
+    "Score pre-cutoff years (2017-2023) next to post-cutoff years: a gap is the contamination "
+    "signature the project set out to measure.",
+])
+doc.add_heading("12.3 Better answers from the same models", 2)
+bullets([
+    "Guided JSON decoding in vLLM (schema-constrained output) to remove not_json and schema errors.",
+    "Ask for shorter quotes and normalise curly quotes and hyphens before matching, reported "
+    "separately so strict validity stays honest.",
+    "Weight each LLM feature by its 2017-19 predictive power instead of equally; keep the sign "
+    "registration step.",
+])
+doc.add_heading("12.4 The AI desk", 2)
+bullets([
+    "Give the agents market data, not only Fed words: Fed funds futures pricing, the 2-year yield, "
+    "CPI and payrolls, so they stop lagging the market.",
+    "A real debate: Bull and Bear each answer the other's case before the PM decides, and are "
+    "scored against each other.",
+    "The PM respects the price trend unless the evidence is strong; better bond rules (trend, Fed "
+    "cycle) as evidence; an LLM Auditor that checks each claim; retries for invalid answers.",
+    "Run the desk on Torch with all six models, pre-registered, tested on 2026 only.",
+])
+doc.add_heading("12.5 Data and scope", 2)
+bullets([
+    "A survivorship-free, point-in-time S&P 500 universe (the 95-name list explains the stock "
+    "book's apparent edge over SPY).",
+    "More text: earnings-call transcripts and 8-Ks for equities; central-bank speeches, including "
+    "non-English ones, for an emerging-market FX book where an LLM's reading may add more.",
+    "High yield on the Bloomberg index history instead of the fund proxy.",
+    "Open the sealed year 2025 once, when everything else is frozen, as the final out-of-sample test.",
 ])
 
 # ---------------------------------------------------------------- 13
